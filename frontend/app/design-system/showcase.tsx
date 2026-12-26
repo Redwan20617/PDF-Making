@@ -105,14 +105,14 @@ export function Showcase() {
       <Group title="Files">
         <Dropzone title="Drop files here" buttonLabel="Choose files" accept="" hint="This one only counts them." onFiles={(files) => toast(`${plural(files.length, "file")} chosen.`)} />
         <ul className="grid gap-2">
-          <FileRow file={sample} detail="4 pages" onRemove={() => toast("Remove pressed.")} />
-          <FileRow file={sample} detail="" error="This PDF is damaged and can't be read." onRemove={() => toast("Remove pressed.")} />
+          <FileRow id={1} file={sample} detail="4 pages" onRemove={() => toast("Remove pressed.")} />
+          <FileRow id={2} file={sample} detail="" error="This PDF is damaged and can't be read." onRemove={() => toast("Remove pressed.")} />
         </ul>
       </Group>
       <Group title="Cards">
         <div className="grid gap-3 sm:grid-cols-2">
-          <ToolCard tool={TOOLS[0]} />
-          <ToolCard tool={TOOLS[1]} />
+          <ToolCard tool={TOOLS.find((tool) => tool.live)!} />
+          <ToolCard tool={TOOLS.find((tool) => !tool.live)!} />
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           {PLANS.map((plan) => (

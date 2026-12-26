@@ -8,11 +8,12 @@ type Props = {
   hint: ReactNode;
   accept: string;
   buttonLabel: string;
+  multiple?: boolean;
   onFiles: (files: File[]) => void;
 };
 
 /** Drop area plus file picker. It hands over whatever was chosen; the tool decides what is valid. */
-export function Dropzone({ title, hint, accept, buttonLabel, onFiles }: Props) {
+export function Dropzone({ title, hint, accept, buttonLabel, multiple = true, onFiles }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -45,7 +46,7 @@ export function Dropzone({ title, hint, accept, buttonLabel, onFiles }: Props) {
         <input
           ref={input}
           type="file"
-          multiple
+          multiple={multiple}
           hidden
           accept={accept}
           aria-label={buttonLabel}

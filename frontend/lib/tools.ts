@@ -6,8 +6,7 @@ import {
   PenLine, Presentation, Repeat, RotateCw, Scaling, ScanSearch, ScanText, Scissors, ShieldCheck, Signature, SquareDashed,
   Stamp, Table, Tablet, Trash2, Type, UserPen, Wrench, type LucideIcon,
 } from "lucide-react";
-import { MERGE_LIMITS } from "./limits";
-import { formatBytes } from "./format";
+import { LIVE, type LiveContent } from "./live-tools";
 
 export type Category = { slug: string; name: string; description: string; icon: LucideIcon };
 
@@ -18,15 +17,7 @@ export type Tool = {
   category: string;
   icon: LucideIcon;
   /** Present only when the tool really works. Everything else is shown as "Soon". */
-  live?: {
-    title: string;
-    formats: string;
-    limit: string;
-    privacy: string;
-    steps: string[];
-    faqs: { q: string; a: string }[];
-    related: string[];
-  };
+  live?: LiveContent;
 };
 
 export const CATEGORIES: Category[] = [
@@ -42,49 +33,14 @@ export const CATEGORIES: Category[] = [
   { slug: "document-tools", name: "Document Tools", description: "Inspect and check what is inside a PDF.", icon: Info },
 ];
 
-const planned = (category: string, tools: [slug: string, name: string, description: string, icon: LucideIcon][]): Tool[] =>
-  tools.map(([slug, name, description, icon]) => ({ slug, name, description, icon, category }));
+const listed = (category: string, tools: [slug: string, name: string, description: string, icon: LucideIcon][]): Tool[] =>
+  tools.map(([slug, name, description, icon]) => ({ slug, name, description, icon, category, live: LIVE[slug] }));
 
+// Working tools come first in every list.
 export const TOOLS: Tool[] = [
-  {
-    slug: "merge-pdf",
-    name: "Merge PDF",
-    description: "Combine several PDFs into one file, in the order you choose.",
-    category: "organize-pdf",
-    icon: Combine,
-    live: {
-      title: "Merge PDF files online, without uploading them",
-      formats: "PDF",
-      limit: `Up to ${MERGE_LIMITS.files} files, ${formatBytes(MERGE_LIMITS.totalBytes)} in total`,
-      privacy: "Your files are merged inside your browser and never leave your device.",
-      steps: [
-        "Add two or more PDFs by dropping them on the page or choosing them from your device.",
-        "Drag the files into order, or use the arrow buttons. Remove any you don't need.",
-        "Select Merge, then download your new PDF.",
-      ],
-      faqs: [
-        {
-          q: "Are my files uploaded anywhere?",
-          a: "No. The merge runs in your browser, on your own device. Closing the page clears everything.",
-        },
-        {
-          q: "What isn't carried into the merged file?",
-          a: "Bookmarks and fillable form fields aren't kept yet. Pages and links are. Existing digital signatures won't be valid in the new file, because it is a different document.",
-        },
-        {
-          q: "Can I merge a password-protected PDF?",
-          a: "Not directly. Save a copy without the password first, then add that copy.",
-        },
-        {
-          q: "How large can the files be?",
-          a: `You can add up to ${MERGE_LIMITS.files} files, ${formatBytes(MERGE_LIMITS.totalBytes)} in total. The work happens in your device's memory, so an older phone may manage less.`,
-        },
-      ],
-      related: ["split-pdf", "organize-pdf-pages", "compress-pdf", "add-page-numbers"],
-    },
-  },
-  ...planned("organize-pdf", [
-    ["split-pdf", "Split PDF", "Split by page range, by file size, or into single pages.", Scissors],
+  ...listed("organize-pdf", [
+    ["merge-pdf", "Merge PDF", "Combine several PDFs into one file, in the order you choose.", Combine],
+    ["split-pdf", "Split PDF", "Split by page range, by number of pages, or by file size.", Scissors],
     ["organize-pdf-pages", "Organize Pages", "Arrange, rotate, copy and delete pages from thumbnails.", LayoutGrid],
     ["extract-pdf-pages", "Extract Pages", "Save only the specific pages you select as a new PDF.", FileInput],
     ["remove-pdf-pages", "Remove Pages", "Delete pages you don't need.", Trash2],
@@ -95,7 +51,7 @@ export const TOOLS: Tool[] = [
     ["add-pages-to-pdf", "Add Pages from Another PDF", "Insert pages from one PDF into another.", Files],
     ["reverse-pdf", "Reverse Page Order", "Put the last page first.", Repeat],
   ]),
-  ...planned("optimize-pdf", [
+  ...listed("optimize-pdf", [
     ["compress-pdf", "Compress PDF", "Reduce file size and see what it does to quality.", Minimize2],
     ["repair-pdf", "Repair PDF", "Recover what can be read from a damaged file.", Wrench],
     ["optimize-pdf-for-web", "Optimize for Web", "Linearize a PDF so it opens faster online.", Globe],
@@ -104,7 +60,7 @@ export const TOOLS: Tool[] = [
     ["grayscale-pdf", "Grayscale PDF", "Convert color pages to black and white.", Contrast],
     ["remove-pdf-attachments", "Remove Attachments", "Strip files embedded inside a PDF.", Paperclip],
   ]),
-  ...planned("convert-pdf", [
+  ...listed("convert-pdf", [
     ["pdf-to-word", "PDF to Word", "Turn a PDF into an editable Word document.", FileText],
     ["pdf-to-excel", "PDF to Excel", "Move tables from a PDF into a spreadsheet.", FileSpreadsheet],
     ["pdf-to-powerpoint", "PDF to PowerPoint", "Turn pages into editable slides.", Presentation],
@@ -120,13 +76,13 @@ export const TOOLS: Tool[] = [
     ["word-to-pdf", "Word to PDF", "Convert DOC and DOCX files.", FileText],
     ["excel-to-pdf", "Excel to PDF", "Convert XLS and XLSX files.", FileSpreadsheet],
     ["powerpoint-to-pdf", "PowerPoint to PDF", "Convert PPT and PPTX files.", Presentation],
-    ["jpg-to-pdf", "JPG to PDF", "Combine one or more JPG images into a PDF.", Images],
-    ["png-to-pdf", "PNG to PDF", "Combine one or more PNG images into a PDF.", Images],
+    ["jpg-to-pdf", "JPG to PDF", "Turn one or more JPG images into a PDF.", Images],
+    ["png-to-pdf", "PNG to PDF", "Turn one or more PNG images into a PDF.", Images],
     ["html-to-pdf", "HTML to PDF", "Save a web page as a PDF.", FileCode],
     ["text-to-pdf", "Text to PDF", "Turn a TXT file into a PDF.", FileType],
     ["markdown-to-pdf", "Markdown to PDF", "Turn a Markdown file into a formatted PDF.", Hash],
   ]),
-  ...planned("edit-pdf", [
+  ...listed("edit-pdf", [
     ["pdf-editor", "PDF Editor", "Edit PDF pages: add text, images, shapes and more.", FilePen],
     ["annotate-pdf", "Annotate PDF", "Highlight, comment and draw on pages.", Highlighter],
     ["watermark-pdf", "Watermark PDF", "Place text or an image across pages.", Droplets],
@@ -137,14 +93,14 @@ export const TOOLS: Tool[] = [
     ["pdf-links-and-bookmarks", "Links & Bookmarks", "Add clickable links and a table of bookmarks.", LinkIcon],
     ["attach-files-to-pdf", "Attach Files", "Embed other files inside a PDF.", Paperclip],
   ]),
-  ...planned("pdf-security", [
+  ...listed("pdf-security", [
     ["protect-pdf", "Protect PDF", "Encrypt a PDF with a password.", Lock],
     ["unlock-pdf", "Unlock PDF", "Decrypt a PDF when you know its password.", LockOpen],
     ["redact-pdf", "Redact PDF", "Permanently remove sensitive content, not just cover it.", SquareDashed],
     ["pdf-permissions", "Inspect Permissions", "See what a PDF allows: printing, copying, editing.", ShieldCheck],
     ["validate-pdf-signatures", "Validate Signatures", "Check cryptographic signatures inside a PDF.", BadgeCheck],
   ]),
-  ...planned("ocr-and-extraction", [
+  ...listed("ocr-and-extraction", [
     ["ocr-pdf", "OCR PDF", "Make scanned pages searchable and selectable.", ScanText],
     ["bangla-ocr", "Bangla OCR", "Read printed Bangla from scans and photos.", Languages],
     ["image-to-text", "Image to Text", "Copy the text out of a photo or screenshot.", ScanSearch],
@@ -154,7 +110,7 @@ export const TOOLS: Tool[] = [
     ["extract-pdf-images", "Extract Images", "Save the pictures inside a PDF.", Images],
     ["extract-pdf-links", "Extract Links", "List every link in a document.", LinkIcon],
   ]),
-  ...planned("ai-pdf-tools", [
+  ...listed("ai-pdf-tools", [
     ["chat-with-pdf", "Chat with PDF", "Ask questions and get answers with page references.", MessagesSquare],
     ["summarize-pdf", "Summarize PDF", "Get a short version of a long document.", ListChecks],
     ["translate-pdf", "Translate PDF", "Translate between English, Bangla and more.", Languages],
@@ -163,16 +119,16 @@ export const TOOLS: Tool[] = [
     ["pdf-question-generator", "Question Generator", "Make quizzes, flashcards and study notes.", GraduationCap],
     ["explain-pdf", "Explain PDF", "Turn difficult text into simple English or Bangla.", BookOpenCheck],
   ]),
-  ...planned("pdf-forms", [
+  ...listed("pdf-forms", [
     ["create-pdf-form", "Create Fillable PDF", "Add text fields, checkboxes, dropdowns and dates.", FormInput],
     ["fill-pdf-form", "Fill PDF Form", "Complete a form and save it.", PenLine],
     ["detect-form-fields", "Detect Form Fields", "Find the blanks in a flat form automatically.", ScanSearch],
   ]),
-  ...planned("digital-signatures", [
+  ...listed("digital-signatures", [
     ["sign-pdf", "Sign PDF", "Draw, type or upload your signature and initials.", Signature],
     ["request-signatures", "Request Signatures", "Send a document to others and track who has signed.", UserPen],
   ]),
-  ...planned("document-tools", [
+  ...listed("document-tools", [
     ["pdf-metadata-viewer", "Metadata Viewer", "See page count, file information and hidden metadata.", Info],
     ["change-pdf-page-size", "Change Page Size", "Resize pages to A4, Letter or your own size.", Scaling],
     ["pdf-accessibility-checker", "Accessibility Checker", "Find what makes a PDF hard to use with a screen reader.", Accessibility],
@@ -181,7 +137,7 @@ export const TOOLS: Tool[] = [
     ["pdf-attachment-viewer", "Attachment Viewer", "See and save files embedded in a PDF.", Paperclip],
     ["pdf-font-inspector", "Font Inspector", "See which fonts a PDF uses and whether they're embedded.", Type],
   ]),
-];
+].sort((a, b) => Number(!!b.live) - Number(!!a.live));
 
 export const POPULAR = ["merge-pdf", "compress-pdf", "pdf-to-word", "pdf-to-excel", "pdf-to-jpg", "pdf-editor", "sign-pdf", "ocr-pdf"];
 

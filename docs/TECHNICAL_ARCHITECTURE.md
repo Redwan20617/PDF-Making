@@ -4,7 +4,7 @@
 
 ```
 Browser ── static pages ── Next.js (frontend/)
-   └── PDF work happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews)
+   └── PDF work happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 | Part | Choice | Why |
@@ -13,6 +13,8 @@ Browser ── static pages ── Next.js (frontend/)
 | Styling | Tailwind CSS 4 | Tokens are in `app/globals.css` |
 | PDF editing | `@cantoo/pdf-lib` (MIT) | Maintained fork; the original's last release was in 2021 |
 | PDF previews | `pdfjs-dist` (Apache-2.0) | Served from our own address by `scripts/copy-pdfjs.mjs` |
+| Drag and drop | `@dnd-kit/core`, `@dnd-kit/sortable` (MIT) | The browser's own drag and drop doesn't work by touch |
+| ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
 | Tests | Playwright | Runs real files through the production build |
 
 ### Folders in `frontend/`
@@ -21,18 +23,25 @@ Browser ── static pages ── Next.js (frontend/)
 |---|---|
 | `app/` | Pages |
 | `components/ui/` | Design system |
-| `components/tools/` | One component per working tool |
-| `lib/tools.ts` | Tool catalogue: names, addresses, categories, page content |
+| `components/tools/` | One component per kind of tool, plus the parts they share |
+| `lib/tools.ts` | Tool catalogue: names, addresses, categories |
+| `lib/live-tools.ts` | Page content for tools that work. Being listed here is what makes a tool live |
 | `lib/pdf/` | PDF operations, with no interface code |
 | `tests/` | Automated tests |
 
 ### Adding a tool
 
-1. Write the operation in `lib/pdf/`. Open files with `openPdf`, which handles damaged and locked files.
-2. Write its interface in `components/tools/`, following `merge-tool.tsx`. Import `lib/pdf` with `await import(...)` so the 600 KB library loads only when needed.
-3. In `lib/tools.ts`, move the tool out of `planned(...)` and give it a `live` block. That turns on its page, badge, sitemap entry and search listing.
+1. Write the operation in `lib/pdf/`. Open files with `openPdf`, which handles damaged and locked files. Finish with `savePdf`, which checks the output. Copy pages with `copyPages` from `lib/pdf/copy-pages.ts`, never pdf-lib's own (see below).
+2. Write its interface in `components/tools/` from the shared parts: `SinglePdf` or `useFileList` to choose files, `PageGrid` for pages, `useJob` and `JobView` for progress, cancelling and downloads. Import `lib/pdf` with `await import(...)` so the 600 KB library loads only when needed.
+3. Add its page content to `lib/live-tools.ts`. That turns on its page, badge, sitemap entry and search listing.
 4. Add the component to `WORKSPACES` in `app/tools/[slug]/page.tsx`.
-5. Test it with real files, including a damaged and a locked one.
+5. Test it with real files, including a damaged and a locked one. Import `test` from `tests/fixtures.ts`, which fails if anything leaves the page.
+
+### Why we don't use pdf-lib's `copyPages`
+
+It follows links from page to page. A page that was left out stayed hidden in the new file, and links between pages pointed at hidden copies. Documents that share one list of pictures between all pages, or group form fields, leaked removed content the same way. `lib/pdf/copy-pages.ts` fixes all of these, and `tests/pages.spec.ts` proves it.
+
+When every page is kept, `arrangePages` edits the original document instead, so bookmarks and form fields survive.
 
 ## Browser or server?
 
@@ -46,6 +55,8 @@ The brief describes sending every file to a server. It also says to use that des
 | Usage limits | **Can't be enforced** | Enforced by the backend |
 
 The last row matters for the business model. Anyone can bypass a limit that lives in the browser, so paid limits must attach to server tools.
+
+**Decided on 26 December 2026:** browser tools are free and unlimited. Limits and payment apply only to tools that need a server. The numbers in `lib/limits.ts` protect the visitor's memory; they aren't plan limits.
 
 ## Planned server side (starts in Phase 2 with Compress PDF)
 

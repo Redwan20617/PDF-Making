@@ -5,3 +5,6 @@ export function formatBytes(bytes: number) {
 }
 
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** "Report.pdf" becomes "Report". */
+export const baseName = (fileName: string) => fileName.replace(/\.[^.]+$/, "") || fileName;

@@ -5,6 +5,7 @@ export type Plan = {
   features: string[];
 };
 
+// Tools that run in the browser stay free and unlimited. Limits and payment only apply to tools that need a server.
 // Descriptions only. Real limits will come from the database and be enforced by the backend (Phase 7).
 export const PLANS: Plan[] = [
   {
@@ -12,7 +13,7 @@ export const PLANS: Plan[] = [
     audience: "For occasional document work",
     available: true,
     features: [
-      "Every tool that is live today",
+      "Every tool that runs in your browser, as often as you like",
       "No account needed",
       "Daily limits only for tools that run on our servers, once they launch",
     ],
@@ -22,7 +23,7 @@ export const PLANS: Plan[] = [
     audience: "For people who work with documents every day",
     available: false,
     features: [
-      "Larger files and higher limits",
+      "Larger files and higher limits for tools that run on our servers",
       "Batch processing and saved workflows",
       "OCR and advanced conversion",
       "AI chat, summaries and translation",

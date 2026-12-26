@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
+import { LIVE } from "@/lib/live-tools";
 import { CATEGORIES, POPULAR, TOOLS, toolBySlug } from "@/lib/tools";
 
 const PAGES = ["/", "/tools", "/tools/merge-pdf", "/tools/organize-pdf", "/tools/ocr-pdf", "/pricing", "/privacy", "/developers", "/login", "/design-system"];
@@ -6,7 +7,7 @@ const PAGES = ["/", "/tools", "/tools/merge-pdf", "/tools/organize-pdf", "/tools
 test("the catalogue has unique addresses and no broken references", () => {
   const slugs = [...TOOLS, ...CATEGORIES].map(({ slug }) => slug);
   expect(new Set(slugs).size).toBe(slugs.length);
-  for (const slug of [...POPULAR, ...TOOLS.flatMap((tool) => tool.live?.related ?? [])]) expect(toolBySlug(slug), slug).toBeTruthy();
+  for (const slug of [...POPULAR, ...Object.keys(LIVE), ...TOOLS.flatMap((tool) => tool.live?.related ?? [])]) expect(toolBySlug(slug), slug).toBeTruthy();
   for (const tool of TOOLS) expect(CATEGORIES.some(({ slug }) => slug === tool.category), tool.slug).toBe(true);
 });
 

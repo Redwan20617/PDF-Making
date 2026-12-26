@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 const FACTS = [
-  { title: "Your documents", text: "Merge PDF works inside your browser. Your files aren't uploaded, so we never receive, see or store them. They're cleared from memory when you close or reload the page." },
+  { title: "Your documents", text: "Every tool available today works inside your browser. Your files aren't uploaded, so we never receive, see or store them. They're cleared from memory when you close or reload the page." },
   { title: "Tools that will need a server", text: "Some planned tools can't run in a browser. Before you add a file, their pages will say that it's uploaded, where it's processed, how long it's kept and how to delete it." },
   { title: "AI providers", text: "No document content is sent to an AI provider today, because the AI tools don't exist yet. Those pages will name the provider before you use them." },
   { title: "Accounts, cookies and tracking", text: "There are no accounts. This site sets no cookies and has no analytics or advertising scripts." },

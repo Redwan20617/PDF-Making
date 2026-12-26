@@ -10,7 +10,7 @@
 | 2 | Secure authentication | Phase 6 |
 | 3 | Role-based access control | Phase 6 |
 | 4 | File signature validation | **Done in the browser.** Server check needed in Phase 2 |
-| 5 | Upload size limits | **Done in the browser** (50 files, 200 MB). Server limit needed in Phase 2 |
+| 5 | Upload size limits | **Done in the browser** (200 MB, plus a file or page count for each tool). Server limit needed in Phase 2 |
 | 6 | File type restrictions | **Done in the browser.** Server check needed in Phase 2 |
 | 7 | Malware scanning | Not needed yet; Phase 2 decision |
 | 8 | Rate limiting | Phase 2, with the first API |
@@ -30,7 +30,8 @@
 ## In place today
 
 - The content security policy only allows connections to our own address, so page code can't use `fetch` or similar to send a document to another site.
-- An automated test watches network traffic during a merge and fails if anything is sent.
+- Every browser test fails if the page contacts another server or sends anything to ours.
+- **Removed pages are really removed.** New files take only what the kept pages use: no hidden page copies, links, form values, pictures or fonts from the others. Tests search every object in the output for the removed content. If a page's contents can't be read with certainty, the tool keeps everything and tells the visitor. This isn't redaction: it removes whole pages, not text within a page.
 - Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, no framing.
 - `npm audit`: no known vulnerabilities on 26 December 2026.
 

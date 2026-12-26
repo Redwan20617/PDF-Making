@@ -18,24 +18,24 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 - **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. Ours never leave the device. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
-- **Merge is behind in two ways.** Smallpdf shows every page while merging, so pages can be moved, rotated or removed, and it accepts images. The Phase 2 thumbnail grid should be added to Merge as well.
-- **They limit server work and batch size,** which supports charging for server tools and leaving browser tools free.
+- **Merge is behind in two ways.** Smallpdf shows every page while merging, so pages can be moved, rotated or removed, and it accepts images. The page grid now exists and should be added to Merge.
+- **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
 
 ## Phase 1: design and foundation (done)
 
-## Phase 2: core PDF tools (next)
+## Phase 2: core PDF tools (in progress)
 
 | Tool | Where | State |
 |---|---|---|
 | Merge PDF | B | Done |
-| Split PDF, Extract Pages, Remove Pages | B | Next |
-| Rotate, Reorder and Organize Pages (one thumbnail grid serves all) | B | Next |
-| JPG to PDF, PNG to PDF | B | Next |
-| PDF to JPG, PDF to PNG | B | |
-| Watermark PDF, Add Page Numbers | B | Bangla text needs an embedded font |
-| Protect PDF, Unlock PDF | B | Known password only |
-| Metadata Viewer, Remove Metadata, Inspect Permissions | B | |
-| Duplicate, Insert Blank, Add from Another PDF, Reverse | B | Small additions to the thumbnail grid |
+| Split PDF, Extract Pages, Remove Pages | B | Done |
+| Organize, Reorder, Rotate, Duplicate, Insert Blank, Reverse (one page grid serves all) | B | Done |
+| JPG to PDF, PNG to PDF | B | Done |
+| PDF to JPG, PDF to PNG | B | Done |
+| Watermark PDF, Add Page Numbers | B | **Next.** Bangla text needs an embedded font |
+| Protect PDF, Unlock PDF | B | **Next.** Known password only |
+| Metadata Viewer, Remove Metadata, Inspect Permissions | B | **Next** |
+| Add Pages from Another PDF; page-level control and images in Merge | B | Uses the same page grid |
 | Compress PDF | S | First server tool, so it brings FastAPI, the job queue and storage with it |
 
 ## Phase 3: conversion and editing

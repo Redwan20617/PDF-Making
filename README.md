@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** Merge PDF, entirely in the browser. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 14 tools, all in the browser with no upload: merge, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 

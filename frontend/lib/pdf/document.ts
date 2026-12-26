@@ -1,7 +1,6 @@
 import { EncryptedPDFError, ParseSpeeds, PDFDocument, PDFName } from "@cantoo/pdf-lib";
+import { PdfError } from "./error";
 
-/** A problem with the visitor's file. The message is written for them to read. */
-export class PdfError extends Error {}
 
 function hasPdfHeader(bytes: Uint8Array) {
   // Readers accept the marker anywhere in the first 1024 bytes, so we do too.
@@ -21,6 +20,20 @@ export async function openPdf(file: File) {
     throw new PdfError("This PDF is damaged and can't be read.");
   }
   throw new PdfError("This PDF has no pages.");
+}
+
+export type WorkProgress = { step: number; steps: number; label: string };
+export type WorkOptions = { signal?: AbortSignal; onProgress?: (progress: WorkProgress) => void };
+
+/** Never offer a download that hasn't been opened again and counted. */
+export async function savePdf(doc: PDFDocument, signal?: AbortSignal) {
+  const pages = doc.getPageCount();
+  const bytes = await doc.save();
+  signal?.throwIfAborted();
+  const check = await PDFDocument.load(bytes, { parseSpeed: ParseSpeeds.Fast });
+  if (check.getPageCount() !== pages) throw new PdfError("The new file failed its final check, so it wasn't saved.");
+  signal?.throwIfAborted();
+  return { blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), pages };
 }
 
 export type PdfInfo = { pages: number; hasForm: boolean; hasBookmarks: boolean };

@@ -1,23 +1,8 @@
-import { readFile } from "node:fs/promises";
-import { expect, test, type Page } from "@playwright/test";
 import { mergePdfs } from "@/lib/pdf/merge";
-import { makePdf, pageWidths } from "./fixtures";
+import { choose, download, drag, expect, makePdf, pageWidths, test } from "./fixtures";
 
-const choose = (page: Page, files: Parameters<ReturnType<Page["locator"]>["setInputFiles"]>[0]) => page.locator("main input[type=file]").first().setInputFiles(files);
-
-async function download(page: Page) {
-  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: "Download PDF" }).click()]);
-  return { name: file.suggestedFilename(), widths: await pageWidths(await readFile(await file.path())) };
-}
-
-test("merges files in the chosen order without sending them anywhere", async ({ page }) => {
+test("merges files in the chosen order", async ({ page }) => {
   await page.goto("/tools/merge-pdf");
-  const sent: string[] = [];
-  page.on("request", (request) => {
-    const local = /^(blob|data):/.test(request.url()) || new URL(request.url()).host === "localhost:3100";
-    if (!local || request.postDataBuffer() || !["GET", "HEAD"].includes(request.method())) sent.push(`${request.method()} ${request.url()}`);
-  });
-
   await choose(page, [await makePdf("a.pdf", { pages: 2, width: 210 }), await makePdf("b.pdf", { pages: 1, width: 220 }), await makePdf("c.pdf", { pages: 1, width: 230 })]);
   await expect(page.getByText("3 files · 4 pages")).toBeVisible();
   await page.getByRole("button", { name: "Move c.pdf up" }).click();
@@ -27,20 +12,21 @@ test("merges files in the chosen order without sending them anywhere", async ({ 
   await page.getByRole("button", { name: "Merge 2 files" }).click();
 
   await expect(page.getByText("Your merged PDF is ready")).toBeVisible();
-  await expect(page.getByAltText("First page of the merged PDF")).toBeVisible();
-  expect(await download(page)).toEqual({ name: "Report 2026.pdf", widths: [230, 210, 210] });
-  expect(sent).toEqual([]);
+  await expect(page.getByAltText("First page of the new PDF")).toBeVisible();
+  const { name, bytes } = await download(page, "Download PDF");
+  expect(name).toBe("Report 2026.pdf");
+  expect(await pageWidths(bytes)).toEqual([230, 210, 210]);
 });
 
 test("files can be dragged into a new order", async ({ page, isMobile }) => {
-  test.skip(isMobile, "phones use the arrow buttons");
+  test.skip(isMobile, "this test drags with a mouse");
   await page.goto("/tools/merge-pdf");
   await choose(page, [await makePdf("a.pdf", { pages: 1, width: 210 }), await makePdf("b.pdf", { pages: 1, width: 220 }), await makePdf("c.pdf", { pages: 1, width: 230 })]);
   const rows = page.locator("main ol li").filter({ has: page.getByRole("button", { name: /^Remove/ }) });
-  await rows.nth(0).dragTo(rows.nth(2));
+  await drag(page, rows.nth(0).getByTitle("Drag to reorder"), rows.nth(2));
   await expect(rows.nth(2)).toContainText("a.pdf");
   await page.getByRole("button", { name: "Merge 3 files" }).click();
-  expect((await download(page)).widths).toEqual([220, 230, 210]);
+  expect(await pageWidths((await download(page, "Download PDF")).bytes)).toEqual([220, 230, 210]);
 });
 
 test("explains files that can't be merged and blocks the merge until they're removed", async ({ page }) => {
@@ -54,7 +40,7 @@ test("explains files that can't be merged and blocks the merge until they're rem
     { name: "renamed.pdf", mimeType: "application/pdf", buffer: Buffer.from("plain text") },
     { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") },
   ]);
-  await expect(page.getByText("1 file skipped. Only PDFs can be merged.")).toBeVisible();
+  await expect(page.getByText("1 file skipped. Only PDFs work here.")).toBeVisible();
   await expect(page.getByText("This PDF is password-protected.")).toBeVisible();
   await expect(page.getByText("This PDF is damaged and can't be read.")).toBeVisible();
   await expect(page.getByText("This isn't a PDF file.")).toBeVisible();

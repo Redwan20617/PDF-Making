@@ -10,23 +10,27 @@ import { buttonClass } from "@/components/ui/button";
 import { PricingCard } from "@/components/ui/pricing-card";
 import { Tabs } from "@/components/ui/tabs";
 import { ToolCard } from "@/components/ui/tool-card";
+import { formatBytes } from "@/lib/format";
+import { LIMITS } from "@/lib/limits";
 import { PLANS } from "@/lib/plans";
 import { TAGLINE } from "@/lib/site";
-import { POPULAR, toolBySlug, toolsIn, type Tool } from "@/lib/tools";
+import { POPULAR, toolBySlug, TOOLS, toolsIn, type Tool } from "@/lib/tools";
 
 export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const pick = (slugs: string[]) => slugs.map((slug) => toolBySlug(slug)).filter((tool): tool is Tool => !!tool);
 
+const LIVE_TOOLS = TOOLS.filter((tool) => tool.live);
+
 const STEPS = [
   { title: "Add your document", text: "Drop a file on the page or choose one from your device." },
   { title: "Pick what to do", text: "Each tool shows only the settings it needs, with sensible defaults." },
-  { title: "Download the result", text: "The new file is opened and checked before you get the download button." },
+  { title: "Download the result", text: "The new file is checked before you get the download button." },
 ];
 
 const REASONS = [
-  { icon: Laptop, title: "Works on your device", text: "Merge PDF runs in your browser, so there is no upload to wait for and no copy on a server." },
-  { icon: FileCheck, title: "Checked results", text: "Every output is reopened and its pages are counted before you can download it." },
+  { icon: Laptop, title: "Works on your device", text: "Every tool available today runs in your browser, so there is no upload to wait for and no copy on a server." },
+  { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and its pages are counted before you can download it." },
   { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
   { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
   { icon: Sparkles, title: "Room to go further", text: "A full editor, forms, signatures and saved workflows are planned on the same foundation." },
@@ -36,17 +40,17 @@ const REASONS = [
 const USE_CASES = [
   { name: "Students", text: "Put lecture notes, readings and assignments into one file before a deadline, then turn them into study material.", tools: ["merge-pdf", "pdf-question-generator", "explain-pdf"] },
   { name: "Teachers", text: "Bundle worksheets for a class, build question papers and share them as a single document.", tools: ["merge-pdf", "pdf-question-generator", "create-pdf-form"] },
-  { name: "Researchers", text: "Keep papers and appendices together, pull out tables, and find the page that supports a claim.", tools: ["merge-pdf", "extract-pdf-tables", "chat-with-pdf"] },
+  { name: "Researchers", text: "Save just the pages you need from a long paper, pull out tables, and find the page that supports a claim.", tools: ["extract-pdf-pages", "extract-pdf-tables", "chat-with-pdf"] },
   { name: "Businesses", text: "Combine invoices and reports, number the pages, and send customers a smaller file.", tools: ["merge-pdf", "add-page-numbers", "compress-pdf"] },
   { name: "Freelancers", text: "Send a proposal, contract and portfolio as one PDF, then get the contract signed.", tools: ["merge-pdf", "sign-pdf", "watermark-pdf"] },
-  { name: "Legal professionals", text: "Assemble case files in order, compare contract versions and remove confidential details for good.", tools: ["merge-pdf", "compare-pdf", "redact-pdf"] },
+  { name: "Legal professionals", text: "Assemble case files in order, compare contract versions and remove confidential details for good.", tools: ["organize-pdf-pages", "compare-pdf", "redact-pdf"] },
 ];
 
 const FAQS = [
-  { q: "Which tools work today?", a: "Merge PDF. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works." },
-  { q: "Are there file limits?", a: "Merge PDF takes up to 50 files, 200 MB in total. The limit is there because the work happens in your device's memory." },
-  { q: "Is my document private?", a: "Merge PDF never uploads your files. Some planned tools, such as OCR and AI, will need a server. Those pages will say so before you add a file." },
-  { q: "How is my file processed?", a: "Your browser reads the PDFs, copies their pages into a new file, then opens that file again to check it before offering the download." },
+  { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
+  { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. They're there because the work happens in your device's memory. You can use the tools as often as you like.` },
+  { q: "Is my document private?", a: "Yes. No tool available today uploads your files. Some planned tools, such as OCR and AI, will need a server. Those pages will say so before you add a file." },
+  { q: "How is my file processed?", a: "Your browser reads the file, does the work on your device, and checks the result before offering the download." },
   { q: "How good will PDF to Word and Excel be?", a: "Conversion isn't built yet. When it is, we'll describe what it keeps and what it doesn't, based on tests with real documents." },
   { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
   { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },
@@ -64,7 +68,7 @@ export default function Home() {
             <Link href="/tools" className={`${buttonClass({ variant: "secondary", size: "lg" })} justify-self-start`}>
               See all tools
             </Link>
-            <p className="text-sm text-muted">Merge PDF is ready to use. The other tools are being built and are marked “Soon”.</p>
+            <p className="text-sm text-muted">{LIVE_TOOLS.length} tools are ready to use. The others are being built and are marked “Soon”.</p>
           </div>
           <HeroDropzone />
         </div>

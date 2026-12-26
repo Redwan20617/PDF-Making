@@ -2,9 +2,14 @@ import { FileType, HardDrive, ShieldCheck } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { ComponentType } from "react";
+import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
+import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
+import { OrganizeTool } from "@/components/tools/organize-tool";
+import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
+import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
+import { SplitTool } from "@/components/tools/split-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { buttonClass } from "@/components/ui/button";
@@ -12,8 +17,23 @@ import { ToolCard } from "@/components/ui/tool-card";
 import { BRAND, SITE_URL } from "@/lib/site";
 import { CATEGORIES, categoryBySlug, toolBySlug, TOOLS, toolsIn, type Category, type Tool } from "@/lib/tools";
 
-/** The working part of each live tool. Give a tool `live` content in lib/tools.ts and its component here. */
-const WORKSPACES: Record<string, ComponentType> = { "merge-pdf": MergeTool };
+/** The working part of each live tool. Its text is in lib/live-tools.ts. */
+const WORKSPACES: Record<string, ReactNode> = {
+  "merge-pdf": <MergeTool />,
+  "split-pdf": <SplitTool />,
+  "extract-pdf-pages": <ExtractTool />,
+  "remove-pdf-pages": <RemoveTool />,
+  "organize-pdf-pages": <OrganizeTool suffix="organized" />,
+  "reorder-pdf-pages": <OrganizeTool suffix="reordered" />,
+  "rotate-pdf": <OrganizeTool suffix="rotated" allSelected />,
+  "duplicate-pdf-pages": <OrganizeTool suffix="organized" />,
+  "insert-blank-pages": <OrganizeTool suffix="organized" />,
+  "reverse-pdf": <OrganizeTool suffix="reversed" reversed />,
+  "jpg-to-pdf": <ImagesToPdfTool />,
+  "png-to-pdf": <ImagesToPdfTool />,
+  "pdf-to-jpg": <PdfToImagesTool format="jpg" />,
+  "pdf-to-png": <PdfToImagesTool format="png" />,
+};
 
 export const dynamicParams = false;
 export const generateStaticParams = () => [...TOOLS, ...CATEGORIES].map(({ slug }) => ({ slug }));
@@ -58,7 +78,6 @@ function ToolPage({ tool }: { tool: Tool }) {
     { name: category.name, href: `/tools/${category.slug}` },
     { name: tool.name, href: `/tools/${tool.slug}` },
   ];
-  const Workspace = WORKSPACES[tool.slug];
   const { live } = tool;
   const related = live ? live.related.map((slug) => toolBySlug(slug)!) : toolsIn(tool.category).filter((other) => other !== tool).slice(0, 3);
 
@@ -69,7 +88,7 @@ function ToolPage({ tool }: { tool: Tool }) {
 
       {live ? (
         <>
-          <Workspace />
+          {WORKSPACES[tool.slug]}
           <dl className="grid gap-4 text-sm sm:grid-cols-3">
             {[
               { icon: FileType, term: "File type", text: live.formats },
@@ -123,16 +142,11 @@ function ToolPage({ tool }: { tool: Tool }) {
           <StatusBadge live={false} />
           <p className="text-xl font-semibold tracking-tight">{tool.name} isn&apos;t ready yet</p>
           <p className="max-w-xl text-pretty text-muted">
-            We&apos;re building this tool and will open it here once it works properly and has been tested. You can use Merge PDF in the meantime.
+            We&apos;re building this tool and will open it here once it works properly and has been tested.
           </p>
-          <div className="flex flex-wrap gap-3">
-            <Link href="/tools/merge-pdf" className={buttonClass()}>
-              Open Merge PDF
-            </Link>
-            <Link href="/tools" className={buttonClass({ variant: "secondary" })}>
-              See all tools
-            </Link>
-          </div>
+          <Link href="/tools" className={buttonClass({ variant: "secondary" })}>
+            See the tools that work today
+          </Link>
         </div>
       )}
 

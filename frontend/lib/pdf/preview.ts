@@ -1,0 +1,68 @@
+import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
+
+let worker: PDFWorker | undefined; // shared, because starting one per file makes long lists slow
+
+/** Opens a PDF for drawing. Browser only. Call close() when done, or its memory is kept. */
+export async function openForDrawing(file: Blob) {
+  const pdfjs = await import("pdfjs-dist");
+  pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
+  worker ??= new pdfjs.PDFWorker();
+  const task = pdfjs.getDocument({
+    worker,
+    data: await file.arrayBuffer(),
+    wasmUrl: "/pdfjs/wasm/",
+    cMapUrl: "/pdfjs/cmaps/",
+    standardFontDataUrl: "/pdfjs/standard_fonts/",
+    iccUrl: "/pdfjs/iccs/",
+  });
+  try {
+    return { doc: await task.promise, close: () => void task.destroy() };
+  } catch (error) {
+    void task.destroy();
+    throw error;
+  }
+}
+
+/** Draws one page, counted from 0. `scaleFor` gets the page's size in points and returns the scale to draw at. */
+export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (width: number, height: number) => number) {
+  const page = await doc.getPage(index + 1);
+  const { width, height } = page.getViewport({ scale: 1 });
+  const viewport = page.getViewport({ scale: scaleFor(width, height) });
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(viewport.width));
+  canvas.height = Math.max(1, Math.round(viewport.height));
+  await page.render({ canvas, viewport }).promise;
+  page.cleanup();
+  return canvas;
+}
+
+export async function drawFirstPage(file: Blob, width = 160) {
+  const { doc, close } = await openForDrawing(file);
+  try {
+    return (await drawPage(doc, 0, (pageWidth) => width / pageWidth)).toDataURL();
+  } finally {
+    close();
+  }
+}
+
+export type Thumbnails = { get: (index: number) => Promise<string | undefined>; close: () => void };
+
+/** Small pictures of any page, drawn once, one at a time, when asked for. */
+export async function openThumbnails(file: Blob, width = 200): Promise<Thumbnails> {
+  const { doc, close } = await openForDrawing(file);
+  const drawn = new Map<number, Promise<string | undefined>>();
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    close,
+    get(index) {
+      const known = drawn.get(index);
+      if (known) return known;
+      const picture = queue
+        .then(async () => (await drawPage(doc, index, (w, h) => width / Math.max(w, h))).toDataURL())
+        .catch(() => undefined); // a missing picture never blocks the work
+      queue = picture;
+      drawn.set(index, picture);
+      return picture;
+    },
+  };
+}

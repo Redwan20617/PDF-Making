@@ -1,6 +1,6 @@
 # API documentation
 
-**No API exists yet.** Merge PDF runs in the browser and calls no server. This is the proposed shape for the first server tools, used by both the website and, later, outside developers.
+**No API exists yet.** The tools available today run in the browser and call no server. This is the proposed shape for the first server tools, used by both the website and, later, outside developers.
 
 Base path: `/v1`. Requests and responses are JSON, except file transfers.
 
