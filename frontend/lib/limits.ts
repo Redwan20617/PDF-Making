@@ -10,4 +10,4 @@ export const LIMITS = {
 
 // Tools that run on our server. The server decides; these only save a visitor a wasted upload. Keep them the same as
 // MAX_MB and KEEP_MINUTES in backend/app/settings.py.
-export const SERVER = { uploadBytes: 100 * 1024 ** 2, keepMinutes: 30 };
+export const SERVER = { uploadBytes: 100 * 1024 ** 2, keepMinutes: 30, officeFiles: 20 };

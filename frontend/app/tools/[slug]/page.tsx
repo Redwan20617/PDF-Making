@@ -8,6 +8,7 @@ import { CompressTool } from "@/components/tools/compress-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
 import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
+import { OfficeToPdfTool } from "@/components/tools/office-to-pdf-tool";
 import { OrganizeTool } from "@/components/tools/organize-tool";
 import { PageNumbersTool } from "@/components/tools/page-numbers-tool";
 import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
@@ -40,6 +41,9 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-to-jpg": <PdfToImagesTool format="jpg" />,
   "pdf-to-png": <PdfToImagesTool format="png" />,
   "compress-pdf": <CompressTool />,
+  "word-to-pdf": <OfficeToPdfTool tool="word-to-pdf" />,
+  "excel-to-pdf": <OfficeToPdfTool tool="excel-to-pdf" />,
+  "powerpoint-to-pdf": <OfficeToPdfTool tool="powerpoint-to-pdf" />,
   "watermark-pdf": <WatermarkTool />,
   "add-page-numbers": <PageNumbersTool />,
   "protect-pdf": <ProtectTool />,

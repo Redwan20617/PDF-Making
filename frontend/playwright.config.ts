@@ -3,6 +3,7 @@ import { defineConfig, devices } from "@playwright/test";
 // Tools that need our server are tested against the real one, from backend/. PYTHON can point to a virtual environment.
 const API_URL = "http://localhost:8100";
 process.env.SERVER_TOOLS = "yes"; // as next.config.ts sets it for the site
+process.env.LC_ALL ??= "C.UTF-8"; // without a language, Chromium on Linux saves Bangla file names as "download"
 
 export default defineConfig({
   testDir: "tests",

@@ -49,9 +49,9 @@ const USE_CASES = [
 const FAQS = [
   { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
   { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
-  { q: "Is my document private?", a: "Most tools never upload your file. A few jobs, such as compressing, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result." },
+  { q: "Is my document private?", a: "Most tools never upload your file. A few jobs, such as compressing or converting Word files, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
-  { q: "How good will PDF to Word and Excel be?", a: "Conversion isn't built yet. When it is, we'll describe what it keeps and what it doesn't, based on tests with real documents." },
+  { q: "How good will PDF to Word and Excel be?", a: "Those two aren't built yet. When they are, we'll describe what it keeps and what it doesn't, based on tests with real documents." },
   { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
   { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },
   { q: "Do I need an account?", a: "No. Accounts will arrive with saved files and history, and are planned as an option rather than a requirement for basic tools." },

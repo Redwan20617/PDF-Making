@@ -5,6 +5,7 @@ isn't enough. The API stays the same.
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import os
@@ -32,6 +33,7 @@ class Problem(Exception):
 @dataclass
 class Job:
     visitor: str
+    program: str  # the module that does the work
     options: dict
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
@@ -48,7 +50,7 @@ class Job:
 
     @property
     def input(self):
-        return self.folder / "input.pdf"
+        return self.folder / "input"
 
     @property
     def output(self):
@@ -64,7 +66,7 @@ class Jobs:
         for left in settings.DATA_DIR.glob("job-*"):  # from before a restart
             shutil.rmtree(left, ignore_errors=True)
 
-    def open(self, visitor, options):
+    def open(self, visitor, program, options):
         """Reserves a place, or refuses. Called before any of the upload is read."""
         recent = self.recent[visitor]
         while recent and recent[0] < time.monotonic() - 3600:
@@ -74,7 +76,7 @@ class Jobs:
         if len(self.all) >= settings.MAX_JOBS:
             raise Problem("busy")
         recent.append(time.monotonic())
-        job = Job(visitor, options)
+        job = Job(visitor, program, options)
         job.folder.mkdir(mode=0o700)
         self.all[job.id] = job
         return job
@@ -106,16 +108,18 @@ class Jobs:
         except Exception as error:
             job.error = "failed"
             log.error("job %s: %s", job.id, type(error).__name__)
-        job.input.unlink(missing_ok=True)
-        if not job.error and not job.result["smaller"]:
-            job.output.unlink(missing_ok=True)
+        for left in job.folder.iterdir():  # the upload, and whatever the program made on the way
+            if left.is_dir():
+                shutil.rmtree(left, ignore_errors=True)
+            elif left != job.output:
+                left.unlink()
         job.state = "failed" if job.error else "done"
         log.info("job %s: %s after %.1f s", job.id, job.error or "done", time.monotonic() - started)
 
     async def run(self, job):
         limits = [settings.WORKER_MB, settings.WORKER_SECONDS, settings.MAX_MB * 2, settings.MAX_PAGES]
         process = await asyncio.create_subprocess_exec(
-            sys.executable, "-m", "app.compress", job.input, job.output, json.dumps(job.options), *map(str, limits),
+            sys.executable, "-m", f"app.{job.program}", job.input, job.output, json.dumps(job.options), *map(str, limits),
             cwd=ROOT, env={"PATH": os.environ.get("PATH", "")}, start_new_session=True,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
         )  # fmt: skip
@@ -123,8 +127,7 @@ class Jobs:
             async for line in process.stdout:
                 news = json.loads(line)
                 if "result" in news:
-                    size, original = news["result"]["size"], news["result"]["original"]
-                    job.result = news["result"] | {"smaller": size < original * 0.99}
+                    job.result = news["result"]
                 elif "error" in news:
                     job.error = news["error"]
                     if kind := news.get("type"):
@@ -135,9 +138,9 @@ class Jobs:
             if not job.result and not job.error:
                 job.error = "too_complex"  # it hit a limit and was stopped
         finally:
-            if process.returncode is None:
-                os.killpg(process.pid, signal.SIGKILL)
-                await process.wait()
+            with contextlib.suppress(ProcessLookupError):
+                os.killpg(process.pid, signal.SIGKILL)  # and anything it started
+            await process.wait()
 
     async def delete(self, job):
         self.all.pop(job.id, None)

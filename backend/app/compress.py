@@ -1,27 +1,21 @@
-"""Makes a PDF smaller. Runs in a process of its own, started by jobs.py: `python -m app.compress` with the input,
-the output, the options as JSON, and the limits.
+"""Makes a PDF smaller. See worker.py for how it's started.
 
 Pictures are scaled down to the detail their size on the page needs and saved again as JPG. Everything is edited in
 place, so text, links, bookmarks and form fields stay. A picture is left alone when it can't be handled with
 certainty or wouldn't get smaller.
-
-Progress and the result are printed as one line of JSON each.
 """
 
 import io
-import json
 import math
-import sys
 import time
 import zlib
-from pathlib import Path
 
 import pikepdf
 import pypdfium2
 from PIL import Image, ImageChops
 from pikepdf import Name, PdfImage
 
-from .sandbox import restrict
+from .worker import Refused, main, say
 
 Image.MAX_IMAGE_PIXELS = 150_000_000
 pikepdf.settings.set_flate_compression_level(9)
@@ -32,14 +26,6 @@ LADDER = [None, (300, 90), (220, 85), (180, 80), (150, 72), (125, 65), (100, 55)
 
 COMPONENTS = {"/DeviceGray": 1, "/CalGray": 1, "/DeviceRGB": 3, "/CalRGB": 3, "/DeviceCMYK": 4}
 MODES = {1: "L", 3: "RGB", 4: "CMYK"}
-
-
-class Refused(Exception):
-    """The file can't be used. The message is a code for the API."""
-
-
-def say(**line):
-    print(json.dumps(line), flush=True)
 
 
 def open_pdf(path):
@@ -245,18 +231,16 @@ def compress(source, output, options, max_pages):
         size, page = run(None)  # something unusual in this file: only tidy it, and leave its pictures alone
         if not looks_the_same(source, output):
             raise Refused("failed")
-    say(result={"original": source.stat().st_size, "size": size, "page": page, "reached": None if not target else size <= target})
+    original = source.stat().st_size
+    return {"original": original, "size": size, "page": page, "reached": None if not target else size <= target, "smaller": size < original * 0.99}
+
+
+def keep_if_smaller(source, output, *rest):
+    result = compress(source, output, *rest)
+    if not result["smaller"]:
+        output.unlink()
+    return result
 
 
 if __name__ == "__main__":
-    source, output, options, *limits = sys.argv[1:]
-    memory_mb, seconds, output_mb, max_pages = map(int, limits)
-    restrict(memory_mb, seconds, output_mb)
-    try:
-        compress(Path(source), Path(output), json.loads(options), max_pages)
-    except Refused as error:
-        say(error=str(error))
-    except MemoryError:
-        say(error="too_complex")
-    except Exception as error:  # the message could quote the document, so only its type is passed on
-        say(error="failed", type=type(error).__name__)
+    main(keep_if_smaller)

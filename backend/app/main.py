@@ -8,22 +8,26 @@ from fastapi.responses import FileResponse, JSONResponse
 from starlette.requests import ClientDisconnect
 
 from . import settings
-from .jobs import Job, Jobs, Problem
+from .jobs import Job, Jobs, Problem, log
+from .office import OLD_FORMAT
+from .sandbox import fence_version
 
 PROBLEMS = {
     "invalid_options": (400, "These settings aren't valid."),
     "not_found": (404, "This file isn't on our server any more. Please start again."),
     "too_slow": (408, "The upload took too long. Check your connection and try again."),
     "file_too_large": (413, f"This file is larger than {settings.MAX_MB} MB, the most this tool can handle."),
-    "unsupported_file": (415, "This isn't a PDF file."),
+    "unsupported_file": (415, "This file isn't the type that this tool works with."),
     "too_many_requests": (429, "You've sent many files in a short time. Please wait a little and try again."),
     "busy": (503, "Our server is busy right now. Please try again in a minute."),
     # These come up after the upload, so they arrive with the job.
-    "too_many_pages": (422, f"This PDF has more than {settings.MAX_PAGES} pages, the most this tool can handle."),
+    "too_many_pages": (422, f"This document has more than {settings.MAX_PAGES} pages, the most this tool can handle."),
     "file_damaged": (422, "This PDF is damaged and can't be read."),
+    "document_damaged": (422, "This file is damaged or locked with a password, so it can't be read."),
+    "document_locked": (422, "This file is locked with a password. Open it in Office, remove the password and save it, then try again."),
     "password_required": (422, "This PDF is locked. Open it in Unlock PDF first, then use the new file here."),
-    "too_complex": (422, "This PDF needs more time or memory than we allow. Split it into smaller files and try again."),
-    "failed": (500, "This PDF couldn't be compressed safely, so there is no new file. Your original isn't affected."),
+    "too_complex": (422, "This file needs more time or memory than we allow. Split it into smaller files and try again."),
+    "failed": (500, "Something went wrong with this file, so there is no new one. Your original isn't affected."),
 }
 
 
@@ -35,6 +39,8 @@ def problem(code):
 @asynccontextmanager
 async def life(app: FastAPI):
     app.state.jobs = Jobs()
+    if not fence_version():
+        log.warning("This machine can't keep a hostile file away from other visitors' files. See backend/README.md")
     cleaner = asyncio.create_task(app.state.jobs.clean())
     yield
     cleaner.cancel()
@@ -82,11 +88,22 @@ async def compress_pdf(
 ):
     """The request body is the PDF itself. The answer holds a token that every later request must send."""
     options = {"custom": {"dpi": dpi, "quality": quality}, "target": {"target": target}}.get(level, {"level": level})
+    return await receive(request, "compress", options, lambda start: b"%PDF-" in start)
+
+
+@app.post("/v1/jobs/{tool}", status_code=202)
+async def office_to_pdf(request: Request, tool: Literal["word-to-pdf", "excel-to-pdf", "powerpoint-to-pdf"], fit: bool = False):
+    """The request body is the Office file. `fit` makes all columns of an Excel sheet fit on the page."""
+    return await receive(request, "office", {"kind": tool, "fit": fit and tool == "excel-to-pdf"}, lambda start: start.startswith((b"PK\x03\x04", OLD_FORMAT)))
+
+
+async def receive(request: Request, program: str, options: dict, right_type):
+    """Stores the upload and queues the work."""
     jobs: Jobs = request.app.state.jobs
     most = settings.MAX_MB * 1024**2
     if int(request.headers.get("content-length") or 0) > most:
         raise Problem("file_too_large")
-    job = jobs.open(request.client.host if request.client else "", options)
+    job = jobs.open(request.client.host if request.client else "", program, options)
     try:
         size, start = 0, b""
         async with asyncio.timeout(settings.UPLOAD_SECONDS):
@@ -97,7 +114,7 @@ async def compress_pdf(
                         raise Problem("file_too_large")
                     start = start if len(start) >= 1024 else start + part[:1024]
                     file.write(part)
-        if b"%PDF-" not in start:
+        if not right_type(start):
             raise Problem("unsupported_file")
     except BaseException as error:
         await jobs.delete(job)
@@ -123,9 +140,9 @@ async def status(request: Request, job: Owned):
 
 @app.get("/v1/jobs/{id}/result")
 async def result(job: Owned):
-    if job.state != "done" or not job.result["smaller"]:
+    if job.state != "done" or not job.output.exists():
         raise Problem("not_found")
-    return FileResponse(job.output, media_type="application/pdf", filename="compressed.pdf", headers={"Cache-Control": "no-store"})
+    return FileResponse(job.output, media_type="application/pdf", filename="result.pdf", headers={"Cache-Control": "no-store"})
 
 
 @app.delete("/v1/jobs/{id}", status_code=204)

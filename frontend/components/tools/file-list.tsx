@@ -21,7 +21,11 @@ export type Kind<Info> = {
   max: number;
   /** Checks one file. Throw a PdfError to reject it with a message. */
   read: (file: File) => Promise<Info>;
-  picture: (file: File, info: Info) => Promise<string>;
+  picture?: (file: File, info: Info) => Promise<string>;
+  /** What happens to the files, when they don't stay on the device. */
+  place?: string;
+  /** The order means nothing, so it can't be changed. */
+  unordered?: boolean;
 };
 export type Item<Info> = { id: number; file: File; info?: Info; error?: string; thumbnail?: string };
 
@@ -46,7 +50,7 @@ export function useFileList<Info>(kind: Kind<Info>) {
     }
     patch(id, { info });
     // Pictures follow in their own queue, so they never hold up the main button.
-    drawing.current = drawing.current.then(async () => patch(id, { thumbnail: await kind.picture(file, info).catch(() => undefined) }));
+    drawing.current = drawing.current.then(async () => patch(id, { thumbnail: await kind.picture?.(file, info).catch(() => undefined) }));
     return { ...item, info };
   }
 
@@ -109,7 +113,7 @@ export function FileList<Info>({ list, summary, describe, children }: Props<Info
         buttonLabel="Choose files"
         accept={kind.accept}
         onFiles={add}
-        hint={`Up to ${kind.max} files, ${formatBytes(LIMITS.totalBytes)} in total. They stay on your device.`}
+        hint={`Up to ${kind.max} files, ${formatBytes(LIMITS.totalBytes)} in total. ${kind.place ?? "They stay on your device."}`}
       />
     );
   }
@@ -160,6 +164,7 @@ export function FileList<Info>({ list, summary, describe, children }: Props<Info
               detail={item.info ? describe(item.info) : "Reading"}
               error={item.error}
               thumbnail={item.thumbnail}
+              unordered={kind.unordered}
               onMoveUp={index > 0 ? () => move(index, index - 1) : undefined}
               onMoveDown={index < items.length - 1 ? () => move(index, index + 1) : undefined}
               onRemove={() => remove(item.id)}

@@ -23,6 +23,9 @@ export const choose = (page: Page, files: Parameters<Locator["setInputFiles"]>[0
 
 export const act = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 
+/** Resolves when our server confirms that it deleted a file. */
+export const deleted = (page: Page) => page.waitForResponse((answer) => answer.request().method() === "DELETE" && answer.status() === 204);
+
 /** Clicks a download link and returns the saved file. */
 export async function download(page: Page, link: string | RegExp) {
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: link }).click()]);

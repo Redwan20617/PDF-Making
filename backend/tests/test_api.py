@@ -11,9 +11,8 @@ from fastapi.testclient import TestClient
 
 from app import settings
 from app.main import app
+from tests import office_samples
 from tests.samples import add_page, picture, write
-
-START = "/v1/jobs/compress-pdf"
 
 
 @pytest.fixture
@@ -28,8 +27,8 @@ def pdf(tmp_path_factory):
     return write(tmp_path_factory.mktemp("in") / "in.pdf", "rgb jpg", "cmyk flate").read_bytes()
 
 
-def start(client, data, query="", expect=202):
-    answer = client.post(START + query, content=data)
+def start(client, data, query="", expect=202, tool="compress-pdf"):
+    answer = client.post(f"/v1/jobs/{tool}{query}", content=data)
     assert answer.status_code == expect, answer.text
     return answer.json() if expect != 202 else (f"/v1/jobs/{answer.json()['id']}", {"Authorization": f"Bearer {answer.json()['token']}"})
 
@@ -60,6 +59,29 @@ def test_compress_download_and_delete(client, pdf):
     assert client.delete(url, headers=headers).status_code == 204
     assert folders() == []
     assert client.get(url, headers=headers).status_code == 404
+
+
+def test_office_files_become_pdfs(client, tmp_path):
+    for tool, make in (("word-to-pdf", office_samples.word), ("excel-to-pdf", office_samples.excel), ("powerpoint-to-pdf", office_samples.powerpoint)):
+        url, headers = start(client, make(tmp_path / tool).read_bytes(), "?fit=true", tool=tool)
+        job = finish(client, url, headers)
+        assert job["state"] == "done" and job["result"]["pages"] == (1 if tool == "excel-to-pdf" else 2)
+        assert [path.name for path in folders()[0].iterdir()] == ["output.pdf"]  # and nothing that LibreOffice left behind
+        answer = client.get(f"{url}/result", headers=headers)
+        assert answer.content.startswith(b"%PDF-") and len(answer.content) == job["result"]["size"]
+        client.delete(url, headers=headers)
+    assert folders() == []
+    assert start(client, b"%PDF-1.7", expect=415, tool="word-to-pdf")["error"]["code"] == "unsupported_file"
+    assert start(client, b"PK\x03\x04", expect=400, tool="word-to-excel")["error"]["code"] == "invalid_options"
+
+
+def test_cancelling_stops_libreoffice_too(client, tmp_path):
+    running = lambda: subprocess.run(["pgrep", "-f", f"soffice.bin.*{settings.DATA_DIR}"], capture_output=True, text=True).stdout.split()
+    url, headers = start(client, office_samples.word(tmp_path / "long.docx", pages=300).read_bytes(), tool="word-to-pdf")
+    wait_until(running)
+    client.delete(url, headers=headers)
+    wait_until(lambda: not running(), seconds=2)
+    assert not workers() and folders() == []
 
 
 def test_nobody_else_can_reach_a_job(client, pdf):
@@ -155,11 +177,11 @@ def test_files_are_deleted_on_schedule_and_after_a_restart(client, pdf, monkeypa
 
 
 def test_the_worker_has_no_network():
-    code = "import socket\nfrom app.sandbox import restrict\nserver = socket.create_server(('127.0.0.1', 0))\nrestrict(1024, 5, 10)\nsocket.create_connection(server.getsockname(), 2)"
+    code = "import socket\nfrom app.sandbox import restrict\nserver = socket.create_server(('127.0.0.1', 0))\nrestrict(1024, 5, 10, '/dev/shm')\nsocket.create_connection(server.getsockname(), 2)"
     answer = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=settings.__file__.rsplit("/", 2)[0])
     if "Operation not permitted" in answer.stderr:
         pytest.skip("this machine doesn't let programs give up their network")
-    assert "Network is unreachable" in answer.stderr or "refused" in answer.stderr
+    assert any(reason in answer.stderr for reason in ("Network is unreachable", "refused", "Permission denied"))
 
 
 @pytest.fixture(scope="session")
@@ -174,7 +196,7 @@ def slow(tmp_path_factory):
 
 
 def workers():
-    return subprocess.run(["pgrep", "-P", str(os.getpid()), "-f", "app.compress"], capture_output=True, text=True).stdout.split()
+    return subprocess.run(["pgrep", "-P", str(os.getpid()), "-f", r"app\.(compress|office)"], capture_output=True, text=True).stdout.split()
 
 
 def wait_until(ready, seconds=10):

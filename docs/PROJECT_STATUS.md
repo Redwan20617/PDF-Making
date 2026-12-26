@@ -6,8 +6,11 @@ Last updated: 26 December 2026
 |---|---|
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
-| 2. Core PDF tools | Done. All 12 priority tools work; 23 tools live in all. Compress PDF needs hosting before the public can use it |
-| 3 to 9 | Not started |
+| 2. Core PDF tools | Done. All 12 priority tools work |
+| 3. Conversion and editing | In progress. Part 1 is done: Word, Excel and PowerPoint to PDF |
+| 4 to 9 | Not started |
+
+26 tools are live. Four of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -69,11 +72,21 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Without a server,** the site still works, and Compress PDF is marked "Soon".
 - **Database changes:** none. **APIs created:** the first four addresses, in API_DOCUMENTATION.md.
 
+## Phase 3, part 1: Word, Excel and PowerPoint to PDF
+
+- **Three new tools:** DOCX, DOC, XLSX, XLS, PPTX and PPT. Up to 20 files at once, 100 MB each. Several PDFs come as a ZIP. If one file fails, the others still arrive and the page says why it failed.
+- Text, tables, pictures, charts and links are kept, and Word headings become bookmarks. Bangla in Unicode comes out right.
+- **Wide Excel sheets:** keep the page setup in the file, or shrink each sheet so all its columns fit.
+- **Honest about fonts:** the result names each font we don't have. For old Bijoy fonts such as SutonnyMJ, it warns that the letters will be wrong.
+- **The server is safer, for Compress PDF too:** the program that opens a file can now read nothing but that file. This closes most of the risk noted in Phase 2.
+- **Containers:** the server's container is now built on Ubuntu 24.04 with LibreOffice and fonts, and is 1.2 GB.
+- **Database changes:** none. **APIs created:** three addresses. **Changed:** none; the existing ones work as before.
+
 ## Test results
 
-`npm test`: 103 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+`npm test`: 115 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 20 passed.
+Server tests (`pytest` in `backend/`): 34 passed.
 
 Checked separately, on a cloud machine:
 
@@ -94,6 +107,11 @@ Checked separately, on a cloud machine:
 | Compress an 82 MB scanned book | Balanced: 18 MB in 13 s. Asked for 10 MB: 7.6 MB in 49 s |
 | 22 kinds of picture (gray, CMYK, masks, inverted and others) before and after, in PDFium and PDF.js | Colors match on every page |
 | Whole site in containers: compress the 82 MB book, then try to reach the internet from the server | Same result. The server can't get out, can't be reached from outside, and its folder is empty afterwards |
+| Convert 98 real Office files from the test folders of open-source projects | 95 became PDFs, and 364 of the 371 words checked are in them. Six of the missing words are on hidden sheets, and one is an error code in a cell. The other three files are empty or locked, and the tool says so |
+| Convert the same document from DOCX and DOC, XLSX and XLS, PPTX and PPT | Same text, tables, pictures and number of pages |
+| A document in ten scripts, among them Bangla, Hindi, Arabic, Tamil, Chinese and Japanese | Every letter is drawn, in the container too |
+| Convert a 415-page Word file, a 20,000-row Excel sheet and 12 slides with large photos (54 MB), sent together to the container | Each took between 4 and 16 s |
+| Files that try to read other files on the server, in the container | Nothing came through, and nothing was left behind |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
@@ -109,13 +127,17 @@ Checked separately, on a cloud machine:
 - Compress PDF shrinks files that are mostly text by little. Fonts, black-and-white scans, pictures with a color list and pictures in special print colors aren't compressed yet.
 - Compressing breaks digital signatures, and may break PDF/A rules. The files haven't been tried in Adobe Acrobat.
 - Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
+- **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
+- The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
+- Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
+- The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. Compress PDF needs a host that runs containers, which costs money each month.
+- Not deployed anywhere. The four server tools need a host that runs containers, which costs money each month.
 
 ## Decisions made
 

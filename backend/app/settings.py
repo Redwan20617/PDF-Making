@@ -9,6 +9,7 @@ def number(name, default):
     return int(os.environ.get(name, default))
 
 
+# Outside /tmp on a public server: LibreOffice may remove files there, though not read them (sandbox.py).
 DATA_DIR = Path(os.environ.get("DATA_DIR", Path(tempfile.gettempdir()) / "potro"))
 
 MAX_MB = number("MAX_MB", 100)  # keep `uploadBytes` in frontend/lib/limits.ts the same

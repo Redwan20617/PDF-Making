@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 22 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 22 of the 26 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
-Compress PDF is the only tool that uses the server.
+Compress PDF, Word to PDF, Excel to PDF and PowerPoint to PDF are the only tools that use the server.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -20,8 +20,10 @@ Compress PDF is the only tool that uses the server.
 | Drag and drop | `@dnd-kit/core`, `@dnd-kit/sortable` (MIT) | The browser's own drag and drop doesn't work by touch |
 | Bangla letters | Noto Sans Bengali through `@fontsource/noto-sans-bengali` (OFL-1.1) | Watermarks and page numbers look the same on every device. The licence allows commercial use |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
-| Server | FastAPI (MIT) on Python 3.13 | As the brief asks |
+| Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
 | Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
+| Office files | LibreOffice 24.2 (MPL-2.0) | Free, reads all six Office formats, and Ubuntu supplies it with security updates |
+| Fonts on the server | Liberation, Carlito, Noto (OFL-1.1), Caladea (Apache-2.0) | Liberation, Carlito and Caladea stand in for Arial, Times New Roman, Courier New, Calibri and Cambria at exactly the same size. Noto covers Bangla and most other scripts |
 | Color check | pypdfium2 (BSD-3-Clause / Apache-2.0) | Draws pages before and after, the way Chrome does |
 | Tests | Playwright, pytest | Run real files through the production build and the server |
 
@@ -63,7 +65,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work: merge, split, rotate, images, watermark | Compression today. Office conversion, OCR and AI later |
+| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, and Office files to PDF. PDF to Office, OCR and AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
@@ -75,18 +77,20 @@ The last row matters for the business model. Anyone can bypass a limit that live
 ## The server
 
 ```
-Browser → site → FastAPI: checks size and type → waits for a free place → compress program → result → deleted
+Browser → site → FastAPI: checks size and type → waits for a free place → a program for this file → result → deleted
 ```
 
 | File in `backend/app/` | What it does |
 |---|---|
 | `main.py` | Addresses, upload, error messages |
 | `jobs.py` | Queue, one secret key for each job, cancelling, deleting |
-| `sandbox.py` | Limits on time, memory and output, and no network, for the program that opens the file |
-| `compress.py` | The compression itself. Runs as its own program, once for each file |
+| `sandbox.py` | Limits on time, memory and output, no network, and no other files, for the program that opens the file |
+| `worker.py` | What those programs share: limits first, then the work, then one line of JSON |
+| `compress.py`, `office.py` | The work itself. Each runs as its own program, once for each file |
+| `fonts.conf` | Which font stands in for one we don't have |
 | `settings.py` | Every limit |
 
-**This is simpler than the brief's stack, on purpose.** The brief lists Celery, Redis, PostgreSQL and S3 storage, and says to use them only where appropriate. One tool with files that live for a few minutes needs none of them, and each would cost money and care every month. The queue is in memory and the files are on the server's disk.
+**This is simpler than the brief's stack, on purpose.** The brief lists Celery, Redis, PostgreSQL and S3 storage, and says to use them only where appropriate. Tools whose files live for a few minutes need none of them, and each would cost money and care every month. The queue is in memory and the files are on the server's disk.
 
 | Add | When |
 |---|---|
@@ -103,6 +107,23 @@ The addresses the browser uses don't change when that happens.
 3. Drop unused objects and pack the rest tightly.
 4. Draw pages from both files. If the colors differ, start again and leave the pictures alone.
 5. For a size the visitor asked for, look for the gentlest setting that fits.
+
+### How Office files become PDFs
+
+1. Check what the file really is from its contents, not its name, and that it isn't locked or a disguised bomb.
+2. Start LibreOffice in the file's own folder, with macros and links off, and tell it which format to read. It answers "done" even when it failed, so the program looks for the new file.
+3. For "fit all columns", save the workbook in LibreOffice's own format first, set each sheet to one page wide, and convert that.
+4. Open the PDF, count its pages and draw the first one.
+5. Compare the fonts that the document names with the ones we have, and report the missing ones.
+
+**Fonts decide the quality.** Without `fonts.conf`, a space after a Bangla word came from an Arabic font with tall lines, and a 415-page document became 633 pages. With it, 424. LibreOffice's setting to disable "active content" also removes every chart, so it stays off; the file fence and the missing network do that job instead.
+
+### Adding a tool that uses the server
+
+1. Write the work in `backend/app/`, as a function that takes the input, output, options and page limit and returns a result. Hand it to `main` in `worker.py`.
+2. Add its address in `main.py`, with a check of the first bytes, and call `receive`.
+3. On the site, call `runOnServer` from `lib/server-job.ts`. It uploads, waits, downloads and deletes.
+4. List its page under `SERVER_TOOLS` in `lib/live-tools.ts`, and name the tool on the privacy page.
 
 ### Why the site passes uploads on in its own code
 
@@ -121,4 +142,4 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 | PaddleOCR, pytesseract | Apache-2.0 | Yes |
 | OCRmyPDF | MPL-2.0 | Yes, but check whether the setup calls Ghostscript |
 
-In use: pypdfium2 for rendering and pikepdf for structure and compression. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.
+In use: pypdfium2 for rendering, pikepdf for structure and compression, and LibreOffice, which runs as a separate program and isn't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.

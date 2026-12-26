@@ -1,6 +1,6 @@
 # Security checklist
 
-One tool, Compress PDF, sends files to a server. There are no accounts. Each item must be done before the feature that needs it opens.
+Four tools send files to a server: Compress PDF, and Word, Excel and PowerPoint to PDF. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 
@@ -18,7 +18,7 @@ One tool, Compress PDF, sends files to a server. There are no accounts. Each ite
 | 10 | Private file permissions | **Done.** Every job has its own secret key |
 | 11 | Short-lived signed download links | **Not used.** There are no links: a download needs the job's key, sent in a header, so it can't leak through an address |
 | 12 | Processing timeouts | **Done.** Three minutes for a file, five for an upload |
-| 13 | Resource isolation | **Partly done.** Each file gets its own program with limits on time, memory and output, and no internet. All of them run as the same user, see below |
+| 13 | Resource isolation | **Done.** Each file gets its own program with limits on time, memory and output, no network, and access to its own folder only. See the remaining risk below |
 | 14 | Secret management | No secrets exist. `.env*` files are ignored by Git |
 | 15 | CSRF protection | Phase 6 |
 | 16 | XSS prevention | **Partly done.** React escapes output and a content security policy is set. The policy still allows inline scripts, which Next.js needs on static pages |
@@ -30,7 +30,7 @@ One tool, Compress PDF, sends files to a server. There are no accounts. Each ite
 ## In place today
 
 - The content security policy only allows connections to our own address, so page code can't use `fetch` or similar to send a document to another site.
-- Every browser test fails if the page contacts another server or sends anything to ours. Only the Compress PDF tests may upload, and only to its address.
+- Every browser test fails if the page contacts another server or sends anything to ours. Only the tests of tools that use our server may upload, and only to its address.
 - **Removed pages are really removed.** New files take only what the kept pages use: no hidden page copies, links, form values, pictures or fonts from the others. Tests search every object in the output for the removed content. If a page's contents can't be read with certainty, the tool keeps everything and tells the visitor. This isn't redaction: it removes whole pages, not text within a page.
 - **Passwords stay in the browser.** They're used in memory and never sent, stored or logged. Protect PDF uses AES-256 and refuses to offer a file that opens without its password.
 - **Remove Metadata deletes, it doesn't hide.** A test plants names in seven places, including an unused object and a photo's camera details, and searches every object in the output for them.
@@ -42,11 +42,15 @@ One tool, Compress PDF, sends files to a server. There are no accounts. Each ite
 - One visitor can't read, download or delete another's job. A wrong key gets the same answer as a job that doesn't exist.
 - A picture that unpacks to 2 GB can't exhaust the server.
 - Cancelling, leaving during an upload, and restarting all delete the files. Cancelling also stops the work.
-- The browser never sends the file's name, and never uploads a file that is locked or damaged.
+- The browser never sends the file's name, and never uploads a PDF that is locked or damaged.
 - The program that opens files has no network access. Checked by hand in the containers too: the server can't reach the internet and can't be reached from outside.
+- **The program that opens a file can't read any other.** Linux closes off every folder except its own, the installed programs and the fonts (Landlock, in `sandbox.py`). Other visitors' files, the server's settings and passwords, and even the list of folders are refused. This holds for every program it starts, and in the containers.
+- **Office files can't fetch anything.** Macros are off and links to other files and websites are blocked. Test files try to pull in a text, a picture and a spreadsheet from the server in seven ways, and get nothing.
+- An Office file that unpacks to more than 500 MB is refused before LibreOffice sees it. So is a file whose contents don't match the tool.
+- Cancelling also stops LibreOffice.
 - If compression would change a page's colors, the pictures are left alone.
 
-**Remaining risk.** If a hostile PDF found a security hole in qpdf, PDFium or Pillow, it could read other files being compressed at that moment. It couldn't send them to the internet, but it could put them in its own result. Update these three libraries quickly when they publish security fixes, and give each file its own container or user before the site stores documents.
+**Remaining risk.** A hostile file that found a security hole in LibreOffice, qpdf, PDFium or Pillow would be stuck in its own folder, with no network. To go further it would also need a hole in Linux itself. LibreOffice is by far the largest of these programs. Rebuild the container at least once a month, and at once when one of the four publishes a security fix. The file fence needs Linux 5.13 or newer; the server warns at start if it's missing, and must not be open to the public without it.
 
 ## Before the first upload is accepted from the public
 
@@ -60,7 +64,8 @@ One tool, Compress PDF, sends files to a server. There are no accounts. Each ite
 
 ## Before Office conversion opens
 
-- [ ] Turn off macros and external links in LibreOffice
+- [x] Turn off macros and external links in LibreOffice
+- [x] Keep each file's program away from all other files
 
 ## Before the first payment
 

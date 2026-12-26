@@ -10,13 +10,13 @@ import type { WorkOptions, WorkProgress } from "@/lib/pdf/document";
 import { explain } from "@/lib/pdf/error";
 
 export type Output = { name: string; blob: Blob; detail?: string };
-type Work = (options: Required<WorkOptions>) => Promise<{ outputs: Output[]; note?: string }>;
+type Work = (options: Required<WorkOptions>) => Promise<{ outputs: Output[]; note?: ReactNode }>;
 type Link = { name: string; url: string; size: number; detail?: string };
 type Job =
   | { state: "idle" }
   | { state: "working"; progress?: WorkProgress }
   | { state: "failed"; message: string }
-  | { state: "done"; files: Link[]; archive?: Link; picture?: string; note?: string };
+  | { state: "done"; files: Link[]; archive?: Link; picture?: string; note?: ReactNode };
 
 const toLink = ({ name, blob, detail }: Output): Link => ({ name, detail, size: blob.size, url: URL.createObjectURL(blob) });
 

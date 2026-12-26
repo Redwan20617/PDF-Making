@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { act, choose, download, expect, makePdf, pageTexts, test } from "./fixtures";
+import { act, choose, deleted, download, expect, makePdf, pageTexts, test } from "./fixtures";
 
 test.use({ uploads: true });
 
@@ -24,8 +24,6 @@ async function scan(page: Page, fixed = 0) {
   if (fixed) await doc.attach(new Uint8Array(randomBytes(fixed)), "fixed.bin");
   return { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
 }
-
-const deleted = (page: Page) => page.waitForResponse((answer) => answer.request().method() === "DELETE" && answer.status() === 204);
 
 test("a PDF gets smaller, can be compared, and is deleted from the server", async ({ page }) => {
   await page.goto("/tools/compress-pdf");

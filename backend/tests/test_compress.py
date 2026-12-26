@@ -1,5 +1,3 @@
-import json
-
 import pikepdf
 import pypdfium2
 import pytest
@@ -10,11 +8,10 @@ from tests.samples import CHANGED, LEFT_ALONE, add_page, picture, write
 
 
 @pytest.fixture
-def run(tmp_path, capsys):
+def run(tmp_path):
     def run(source, **options):
         output = tmp_path / "output.pdf"
-        engine.compress(source, output, options or {"level": "balanced"}, 2000)
-        return output, json.loads(capsys.readouterr().out.splitlines()[-1])["result"]
+        return output, engine.compress(source, output, options or {"level": "balanced"}, 2000)
 
     return run
 

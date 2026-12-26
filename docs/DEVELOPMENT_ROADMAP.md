@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In every tool but Compress PDF, ours never leave the device. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 22 of our 26 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -38,10 +38,18 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 | Add Pages from Another PDF; page-level control and images in Merge | B | Done. Uses the same page grid |
 | Compress PDF | S | Done. First server tool. It can't go public until the site has hosting and a privacy policy |
 
-## Phase 3: conversion and editing
+## Phase 3: conversion and editing (in progress)
 
-- **Office to PDF (S):** Word, Excel, PowerPoint, HTML, Text and Markdown to PDF.
-- **PDF to Office and others (S):** Word, Excel, PowerPoint, HTML, EPUB, PDF/A.
+In this order:
+
+1. **Office to PDF (S):** Word, Excel and PowerPoint. **Done.**
+2. **PDF to Office (S):** Word, Excel and PowerPoint. Measure how much of the layout, tables and Bangla text arrives, not only whether a file does.
+3. **Editor and annotations (B).** See below.
+4. **Forms (B).** See below.
+
+Then the smaller ones:
+
+- **Other conversions:** HTML, Text and Markdown to PDF. PDF to HTML, EPUB and PDF/A.
 - **Editor (B):** text, images, shapes, annotations, links, bookmarks, crop, stamps, header and footer, attachments. Changing text that is already in a PDF is a separate, harder job and will be labelled separately from adding text on top.
 - **Forms (B):** create, fill, detect fields.
 - **Redact (S):** must delete the content, then prove it can't be extracted.

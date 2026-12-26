@@ -39,7 +39,65 @@ const SAME = {
 };
 const CHOOSE = "Drop your PDF on the page or choose it from your device.";
 
+const office = (name: string, files: string, title: string, middle: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
+  title,
+  formats: files,
+  limit: `Up to ${SERVER.officeFiles} files, ${formatBytes(SERVER.uploadBytes)} each and ${total} in total`,
+  privacy: "This tool uploads your files to our server. They're deleted as soon as you have the result.",
+  steps: [`Drop your ${name} files on the page or choose them from your device.`, middle, "Select Convert, look at the result, then download it. Several PDFs come together as a ZIP."],
+  faqs: [
+    {
+      q: "What happens to my files on the server?",
+      a: `A program turns each one into a PDF. The upload is deleted when the work ends, and the PDF as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. File names are never sent.`,
+    },
+    {
+      q: `Will the PDF look the same as in ${name}?`,
+      a: `Usually very close. Text, tables, pictures, charts and links are kept. The work is done by LibreOffice, not by Microsoft ${name}, so some effects can look a little different. If your file uses a font that we don't have, the result says which one.`,
+    },
+    ...faqs,
+    {
+      q: "Does Bangla text come out right?",
+      a: "Yes, if it was typed in Unicode, for example with Avro. Conjuncts and vowel signs join as they should. Old fonts such as SutonnyMJ, typed with Bijoy, come out as wrong letters. The result warns you when it finds one.",
+    },
+    { q: "Can I use a password-protected file?", a: `Not directly. Open it in ${name}, remove the password, save it, then use the new file here.` },
+    { q: "Are macros run?", a: "No. They're ignored, and the document can't fetch anything from the internet while it's converted." },
+  ],
+  related,
+});
+
 /** Shown only when the site knows where our server is. */
+const FROM_OFFICE: Record<string, LiveContent> = {
+  "word-to-pdf": office(
+    "Word",
+    "DOCX and DOC",
+    "Convert Word to PDF, in English or Bangla",
+    "Add more files if you like. Each one becomes its own PDF.",
+    [
+      { q: "Do headings and links still work?", a: "Yes. Headings become bookmarks in the PDF, and links can still be clicked." },
+      { q: "Can I convert only some pages?", a: "Convert the whole file first. Then use Extract Pages on the new PDF." },
+    ],
+    ["merge-pdf", "compress-pdf", "protect-pdf"],
+  ),
+  "excel-to-pdf": office(
+    "Excel",
+    "XLSX and XLS",
+    "Convert Excel to PDF, with all columns on the page",
+    "For wide sheets, choose whether to keep the page setup in the file or to shrink the sheet so all columns fit.",
+    [
+      { q: "Why are some columns on a separate page?", a: "The sheet is wider than the paper, so it breaks as it would in print. Choose Shrink to fit all columns on the page to keep them together." },
+      { q: "Which sheets are converted?", a: "All of them except hidden ones, one after another in the same PDF. If the file has a print area, only that area is included." },
+    ],
+    ["merge-pdf", "extract-pdf-pages", "compress-pdf"],
+  ),
+  "powerpoint-to-pdf": office(
+    "PowerPoint",
+    "PPTX and PPT",
+    "Convert PowerPoint to PDF, one slide on each page",
+    "Add more files if you like. Each one becomes its own PDF.",
+    [{ q: "What happens to animations, videos and notes?", a: "Each slide becomes one still page, with everything on it visible. Videos show a picture at most, and speaker notes are left out." }],
+    ["merge-pdf", "compress-pdf", "add-page-numbers"],
+  ),
+};
 const COMPRESS: LiveContent = {
   title: "Compress a PDF, and see what it does to the quality",
   formats: "PDF",
@@ -227,7 +285,7 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
-  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS } : {}),
+  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...FROM_OFFICE } : {}),
   "watermark-pdf": {
     ...onePdf,
     title: "Add a watermark to a PDF, in English or Bangla",
