@@ -1,0 +1,165 @@
+import { Bot, FileCheck, Laptop, MousePointerClick, Sparkles, Tag } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { AiPreview } from "@/components/ai-preview";
+import { HeroDropzone } from "@/components/hero-dropzone";
+import { Faqs, Section } from "@/components/section";
+import { ToolDirectory } from "@/components/tool-directory";
+import { StatusBadge } from "@/components/ui/badge";
+import { buttonClass } from "@/components/ui/button";
+import { PricingCard } from "@/components/ui/pricing-card";
+import { Tabs } from "@/components/ui/tabs";
+import { ToolCard } from "@/components/ui/tool-card";
+import { PLANS } from "@/lib/plans";
+import { TAGLINE } from "@/lib/site";
+import { POPULAR, toolBySlug, toolsIn, type Tool } from "@/lib/tools";
+
+export const metadata: Metadata = { alternates: { canonical: "/" } };
+
+const pick = (slugs: string[]) => slugs.map((slug) => toolBySlug(slug)).filter((tool): tool is Tool => !!tool);
+
+const STEPS = [
+  { title: "Add your document", text: "Drop a file on the page or choose one from your device." },
+  { title: "Pick what to do", text: "Each tool shows only the settings it needs, with sensible defaults." },
+  { title: "Download the result", text: "The new file is opened and checked before you get the download button." },
+];
+
+const REASONS = [
+  { icon: Laptop, title: "Works on your device", text: "Merge PDF runs in your browser, so there is no upload to wait for and no copy on a server." },
+  { icon: FileCheck, title: "Checked results", text: "Every output is reopened and its pages are counted before you can download it." },
+  { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
+  { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
+  { icon: Sparkles, title: "Room to go further", text: "A full editor, forms, signatures and saved workflows are planned on the same foundation." },
+  { icon: Bot, title: "Answers with sources", text: "The planned AI assistant will point to the page behind each answer, in English and Bangla." },
+];
+
+const USE_CASES = [
+  { name: "Students", text: "Put lecture notes, readings and assignments into one file before a deadline, then turn them into study material.", tools: ["merge-pdf", "pdf-question-generator", "explain-pdf"] },
+  { name: "Teachers", text: "Bundle worksheets for a class, build question papers and share them as a single document.", tools: ["merge-pdf", "pdf-question-generator", "create-pdf-form"] },
+  { name: "Researchers", text: "Keep papers and appendices together, pull out tables, and find the page that supports a claim.", tools: ["merge-pdf", "extract-pdf-tables", "chat-with-pdf"] },
+  { name: "Businesses", text: "Combine invoices and reports, number the pages, and send customers a smaller file.", tools: ["merge-pdf", "add-page-numbers", "compress-pdf"] },
+  { name: "Freelancers", text: "Send a proposal, contract and portfolio as one PDF, then get the contract signed.", tools: ["merge-pdf", "sign-pdf", "watermark-pdf"] },
+  { name: "Legal professionals", text: "Assemble case files in order, compare contract versions and remove confidential details for good.", tools: ["merge-pdf", "compare-pdf", "redact-pdf"] },
+];
+
+const FAQS = [
+  { q: "Which tools work today?", a: "Merge PDF. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works." },
+  { q: "Are there file limits?", a: "Merge PDF takes up to 50 files, 200 MB in total. The limit is there because the work happens in your device's memory." },
+  { q: "Is my document private?", a: "Merge PDF never uploads your files. Some planned tools, such as OCR and AI, will need a server. Those pages will say so before you add a file." },
+  { q: "How is my file processed?", a: "Your browser reads the PDFs, copies their pages into a new file, then opens that file again to check it before offering the download." },
+  { q: "How good will PDF to Word and Excel be?", a: "Conversion isn't built yet. When it is, we'll describe what it keeps and what it doesn't, based on tests with real documents." },
+  { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
+  { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },
+  { q: "Do I need an account?", a: "No. Accounts will arrive with saved files and history, and are planned as an option rather than a requirement for basic tools." },
+];
+
+export default function Home() {
+  return (
+    <>
+      <section className="border-b border-line bg-[radial-gradient(var(--color-line)_1px,transparent_1px)] [background-size:22px_22px]">
+        <div className="container-page grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24">
+          <div className="grid gap-6">
+            <h1 className="text-4xl leading-[1.08] sm:text-5xl lg:text-[3.4rem]">{TAGLINE}</h1>
+            <p className="max-w-xl text-lg text-pretty text-muted">Edit, convert, compress, organize and understand your documents with powerful PDF tools and AI.</p>
+            <Link href="/tools" className={`${buttonClass({ variant: "secondary", size: "lg" })} justify-self-start`}>
+              See all tools
+            </Link>
+            <p className="text-sm text-muted">Merge PDF is ready to use. The other tools are being built and are marked “Soon”.</p>
+          </div>
+          <HeroDropzone />
+        </div>
+      </section>
+
+      <Section id="popular" title="Popular tools">
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {pick(POPULAR).map((tool) => (
+            <li key={tool.slug}>
+              <ToolCard tool={tool} />
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="assistant" title="AI document assistant" intro="We're planning AI tools that answer from your file and show the page they used. If the answer isn't there, they'll say so.">
+        <div className="grid items-start gap-10 lg:grid-cols-2">
+          <AiPreview />
+          <ul className="divide-y divide-line">
+            {toolsIn("ai-pdf-tools").slice(0, 5).map((tool) => (
+              <li key={tool.slug} className="flex items-center gap-4 py-4 first:pt-0">
+                <tool.icon className="size-5 shrink-0 text-accent-600" aria-hidden />
+                <span className="grid flex-1">
+                  <Link href={`/tools/${tool.slug}`} prefetch={false} className="font-medium hover:text-brand-700 hover:underline">
+                    {tool.name}
+                  </Link>
+                  <span className="text-sm text-muted">{tool.description}</span>
+                </span>
+                <StatusBadge live={!!tool.live} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Section>
+
+      <Section id="all-tools" title="Find the tool you need" intro="Search by name or by what you want to do.">
+        <ToolDirectory initialCategory="organize-pdf" />
+      </Section>
+
+      <Section id="how" title="How it works">
+        <ol className="grid gap-8 md:grid-cols-3">
+          {STEPS.map(({ title, text }, index) => (
+            <li key={title} className="grid content-start gap-2 border-t-2 border-brand-600 pt-4">
+              <span className="text-sm font-semibold text-brand-600">Step {index + 1}</span>
+              <h3 className="text-lg">{title}</h3>
+              <p className="text-pretty text-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section id="why" title="Why choose us">
+        <ul className="grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
+          {REASONS.map(({ icon: Icon, title, text }) => (
+            <li key={title} className="grid content-start gap-2">
+              <Icon className="size-6 text-brand-600" aria-hidden />
+              <h3 className="text-base">{title}</h3>
+              <p className="text-sm text-pretty text-muted">{text}</p>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section id="use-cases" title="Made for the documents you deal with">
+        <Tabs
+          label="Who it's for"
+          tabs={USE_CASES.map(({ name, text, tools }) => ({
+            name,
+            content: (
+              <div className="grid gap-6">
+                <p className="max-w-2xl text-lg text-pretty">{text}</p>
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                  {pick(tools).map((tool) => (
+                    <li key={tool.slug}>
+                      <ToolCard tool={tool} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ),
+          }))}
+        />
+      </Section>
+
+      <Section id="pricing" title="Pricing" intro="Everything that works today is free. Paid plans will open when the tools in them are ready.">
+        <div className="grid gap-4 md:grid-cols-3">
+          {PLANS.map((plan) => (
+            <PricingCard key={plan.name} plan={plan} />
+          ))}
+        </div>
+      </Section>
+
+      <Section id="faq" title="Questions and answers">
+        <Faqs items={FAQS} />
+      </Section>
+    </>
+  );
+}

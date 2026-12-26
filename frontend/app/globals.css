@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+/* Design tokens. Every component uses these names, never raw color values. */
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Noto Sans Bengali", sans-serif;
+
+  --color-canvas: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-ink: #14162b;
+  --color-muted: #565b75;
+  --color-line: #e3e5ef;
+  --color-line-strong: #c5c9dc;
+
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #dfe2ff;
+  --color-brand-600: #3f37c9;
+  --color-brand-700: #322bab;
+  --color-brand-900: #1d1a5c;
+  --color-accent-50: #f5f0ff;
+  --color-accent-600: #7c3aed;
+
+  --color-success-50: #ecfdf3;
+  --color-success-700: #067647;
+  --color-warning-50: #fffaeb;
+  --color-warning-700: #93510a;
+  --color-danger-50: #fef3f2;
+  --color-danger-700: #b42318;
+
+  --radius-control: 0.625rem;
+  --radius-card: 1rem;
+
+  --shadow-card: 0 1px 2px rgb(20 22 43 / 0.05);
+  --shadow-raised: 0 16px 40px -12px rgb(20 22 43 / 0.22), 0 2px 6px rgb(20 22 43 / 0.06);
+
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer base {
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-semibold tracking-tight text-balance;
+  }
+  /* Lets rows that scroll sideways shrink inside a grid instead of widening the page. */
+  .grid > * {
+    min-width: 0;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+}
+
+@utility container-page {
+  margin-inline: auto;
+  width: 100%;
+  max-width: 72rem;
+  padding-inline: 1.25rem;
+}
+
+/* A sheet of paper with a folded corner: the brand's one recurring shape. */
+@utility sheet {
+  --fold: 2.25rem;
+  position: relative;
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+  &::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: var(--fold);
+    height: var(--fold);
+    background: linear-gradient(to top right, var(--color-brand-100) 50%, transparent 50%);
+    border-bottom-left-radius: 0.5rem;
+    pointer-events: none;
+  }
+}
+
+@utility enter {
+  transition:
+    opacity 180ms var(--ease-out),
+    transform 180ms var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(20 22 43 / 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    transition-property: opacity, color, background-color, border-color !important;
+    animation: none !important;
+  }
+}

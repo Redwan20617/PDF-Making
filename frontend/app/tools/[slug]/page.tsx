@@ -1,0 +1,162 @@
+import { FileType, HardDrive, ShieldCheck } from "lucide-react";
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import type { ComponentType } from "react";
+import { Faqs, PageHeading } from "@/components/section";
+import { MergeTool } from "@/components/tools/merge-tool";
+import { StatusBadge } from "@/components/ui/badge";
+import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
+import { buttonClass } from "@/components/ui/button";
+import { ToolCard } from "@/components/ui/tool-card";
+import { BRAND, SITE_URL } from "@/lib/site";
+import { CATEGORIES, categoryBySlug, toolBySlug, TOOLS, toolsIn, type Category, type Tool } from "@/lib/tools";
+
+/** The working part of each live tool. Give a tool `live` content in lib/tools.ts and its component here. */
+const WORKSPACES: Record<string, ComponentType> = { "merge-pdf": MergeTool };
+
+export const dynamicParams = false;
+export const generateStaticParams = () => [...TOOLS, ...CATEGORIES].map(({ slug }) => ({ slug }));
+
+export async function generateMetadata({ params }: PageProps<"/tools/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const tool = toolBySlug(slug);
+  const category = categoryBySlug(slug);
+  // Pages without a working tool stay out of search results until there is something to use.
+  const useful = tool ? !!tool.live : toolsIn(slug).some((item) => item.live);
+  return {
+    title: tool?.live?.title ?? tool?.name ?? category?.name,
+    description: tool?.description ?? category?.description,
+    alternates: { canonical: `/tools/${slug}` },
+    robots: useful ? undefined : { index: false },
+  };
+}
+
+export default async function Page({ params }: PageProps<"/tools/[slug]">) {
+  const { slug } = await params;
+  const tool = toolBySlug(slug);
+  if (tool) return <ToolPage tool={tool} />;
+  const category = categoryBySlug(slug);
+  if (category) return <CategoryPage category={category} />;
+  notFound();
+}
+
+function CategoryPage({ category }: { category: Category }) {
+  return (
+    <div className="container-page grid gap-8 pt-8">
+      <Breadcrumbs crumbs={[{ name: "Tools", href: "/tools" }, { name: category.name, href: `/tools/${category.slug}` }]} />
+      <PageHeading title={category.name}>{category.description}</PageHeading>
+      <CardGrid tools={toolsIn(category.slug)} />
+    </div>
+  );
+}
+
+function ToolPage({ tool }: { tool: Tool }) {
+  const category = categoryBySlug(tool.category)!;
+  const crumbs: Crumb[] = [
+    { name: "Tools", href: "/tools" },
+    { name: category.name, href: `/tools/${category.slug}` },
+    { name: tool.name, href: `/tools/${tool.slug}` },
+  ];
+  const Workspace = WORKSPACES[tool.slug];
+  const { live } = tool;
+  const related = live ? live.related.map((slug) => toolBySlug(slug)!) : toolsIn(tool.category).filter((other) => other !== tool).slice(0, 3);
+
+  return (
+    <div className="container-page grid gap-8 pt-8">
+      <Breadcrumbs crumbs={crumbs} />
+      <PageHeading title={tool.name}>{tool.description}</PageHeading>
+
+      {live ? (
+        <>
+          <Workspace />
+          <dl className="grid gap-4 text-sm sm:grid-cols-3">
+            {[
+              { icon: FileType, term: "File type", text: live.formats },
+              { icon: HardDrive, term: "Limit", text: live.limit },
+              { icon: ShieldCheck, term: "Privacy", text: live.privacy },
+            ].map(({ icon: Icon, term, text }) => (
+              <div key={term} className="flex gap-3">
+                <Icon className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
+                <div>
+                  <dt className="font-medium">{term}</dt>
+                  <dd className="text-muted">{text}</dd>
+                </div>
+              </div>
+            ))}
+          </dl>
+          <section className="grid gap-5 pt-10">
+            <h2 className="text-2xl">How to use {tool.name}</h2>
+            <ol className="grid gap-6 md:grid-cols-3">
+              {live.steps.map((step, index) => (
+                <li key={step} className="border-t-2 border-brand-600 pt-3">
+                  <span className="text-sm font-semibold text-brand-600">Step {index + 1}</span>
+                  <p className="mt-1 text-pretty">{step}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+          <section className="grid gap-5 pt-10">
+            <h2 className="text-2xl">Questions about {tool.name}</h2>
+            <Faqs items={live.faqs} />
+          </section>
+          <JsonLd
+            data={[
+              {
+                "@type": "WebApplication",
+                name: `${tool.name} by ${BRAND}`,
+                description: tool.description,
+                url: `${SITE_URL}/tools/${tool.slug}`,
+                applicationCategory: "UtilitiesApplication",
+                operatingSystem: "Any",
+                offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+              },
+              {
+                "@type": "BreadcrumbList",
+                itemListElement: crumbs.map((crumb, index) => ({ "@type": "ListItem", position: index + 1, name: crumb.name, item: `${SITE_URL}${crumb.href}` })),
+              },
+            ]}
+          />
+        </>
+      ) : (
+        <div className="grid justify-items-start gap-4 rounded-card border border-line bg-surface p-6 shadow-card sm:p-10">
+          <StatusBadge live={false} />
+          <p className="text-xl font-semibold tracking-tight">{tool.name} isn&apos;t ready yet</p>
+          <p className="max-w-xl text-pretty text-muted">
+            We&apos;re building this tool and will open it here once it works properly and has been tested. You can use Merge PDF in the meantime.
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <Link href="/tools/merge-pdf" className={buttonClass()}>
+              Open Merge PDF
+            </Link>
+            <Link href="/tools" className={buttonClass({ variant: "secondary" })}>
+              See all tools
+            </Link>
+          </div>
+        </div>
+      )}
+
+      <section className="grid gap-5 pt-10">
+        <h2 className="text-2xl">Related tools</h2>
+        <CardGrid tools={related} />
+      </section>
+    </div>
+  );
+}
+
+const CardGrid = ({ tools }: { tools: Tool[] }) => (
+  <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    {tools.map((tool) => (
+      <li key={tool.slug}>
+        <ToolCard tool={tool} />
+      </li>
+    ))}
+  </ul>
+);
+
+const JsonLd = ({ data }: { data: object[] }) => (
+  <script
+    type="application/ld+json"
+    dangerouslySetInnerHTML={{ __html: JSON.stringify({ "@context": "https://schema.org", "@graph": data }).replace(/</g, "\\u003c") }}
+  />
+);
