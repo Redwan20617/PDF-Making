@@ -10,14 +10,14 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 | | How it's organized | Free plan | Paid plan |
 |---|---|---|---|
-| iLovePDF | Seven tool groups, reusable workflows, desktop and mobile apps | Most tools, small batches (25 files per merge, 1 to 2 for most others) | US$5 a month billed yearly, US$9 monthly. Larger batches, AI credits, no ads |
+| iLovePDF | Seven tool groups, reusable workflows, desktop and mobile apps | Limited tools, small batches (25 files per merge, 1 to 2 for most others) | US$5 a month billed yearly, US$9 monthly. Larger batches, AI credits, no ads |
 | Smallpdf | Six shortcuts in the menu, then a full list | Daily download limit, limited AI | 7-day trial, then unlimited use, OCR and text editing |
 | Adobe Acrobat | One page per task, leading to sign-in | One free task without an account, then one per 30 days for premium tools | Subscription, with AI sold separately |
 
 **What this means for us**
 
 - **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. Ours never leave the device. Do as much as possible in the browser, and say so on each page.
-- **Our second opening is Bangla.** iLovePDF's menu offers 27 languages, and Bangla isn't one of them.
+- **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
 - **Merge is behind in two ways.** Smallpdf shows every page while merging, so pages can be moved, rotated or removed, and it accepts images. The Phase 2 thumbnail grid should be added to Merge as well.
 - **They limit server work and batch size,** which supports charging for server tools and leaving browser tools free.
 
