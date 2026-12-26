@@ -1,4 +1,4 @@
-import { EncryptedPDFError, ParseSpeeds, PDFDocument, PDFName } from "@cantoo/pdf-lib";
+import { EncryptedPDFError, ParseSpeeds, PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream, type PDFObject } from "@cantoo/pdf-lib";
 import "./decrypt-fix";
 import { LockedError, PdfError } from "./error";
 
@@ -40,6 +40,27 @@ export async function savePdf(doc: PDFDocument, signal?: AbortSignal, password?:
   if (check.getPageCount() !== pages || (password !== undefined && !(await isLocked(bytes)))) throw new PdfError("The new file failed its final check, so it wasn't saved.");
   signal?.throwIfAborted();
   return { blob: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "application/pdf" }), pages };
+}
+
+/** Deletes everything that nothing in the document refers to, such as the contents of what was removed from it. */
+export async function dropUnused(doc: PDFDocument) {
+  await doc.flush(); // new pictures get their place in the file
+  const { context } = doc;
+  const used = new Set<PDFRef>();
+  const queue: (PDFObject | undefined)[] = [context.trailerInfo.Root, context.trailerInfo.Info];
+  while (queue.length) {
+    const object = queue.pop();
+    if (object instanceof PDFRef) {
+      if (!used.has(object)) queue.push(context.lookup(object));
+      used.add(object);
+    } else if (object instanceof PDFArray) for (const item of object.asArray()) queue.push(item);
+    else if (object instanceof PDFDict || object instanceof PDFStream) for (const [, value] of (object instanceof PDFStream ? object.dict : object).entries()) queue.push(value);
+  }
+  context.largestObjectNumber = 0; // the file states this number, so it must match what is left
+  for (const [ref] of context.enumerateIndirectObjects()) {
+    if (used.has(ref)) context.largestObjectNumber = Math.max(context.largestObjectNumber, ref.objectNumber);
+    else context.delete(ref);
+  }
 }
 
 export type PdfInfo = { pages: number; hasForm: boolean; hasBookmarks: boolean };

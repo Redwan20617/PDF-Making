@@ -79,6 +79,7 @@ export async function pageTexts(bytes: Uint8Array) {
 /** Looks for a text in every object of the file, reachable or not. */
 export function contains(doc: PDFDocument, secret: string) {
   const hex = Buffer.from(secret).toString("hex").toUpperCase();
+  const wide = Buffer.from(secret, "utf16le").swap16().toString("hex").toUpperCase(); // how titles and answers are often stored
   return doc.context.enumerateIndirectObjects().some(([, object]) => {
     let text = object.toString();
     if (object instanceof PDFRawStream) {
@@ -89,7 +90,7 @@ export function contains(doc: PDFDocument, secret: string) {
         text += bytes.toString("latin1");
       }
     }
-    return text.includes(secret) || text.toUpperCase().includes(hex);
+    return text.includes(secret) || text.toUpperCase().includes(hex) || text.toUpperCase().includes(wide);
   });
 }
 
@@ -130,4 +131,25 @@ export function withOrientation(jpeg: Buffer, orientation: number) {
   const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
   const body = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
   return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, body.length + 2]), body, jpeg.subarray(2)]);
+}
+
+// ---- The window with the pages, shared by the editor and the form tools ----
+
+export const pick = (page: Page, tool: string) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: tool, exact: true }).click();
+export const sheet = (page: Page, place = 1) => page.getByRole("group", { name: `Page ${place}`, exact: true });
+/** Clicks a point of a page, or drags through several. They're given as parts of its width and height. */
+export async function on(page: Page, points: [number, number][], place = 1) {
+  const box = (await sheet(page, place).boundingBox())!;
+  const at = ([x, y]: [number, number]) => [box.x + box.width * x, box.y + box.height * y] as const;
+  await page.mouse.move(...at(points[0]));
+  await page.mouse.down();
+  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 6 });
+  await page.mouse.up();
+}
+
+/** Shows all of the page, at a size that depends only on its shape. */
+export async function wholePage(page: Page) {
+  await page.getByRole("button", { name: /Fit to width$/ }).click();
+  const seen = (await page.locator("[data-scroller]").boundingBox())!;
+  for (let i = 0; i < 6 && (await sheet(page).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
 }

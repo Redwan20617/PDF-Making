@@ -21,7 +21,7 @@ const FACTS = [
       }
     : { title: "Tools that will need a server", text: "Some planned tools can't run in a browser. Before you add a file, their pages will say that it's uploaded, how long it's kept and how to delete it." },
   { title: "AI providers", text: "No document content is sent to an AI provider today, because the AI tools don't exist yet. Those pages will name the provider before you use them." },
-  { title: "Accounts, cookies and tracking", text: "There are no accounts. This site sets no cookies and has no analytics or advertising scripts." },
+  { title: "Accounts, cookies and tracking", text: "There are no accounts. This site sets no cookies and has no analytics or advertising scripts. If you save a form template, its fields are kept in your browser, and nowhere else, until you delete it or clear your browser's data." },
   { title: "Web server records", text: "Like any website, the company hosting this site may record basic request details such as IP address and page address. Tools that use our server also use the IP address for up to an hour, to stop one visitor from overloading it." },
 ];
 

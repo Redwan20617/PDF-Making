@@ -40,3 +40,12 @@ export function Select({ label, hint, error, children, ...props }: ComponentProp
     </Field>
   );
 }
+
+export function TextArea({ label, hint, error, ...props }: ComponentProps<"textarea"> & Extra) {
+  const id = useId();
+  return (
+    <Field {...{ id, label, hint, error }}>
+      <textarea id={id} className={`${CONTROL} h-auto py-2`} aria-invalid={!!error} aria-describedby={error || hint ? `${id}-note` : undefined} {...props} />
+    </Field>
+  );
+}

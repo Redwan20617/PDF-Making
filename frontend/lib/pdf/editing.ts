@@ -4,6 +4,7 @@ import type { Draft } from "@/lib/editor";
 import { readContents, withoutShows, writeContents } from "./content";
 import { copyPages } from "./copy-pages";
 import { openPdf } from "./document";
+import { hideFields, readForm } from "./form";
 import { drawPage, openForDrawing } from "./preview";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
@@ -15,9 +16,16 @@ export type Editing = Awaited<ReturnType<typeof openForEditing>>;
 const shut = (open?: Promise<Open>) => void open?.then(({ close }) => close(), () => undefined);
 const MOST_PIXELS = 16_000_000; // phones can't make a larger canvas
 
-/** What the editor needs to know about a PDF. `shown` is the same file, already open for drawing. */
-export async function openForEditing(file: File, shown: PDFDocumentProxy) {
+/** What the editor needs to know about a PDF. `shown` is the same file, already open for drawing. `forms` reads its form fields and leaves them out of the pictures. */
+export async function openForEditing(file: File, shown: PDFDocumentProxy, forms = false) {
   const doc = await openPdf(file);
+  const form = forms ? readForm(doc) : undefined;
+  let bare: Promise<Open> | undefined;
+  if (form?.fields.length) {
+    hideFields(doc);
+    bare = doc.save().then((bytes) => openForDrawing(new Blob([bytes as Uint8Array<ArrayBuffer>])));
+    shown = (await bare).doc;
+  }
   const texts = new Map<number, Promise<PageText>>();
   const fonts: Fonts = new Map();
   /** The latest look of each page that lost words. `drawn` is when nothing draws from it anymore. */
@@ -38,6 +46,7 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy) {
       const { width, height } = viewOf(page);
       return [width, height];
     }),
+    form,
 
     /** Draws a page `pixels` wide, without the text that was taken out of it. */
     async draw(page: number, removed: Removed, turn: number, pixels: number) {
@@ -62,7 +71,7 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy) {
     },
 
     close() {
-      for (const open of [reading, ...[...changed.values()].map((one) => one.open)]) shut(open);
+      for (const open of [reading, bare, ...[...changed.values()].map((one) => one.open)]) shut(open);
     },
   };
 }

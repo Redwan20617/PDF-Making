@@ -1,6 +1,6 @@
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, StandardFonts } from "@cantoo/pdf-lib";
 import type { Page } from "@playwright/test";
-import { act, choose, contains, download, expect, makeImage, makePdf, pageTexts, settle, test, withOrientation } from "./fixtures";
+import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, settle, sheet, test, wholePage, withOrientation } from "./fixtures";
 
 const LINES = ["The quick brown fox jumps over", "Second line stays where it is", "Third line goes away"];
 
@@ -22,29 +22,10 @@ async function open(page: Page, file: Parameters<typeof choose>[1], tool = "pdf-
   await choose(page, file);
   await expect(page.getByRole("application")).toBeVisible();
 }
-const pick = (page: Page, tool: string) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: tool, exact: true }).click();
-const sheet = (page: Page, place = 1) => page.getByRole("group", { name: `Page ${place}`, exact: true });
 const field = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
 
 /** Waits until the words of the first page are read. The pointer shows that it's busy until then. */
 const ready = (page: Page) => expect(sheet(page)).toHaveAttribute("aria-busy", "false");
-
-/** Clicks a point of a page, or drags through several. They're given as parts of its width and height. */
-async function on(page: Page, points: [number, number][], place = 1) {
-  const box = (await sheet(page, place).boundingBox())!;
-  const at = ([x, y]: [number, number]) => [box.x + box.width * x, box.y + box.height * y] as const;
-  await page.mouse.move(...at(points[0]));
-  await page.mouse.down();
-  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 6 });
-  await page.mouse.up();
-}
-
-/** Shows all of the page, at a size that depends only on its shape. */
-async function wholePage(page: Page) {
-  await page.getByRole("button", { name: /Fit to width$/ }).click();
-  const seen = (await page.locator("[data-scroller]").boundingBox())!;
-  for (let i = 0; i < 6 && (await sheet(page).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
-}
 
 async function save(page: Page) {
   await act(page, "Save PDF");
@@ -196,6 +177,15 @@ for (const { name, options } of [
   });
 }
 
+test("a tap places a shape, and leaves it selected", async ({ page }) => {
+  await open(page, await letter());
+  await pick(page, "Shape");
+  await on(page, [[0.4, 0.4]]);
+  await expect(sheet(page).locator("[data-handle]").first()).toBeVisible();
+  await act(page, "Duplicate");
+  await expect(page.getByRole("button", { name: "Rectangle" })).toHaveCount(2);
+});
+
 test("undoes, redoes, moves and deletes with the keyboard", async ({ page }) => {
   await open(page, await letter());
   await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
@@ -308,7 +298,7 @@ test("finds words, in the PDF and in new text", async ({ page }) => {
 });
 
 test("finds and changes Bangla in a PDF made by Chrome", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/robots.txt"); // has no scripts that could put the page back
   await page.evaluate(async () => {
     document.fonts.add(await new FontFace("Bangla", "url(/fonts/NotoSansBengali_400Regular.ttf)").load());
     document.body.innerHTML = `<div style="font: 20px Bangla">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার<br>কর্তৃপক্ষ বিজ্ঞপ্তি প্রকাশ করেছে</div>`;

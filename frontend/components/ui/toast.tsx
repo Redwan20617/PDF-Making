@@ -32,7 +32,7 @@ export function Toaster() {
     () => NONE,
   );
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 grid gap-2 sm:left-auto sm:w-96">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 max-sm:[body:has([role=application])_&]:bottom-36 grid gap-2 sm:left-auto sm:w-96">
       {items.map(({ id, tone, message }) => (
         <div key={id} className="enter pointer-events-auto relative rounded-control shadow-raised [&>div]:pr-12">
           <Notice tone={tone}>{message}</Notice>

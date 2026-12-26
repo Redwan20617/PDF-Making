@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 24 of the 31 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 27 of the 34 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF and back.
@@ -76,7 +76,7 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 | `lib/pdf/content.ts` | Finds and removes text commands in a page's contents |
 | `lib/pdf/typeset.ts` | Writes our own fonts into a PDF, with only the letters used |
 | `lib/pdf/edit.ts` | Puts everything together and saves |
-| `components/tools/editor/` | The workspace |
+| `components/tools/editor/` | The workspace. `stage.tsx` is the window with the pages, `use-draft.ts` the steps, selection and keys, and `sheet-view.tsx` one page. The form tools use them too |
 
 ### How words that are in the PDF are changed
 
@@ -88,6 +88,35 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 Two libraries read the same page here: PDF.js says how it looks, and our own code changes the commands. If they don't agree on the number and the letters of the commands, no line is offered.
 
 `harfbuzzjs` can't go through Next.js's bundler, so the browser loads it from `/harfbuzz/` when it's first needed.
+
+## Forms
+
+Fill PDF Form, Create Fillable PDF and Detect Form Fields work in the browser. The last two are one workspace; the second also looks for blanks right away.
+
+| File | What it does |
+|---|---|
+| `lib/form.ts` | What a field is, its names and choices, and how an answer is laid out. The screen and the file both use it |
+| `lib/pdf/form.ts` | Reads the fields of a PDF, writes answers, draws them, and makes them part of the page |
+| `lib/pdf/build-form.ts` | Adds, changes and removes fields |
+| `lib/blanks.ts` | Finds blanks on a page |
+| `lib/labels.ts` | Names a field after the words beside it |
+| `lib/templates.ts` | Keeps sets of fields in the browser, and fits them to other pages |
+| `components/tools/forms/` | The two workspaces |
+
+- **Never call pdf-lib's `getForm()` on a document that will be saved.** It draws every field again in Helvetica, which fails for Bangla and changes how other people's forms look. Our code changes only the fields that someone changed.
+- **Pages are drawn from a copy without fields,** with real input boxes on top. PDF.js draws tick marks in empty boxes otherwise.
+- **After saving, the file is opened again.** Every answer, and the name, kind and place of every field, must be there. If not, there's no download.
+- **What was replaced is deleted.** `dropUnused` in `lib/pdf/document.ts` removes everything that nothing refers to, so old answers don't stay hidden in the file. So does the second copy of a form in Adobe's XFA format, which would show the old answers.
+- Forms that exist only as XFA can't be opened by anything but Adobe's apps. The tools say so.
+
+### How blanks are found
+
+`blanks.ts` looks at a picture of the page, so it works for scans too. It has no AI and sends nothing anywhere.
+
+1. Closed shapes: boxes, table cells, small squares to tick, circles to choose from, and rows of small boxes for one letter each. Only empty ones count.
+2. Cells with their question inside: the answer goes below it, or after the colon.
+3. Lines, dots and underscores with room above them. Borders, underlined words, footnote lines and tables of contents are left out, by what's around them.
+4. The words beside, above or below a blank give it its name. In a table, that's the row and the column. Names such as "Date of birth", "Signature", "তারিখ" and "স্বাক্ষর" also set the kind of field.
 
 ## Browser or server?
 

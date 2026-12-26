@@ -1,6 +1,7 @@
-import { PDFHexString, PDFName, type PDFContext, type PDFRef } from "@cantoo/pdf-lib";
+import { PDFHexString, PDFName, type PDFContext, type PDFDocument, type PDFRef } from "@cantoo/pdf-lib";
 import type { Buffer as Shaper, Font } from "harfbuzzjs";
-import { fontFiles, type Style } from "@/lib/type";
+import { textPicture } from "@/lib/picture";
+import { cssFamily, fontFiles, type Style } from "@/lib/type";
 
 const LIBRARY = "/harfbuzz/index.mjs"; // served as it is, because the bundler can't handle its code for Node
 
@@ -31,8 +32,12 @@ const fetched = async (path: string) => {
   return answer.arrayBuffer();
 };
 
+/** The name for a font or picture in the list that the text is written with. */
+export type NameFor = (kind: "Font" | "XObject", ref: PDFRef) => PDFName;
+
 /** Shapes text the way the browser does, Bangla conjuncts included, and stores it with only the letters it uses. */
-export async function openTypesetter(context: PDFContext) {
+export async function openTypesetter(doc: PDFDocument) {
+  const { context } = doc;
   const { Blob, Buffer, Face: FontFile, Font, shape } = await (import(/* turbopackIgnore: true */ LIBRARY) as Promise<typeof import("harfbuzzjs")>);
   const faces = new Map<string, Face>();
 
@@ -71,11 +76,19 @@ export async function openTypesetter(context: PDFContext) {
     return number.toString(16).padStart(4, "0");
   }
 
+  /** For letters that our fonts don't have, such as emoji. The browser draws them with the device's own. */
+  async function picture(text: string, { family, bold, italic, color }: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor) {
+    const scale = 6;
+    const { png, width, height, descent } = await textPicture(text, size * scale, color, `${italic ? "italic " : ""}${bold ? 700 : 400}`, cssFamily(family));
+    const { ref } = await doc.embedPng(png);
+    return `q ${[width / scale, 0, 0, height / scale, x, y - descent / scale].map((value) => value.toFixed(3)).join(" ")} cm ${nameFor("XObject", ref)} Do Q\n`;
+  }
+
   return {
-    /** The commands that write one row, starting at x,y. Nothing when our fonts lack a letter. */
-    async write(text: string, style: Style, size: number, x: number, y: number, nameFor: (font: PDFRef) => PDFName) {
+    /** The commands that write one row, starting at x,y. The color must be set already. */
+    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor) {
       const runs = runsOf(text, await Promise.all(fontFiles(style).map(open)));
-      if (!runs) return undefined;
+      if (!runs) return picture(text, style, size, x, y, nameFor);
       let result = "BT\n";
       for (const { face, text: run } of runs) {
         const buffer: Shaper = new Buffer();
@@ -85,7 +98,7 @@ export async function openTypesetter(context: PDFContext) {
         const infos = buffer.getGlyphInfos();
         const places = buffer.getGlyphPositions();
         const starts = [...new Set(infos.map(({ cluster }) => cluster)), run.length];
-        result += `${nameFor(face.ref)} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm `;
+        result += `${nameFor("Font", face.ref)} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm `;
         let [pen, drawn, rise] = [0, 0, 0]; // where the next letter belongs, and where the file would put it
         for (let i = 0; i < infos.length; ) {
           const { cluster } = infos[i];

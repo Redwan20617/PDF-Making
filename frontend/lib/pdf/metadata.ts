@@ -1,6 +1,6 @@
 import { ParseSpeeds, PDFArray, PDFDict, PDFName, PDFNumber, PDFParser, PDFRawStream, PDFRef, PDFStream, type PDFObject } from "@cantoo/pdf-lib";
 import { formatBytes, plural } from "@/lib/format";
-import { openPdf, savePdf, type WorkOptions } from "./document";
+import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
 import { withoutPhotoDetails } from "./from-images";
 import { openForDrawing } from "./preview";
 
@@ -158,10 +158,6 @@ export async function removeMetadata(file: File, { signal, onProgress }: WorkOpt
     }
   }
   if (photos) removed.add(`camera details in ${plural(photos, "photo")}`);
-  context.largestObjectNumber = 0; // the file states this number, so it must match what is left
-  for (const [ref] of context.enumerateIndirectObjects()) {
-    if (seen.has(ref)) context.largestObjectNumber = Math.max(context.largestObjectNumber, ref.objectNumber);
-    else context.delete(ref);
-  }
+  await dropUnused(doc);
   return { ...(await savePdf(doc, signal)), removed: [...removed] };
 }

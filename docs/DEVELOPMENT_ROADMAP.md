@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 24 of our 31 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 27 of our 34 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -45,14 +45,14 @@ In this order:
 1. **Office to PDF (S):** Word, Excel and PowerPoint. **Done.**
 2. **PDF to Office (S):** Word, Excel and PowerPoint. **Done.** Measured on 79 PDFs; see PROJECT_STATUS.md.
 3. **PDF Editor and Annotate PDF (B). Done.** Changing words that are in the PDF is its own mode, apart from adding text on top.
-4. **Forms (B).** Next. See below.
+4. **Forms (B). Done.** Fill PDF Form, Create Fillable PDF and Detect Form Fields share one set of fields and one way of saving.
 
 Then the smaller ones:
 
 - **Other conversions:** HTML, Text and Markdown to PDF. PDF to HTML, EPUB and PDF/A.
 - **Page extras (B):** links, bookmarks, crop, stamps, header and footer, attachments.
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
-- **Forms (B):** create, fill, detect fields.
+- **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
 - **Redact (S):** must delete the content, then prove it can't be extracted.
 - **Optimize (S):** smaller fonts and black-and-white scans in Compress PDF, repair, flatten, grayscale, optimize for web, remove attachments.
 - **Inspect:** page size, orientation, fonts, attachments, PDF/A check.

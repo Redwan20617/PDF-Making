@@ -1,7 +1,6 @@
 import { PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage } from "@cantoo/pdf-lib";
 import { apply, arrowHead, isComment, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
-import { textPicture } from "@/lib/picture";
-import { cssFamily, isSimple, layOut, loadFonts, styleOf } from "@/lib/type";
+import { isSimple, layOut, loadFonts, styleOf } from "@/lib/type";
 import { arrange } from "./arrange";
 import { readContents, withoutShows, writeContents } from "./content";
 import { openPdf, savePdf, type WorkOptions } from "./document";
@@ -38,7 +37,7 @@ function outline(item: ShapeItem | InkItem, up: (point: Point) => Point) {
 
 type Writer = Awaited<ReturnType<typeof openTypesetter>>;
 
-async function writeText(doc: PDFDocument, page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
+async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
   await loadFonts(item);
   const { rows, size, own } = layOut(item, width);
   const color = rgb(item.color).join(" ");
@@ -70,21 +69,10 @@ async function writeText(doc: PDFDocument, page: PDFPage, item: TextItem, width:
       const bold = own.thick ? `${color} RG ${n((own.thick * size) / own.size)} w 2 Tr ` : "";
       result += `BT ${bold}${PDFName.of(own.name)} ${n(size)} Tf ${[own.stretch, 0, own.slant, 1, x, y].map(n).join(" ")} Tm [${codes.join("")}] TJ${open ? " EMC" : ""}${low ? " 0 Ts" : ""} ET\n`;
     } else if (text.trim()) {
-      const style = styleOf(item);
-      const written = await type.write(text.trimEnd(), style, size, x, y, (font) => nameFor(page, "Font", font));
-      result += written ?? (await rowPicture(text.trimEnd(), x, y));
+      result += await type.write(text.trimEnd(), { ...styleOf(item), color: item.color }, size, x, y, (kind, ref) => nameFor(page, kind, ref));
     }
   }
   return result;
-
-  /** For letters that our fonts don't have, such as emoji. The browser draws them with the device's own. */
-  async function rowPicture(text: string, x: number, y: number) {
-    const scale = 6;
-    const style = styleOf(item);
-    const picture = await textPicture(text, size * scale, item.color, `${item.italic ? "italic " : ""}${item.bold ? 700 : 400}`, cssFamily(style.family));
-    const image = await doc.embedPng(picture.png);
-    return `q ${[picture.width / scale, 0, 0, picture.height / scale, x, y - picture.descent / scale].map(n).join(" ")} cm ${nameFor(page, "XObject", image.ref)} Do Q\n`;
-  }
 }
 
 const corners = (points: Point[]) => [Math.min(...points.map(([x]) => x)), Math.min(...points.map(([, y]) => y)), Math.max(...points.map(([x]) => x)), Math.max(...points.map(([, y]) => y))];
@@ -94,7 +82,7 @@ function addComment(page: PDFPage, item: Item, by: number) {
   const { context } = page.doc;
   const { height, matrix } = viewOf(page, by);
   const up = ([x, y]: Point): Point => [x, height - y];
-  const color = rgb(item.kind === "text" || item.kind === "image" ? "#000000" : item.color);
+  const color = rgb("color" in item ? item.color : "#000000");
   let points: Point[] = [];
   let look = "";
   let comment = context.obj({});
@@ -146,14 +134,14 @@ type Job = { page: PDFPage; items: Item[]; /** How far the page still has to be 
 
 /** Puts everything on its page: first what becomes part of the page, then the comments. */
 async function decorate(doc: PDFDocument, jobs: Job[], annotating: boolean, onPage: () => void) {
-  const type = await openTypesetter(doc.context);
+  const type = await openTypesetter(doc);
   const photos = new Map<File, ReturnType<typeof embedPhoto>>();
   for (const { page, items, by } of jobs) {
     onPage();
     for (const item of items.filter((one) => !isComment(one, annotating))) {
       const { width, height } = viewOf(page, by(item));
       let look = "";
-      if (item.kind === "text") look = await writeText(doc, page, item, width, height, type);
+      if (item.kind === "text") look = await writeText(page, item, width, height, type);
       else if (item.kind === "image") {
         if (!photos.has(item.file)) photos.set(item.file, embedPhoto(doc, item.file));
         const { ref, place } = await photos.get(item.file)!;

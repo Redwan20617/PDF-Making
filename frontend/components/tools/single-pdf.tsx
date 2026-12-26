@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { StatePanel } from "@/components/ui/state-panel";
 import { formatBytes, plural } from "@/lib/format";
+import { takeHandedOff } from "@/lib/handoff";
 import { LIMITS } from "@/lib/limits";
 import type { PdfInfo } from "@/lib/pdf/document";
 import { explain, LockedError, PdfError } from "@/lib/pdf/error";
@@ -50,6 +51,13 @@ export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, pla
   useEffect(() => (state.step === "open" ? state.pdf.thumbnails?.close : undefined), [state]);
 
   const choose = (files: File[]) => (files.length > 1 ? setState({ step: "choose", error: "This tool works on one PDF at a time." }) : read(files[0]));
+
+  // A file chosen on another page, such as a form without fields, arrives here.
+  const chooseRef = useRef(choose);
+  useEffect(() => {
+    const files = takeHandedOff();
+    if (files.length) chooseRef.current(files);
+  }, []);
 
   async function read(file: File, attempt?: { password: string; restricted: boolean }) {
     const id = (latest.current = nextId++);

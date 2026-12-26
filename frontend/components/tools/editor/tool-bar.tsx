@@ -8,20 +8,20 @@ import { isComment, type Family, type Item, type Mark, type Shape } from "@/lib/
 import { FAMILIES } from "@/lib/type";
 import type { Looks, Tool } from "./sheet-view";
 
-type ToolButton = { tool: Tool | "image"; name: string; icon: LucideIcon; hint: string };
-const TOOLS: ToolButton[] = [
+export type ToolButton<T> = { tool: T; name: string; icon: LucideIcon; hint?: string };
+const TOOLS: ToolButton<Tool | "image">[] = [
   { tool: "select", name: "Select", icon: MousePointer2, hint: "Select something you added to move, change or delete it." },
   { tool: "edit", name: "Edit text", icon: TextCursorInput, hint: "Choose a line of the PDF to change its words." },
   { tool: "text", name: "Add text", icon: Type, hint: "Choose where the new text starts." },
-  { tool: "image", name: "Image", icon: ImagePlus, hint: "" },
+  { tool: "image", name: "Image", icon: ImagePlus },
   { tool: "shape", name: "Shape", icon: Shapes, hint: "Drag on the page to draw it." },
   { tool: "draw", name: "Draw", icon: Pencil, hint: "Draw on the page." },
   { tool: "mark", name: "Highlight", icon: Highlighter, hint: "Drag over words to mark them. On a scan, drag a box." },
   { tool: "note", name: "Note", icon: MessageSquarePlus, hint: "Choose where the note goes." },
 ];
-const toolsFor = (annotating: boolean) => (annotating ? (["select", "mark", "note", "draw", "shape"] as const).map((tool) => TOOLS.find((one) => one.tool === tool)!) : TOOLS);
+export const toolsFor = (annotating: boolean) => (annotating ? (["select", "mark", "note", "draw", "shape"] as const).map((tool) => TOOLS.find((one) => one.tool === tool)!) : TOOLS);
 
-const toggle = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 disabled:pointer-events-none disabled:opacity-45";
+export const toggle = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 disabled:pointer-events-none disabled:opacity-45";
 
 export const IconButton = ({ name, icon: Icon, className = "", ...props }: ComponentProps<"button"> & { name: string; icon: LucideIcon }) => (
   <button type="button" aria-label={name} title={name} className={`${toggle} ${className}`} {...props}>
@@ -30,15 +30,15 @@ export const IconButton = ({ name, icon: Icon, className = "", ...props }: Compo
 );
 
 /** The tools themselves. On a phone they're at the bottom, where thumbs are. */
-export function ToolButtons({ tool, annotating, onTool, onImage }: { tool: Tool; annotating: boolean; onTool: (tool: Tool) => void; onImage: () => void }) {
+export function ToolButtons<T extends string>({ tools, tool, onTool }: { tools: ToolButton<T>[]; tool: T; onTool: (tool: T) => void }) {
   return (
     <div role="toolbar" aria-label="Tools" className="flex shrink-0 items-center overflow-x-auto px-1 [scrollbar-width:none]">
-      {toolsFor(annotating).map(({ tool: one, name, icon: Icon }) => (
+      {tools.map(({ tool: one, name, icon: Icon, hint }) => (
         <button
           key={one}
           type="button"
-          aria-pressed={one === "image" ? undefined : one === tool}
-          onClick={() => (one === "image" ? onImage() : onTool(one))}
+          aria-pressed={hint ? one === tool : undefined} // without a hint it does something right away
+          onClick={() => onTool(one)}
           className="flex h-14 min-w-16 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-2 text-xs font-medium whitespace-nowrap text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 sm:h-10 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
         >
           <Icon className="size-5 sm:size-4.5" aria-hidden />
@@ -68,8 +68,8 @@ function Colors({ label, value, onChange, colors = COLORS, none }: { label: stri
   );
 }
 
-const select = "h-10 shrink-0 rounded-control border border-line-strong bg-surface px-2 text-base text-ink sm:h-9 sm:text-sm";
-const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
+export const select = "h-10 shrink-0 rounded-control border border-line-strong bg-surface px-2 text-base text-ink sm:h-9 sm:text-sm";
+export const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
 function Numbers({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   const field = useRef<HTMLInputElement>(null);
@@ -121,7 +121,7 @@ type Props = {
 export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, hint }: Props) {
   /** Changes the selected item, or the look of the next one. */
   function controls() {
-    const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note" }[tool];
+    const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined }[tool];
     const set = (group: keyof Looks) => (change: object) => {
       if (item) onItem({ ...item, ...change } as Item, `${Object.keys(change)[0]} ${item.id}`);
       onLooks({ ...looks, [group]: { ...looks[group], ...("family" in change && change.family === "own" ? {} : change) } } as Looks);

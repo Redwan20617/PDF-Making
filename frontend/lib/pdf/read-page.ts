@@ -121,7 +121,7 @@ async function readPieces(page: PDFPageProxy) {
 type Style = Pick<Line, "family" | "bold" | "italic"> & { usable: boolean };
 
 /** What kind of font it is, from its name and what the file says about it. */
-function styleOf(font: PDFDict): Style {
+export function styleOf(font: PDFDict): Style {
   const name = (font.lookupMaybe(PDFName.of("BaseFont"), PDFName)?.decodeText() ?? "").replace(/^[A-Z]{6}\+/, "");
   const child = font.lookupMaybe(PDFName.of("DescendantFonts"), PDFArray)?.lookupMaybe(0, PDFDict) ?? font;
   const about = child.lookupMaybe(PDFName.of("FontDescriptor"), PDFDict);

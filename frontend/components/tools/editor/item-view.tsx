@@ -1,5 +1,6 @@
 import { memo } from "react";
 import { apply, arrowHead, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, smooth, turned, turning, type Item, type Point, type Sheet } from "@/lib/editor";
+import type { FieldItem } from "@/lib/form";
 import { cssFamily, layOut, styleOf } from "@/lib/type";
 
 const path = (points: Point[]) => `M${points.map((point) => point.join(" ")).join("L")}`;
@@ -61,6 +62,7 @@ function draw(item: Item, edge: number) {
       return <path key={i} d={path(ends)} stroke={item.color} strokeWidth={thick} />;
     });
   }
+  if (item.kind === "field") return <FieldView item={item} />;
   const pen = { stroke: item.color, strokeWidth: item.thick, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   if (item.kind === "ink") {
     const { start, curves } = smooth(item.points);
@@ -70,6 +72,31 @@ function draw(item: Item, edge: number) {
   if (isStraight(item)) return <path {...pen} fill="none" d={path([[x, y], [x + w, y + h]]) + (item.shape === "arrow" ? path(arrowHead(item)) : "")} />;
   const look = { stroke: item.thick ? item.color : "none", strokeWidth: item.thick, fill };
   return item.shape === "ellipse" ? <ellipse {...look} cx={x + w / 2} cy={y + h / 2} rx={w / 2} ry={h / 2} /> : <rect {...look} x={x} y={y} width={w} height={h} />;
+}
+
+/** An empty field, with its name where the answer goes. */
+function FieldView({ item: { type, x, y, w, h, edge, ink, name, look, required } }: { item: FieldItem }) {
+  const line = { stroke: ink ?? "var(--color-brand-600)", strokeWidth: ink ? edge : 0.75, strokeDasharray: ink ? undefined : "3 2" };
+  const tint = { className: type === "signature" ? "fill-warning-50/80" : "fill-brand-600/10" };
+  if (type === "radio") return <ellipse {...line} {...tint} cx={x + w / 2} cy={y + h / 2} rx={Math.max(0, w - edge) / 2} ry={Math.max(0, h - edge) / 2} />;
+  const inset = ink ? edge / 2 : 0;
+  const box = <rect {...line} {...tint} x={x + inset} y={y + inset} width={Math.max(0, w - inset * 2)} height={Math.max(0, h - inset * 2)} />;
+  if (type === "check") return box;
+  const size = Math.min(9, h * 0.6);
+  const top = look.multiline || type === "list" ? size * 1.3 : h / 2 + size * 0.35;
+  return (
+    <>
+      {box}
+      {look.cells && <path stroke={ink ?? "var(--color-brand-600)"} strokeWidth={ink ? edge : 0.5} d={Array.from({ length: look.cells - 1 }, (_, i) => `M${x + (w / look.cells!) * (i + 1)} ${y}v${h}`).join("")} />}
+      <svg x={x} y={y} width={w} height={h} overflow="hidden" aria-hidden>
+        <text x={3 + inset} y={top} fontSize={size} className={type === "signature" ? "fill-warning-700" : "fill-brand-700"} style={{ whiteSpace: "pre" }}>
+          {name}
+          {required && " *"}
+        </text>
+        {type === "dropdown" && <path d={`M${w - 11} ${h / 2 - 1.5}l3 3l3 -3`} fill="none" className="stroke-brand-700" />}
+      </svg>
+    </>
+  );
 }
 
 /** From a point on the page as it's seen now to where it was when an item was placed. */

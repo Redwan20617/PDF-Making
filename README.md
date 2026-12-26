@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 31 tools. 24 work in the browser with no upload: the PDF editor, annotate, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Seven use a small server, which deletes each file after the work: Compress PDF, and Word, Excel and PowerPoint to PDF and back. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 34 tools. 27 work in the browser with no upload: the PDF editor, annotate, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Seven use a small server, which deletes each file after the work: Compress PDF, and Word, Excel and PowerPoint to PDF and back. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 

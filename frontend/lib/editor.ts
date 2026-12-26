@@ -1,3 +1,4 @@
+import { ticks, type FieldItem } from "./form";
 import type { PageRef } from "./pages";
 import { FAMILIES, layOut } from "./type";
 
@@ -59,7 +60,7 @@ export type ShapeItem = Base & Box & { kind: "shape"; shape: Shape; color: strin
 export type InkItem = Base & { kind: "ink"; points: Point[]; color: string; thick: number };
 export type MarkItem = Base & { kind: "mark"; mark: Mark; boxes: Box[]; color: string; /** The words under it. */ text: string };
 export type NoteItem = Base & { kind: "note"; x: number; y: number; color: string };
-export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem;
+export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem | FieldItem;
 export type Kind = Item["kind"];
 
 /** A page of the new file. Pages of the PDF appear at most once. */
@@ -120,6 +121,8 @@ export type Handle = "n" | "e" | "s" | "w" | "ne" | "nw" | "se" | "sw" | "start"
 export function handlesOf(item: Item): Handle[] {
   if (item.kind === "text") return ["e", "se"];
   if (item.kind === "image" || item.kind === "ink") return ["nw", "ne", "sw", "se"];
+  if (item.kind === "field" && ticks(item.type)) return ["se"];
+  if (item.kind === "field") return ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   if (item.kind === "shape") return isStraight(item) ? ["start", "end"] : ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   return [];
 }
@@ -137,7 +140,7 @@ export function resized(item: Item, handle: Handle, dx: number, dy: number, edge
   const [left, top] = [handle.includes("w"), handle.includes("n")];
   let wide = Math.max(LEAST, w + (left ? -dx : handle.includes("e") ? dx : 0));
   let high = Math.max(LEAST, h + (top ? -dy : handle.includes("s") ? dy : 0));
-  if (item.kind === "image") [wide, high] = wide / w > high / h ? [wide, (wide * h) / w] : [(high * w) / h, high]; // keeps its proportions
+  if (item.kind === "image" || (item.kind === "field" && ticks(item.type))) [wide, high] = wide / w > high / h ? [wide, (wide * h) / w] : [(high * w) / h, high]; // keeps its proportions
   const box = { x: left ? x + w - wide : x, y: top ? y + h - high : y, w: wide, h: high };
   if (item.kind === "ink") return { ...item, points: item.points.map(([a, b]) => [box.x + ((a - x) / (w || 1)) * wide, box.y + ((b - y) / (h || 1)) * high]) };
   return { ...item, ...box } as Item;

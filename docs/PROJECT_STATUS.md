@@ -7,10 +7,10 @@ Last updated: 26 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
-| 3. Conversion and editing | In progress. Parts 1 to 3 are done: Word, Excel and PowerPoint to PDF and back, and the PDF editor with annotations |
+| 3. Conversion and editing | In progress. Parts 1 to 4 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, and fillable forms |
 | 4 to 9 | Not started |
 
-31 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
+34 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -105,9 +105,22 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - Both run fully in the browser and are free.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 3, part 4: fillable forms
+
+- **Fill PDF Form:** type right on the page, or in a list beside it that also suits phones and screen readers. Text, one letter per box, checkboxes, choices, dropdowns, lists and dates with a calendar. It asks before saving if a required field is empty.
+- **Two ways to save:** keep the form fillable, or lock the answers so that they become part of the page.
+- **Create Fillable PDF:** add text, checkbox, choice, dropdown, date and signature fields by a tap or a drag. A field takes its name from the words beside it. Required, letter limit, one box per letter, letter size, alignment, border, date format and help text can be set. Fields that are already in a PDF can be moved, renamed, changed and deleted.
+- **Detect Form Fields:** finds lines, dots, boxes, table cells, checkboxes and circles, in scans too, and puts the right kind of field on each. Everything it finds can be checked and changed before saving.
+- **Templates:** keep a set of fields in the browser and use it on another PDF. It stretches to the size of the page.
+- **Bangla** works in answers, names, choices and help text, and is written as real text with the right conjuncts.
+- **Signature fields** are empty places for a signature, for apps that can sign. Signing itself comes in Phase 8.
+- All three run fully in the browser and are free.
+- **Also fixed:** tapping once to place a shape in the PDF Editor didn't leave it selected.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 168 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 196 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
 Server tests (`pytest` in `backend/`): 80 passed.
 
@@ -146,6 +159,10 @@ Checked separately, on a cloud machine:
 | Search the five Bangla PDFs made by LibreOffice and Chrome | All 53 words are found in each |
 | 600-page PDF in the editor | Opens in 0.9 s, page 600 shows in 0.2 s, saves in 0.9 s. Reading every page for a search takes 8 s, and results show as they come |
 | A 54 MB scan in the editor | Opens in 1.2 s, saves in 1 s |
+| Fill in nine forms: seven from open-source projects, one of them a US government form, and two of our own | Every answer, Bangla included, is read back right by a second program (pikepdf). qpdf finds no problems, apart from one warning that the government form had already |
+| Change eight of those forms: rename, resize and delete fields, add a choice | All saved, and the other fields are as they were |
+| Find the blanks on eight test pages: our own English and Bangla forms, the same two as scans, two real forms without their fields, a page of labels without lines, and an ordinary document | All 98 blanks were found, and nothing on the last two pages. These are the pages it was tuned on, so expect less on others |
+| A 100-page form | Finds its 1,275 blanks in 26 s, with progress and a Stop button. Saves in 1.7 s and opens for filling in 1.7 s. Longest freeze 0.5 s |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
@@ -173,6 +190,13 @@ Checked separately, on a cloud machine:
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and scripts such as Arabic and Hindi are added as pictures, which can't be searched.
 - The editor can't turn things by any angle, select several at once, or change comments that are already in a file.
+- **Finding blanks isn't perfect.** It works by shape, so unusual layouts, very faint scans and pages photographed at an angle can give wrong or missing fields. In a scan, blanks get plain names such as "Text 1", because its words can't be read until OCR (Phase 4).
+- Totals and other scripts in a form don't run in our tools. Those fields are marked, so that people can fill them in themselves.
+- Forms made only for Adobe's apps (XFA) can't be opened. The tool says so.
+- New date fields check the format only in apps that run scripts, such as Adobe Reader. That hasn't been tried there.
+- A template stays in one browser, and is lost when its data is cleared.
+- New fields can't be placed in several places at once, and list boxes can be filled in but not created.
+- Forms haven't been opened in Adobe Acrobat. They were checked with qpdf and with PDFium, which Chrome uses.
 - Changing or deleting words isn't redaction. The same words can stand elsewhere in the file.
 - Comments haven't been opened in Adobe Acrobat. They follow the PDF standard and show in Chrome's PDF engine.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
