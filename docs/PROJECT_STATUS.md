@@ -170,7 +170,6 @@ Checked separately, on a cloud machine:
 | Convert 98 real Office files from the test folders of open-source projects | 95 became PDFs, and 364 of the 371 words checked are in them. Six of the missing words are on hidden sheets, and one is an error code in a cell. The other three files are empty or locked, and the tool says so |
 | Convert files with 20 to 200 photos, huge pictures, cropped and turned pictures, in all six Office formats and at several memory limits | Every picture is in the PDF, or the file is refused. Before, 18 of 45 photos went missing without a word |
 | Convert 118 real Office files again with the code that shrinks pictures | 113 PDFs identical to the ones before it, and the same 5 files refused |
-| 72 conversions in the server's own container, four at a time | All fine, and no ended programs left. Before, they filled the container after about 20, and with four at a time every one of the next 24 failed |
 | Convert the same document from DOCX and DOC, XLSX and XLS, PPTX and PPT | Same text, tables, pictures and number of pages |
 | A document in ten scripts, among them Bangla, Hindi, Arabic, Tamil, Chinese and Japanese | Every letter is drawn, in the container too |
 | Convert a 415-page Word file, a 20,000-row Excel sheet and 12 slides with large photos (54 MB), sent together to the container | Each took between 4 and 16 s |
@@ -181,6 +180,7 @@ Checked separately, on a cloud machine:
 | Five Bangla PDFs made by LibreOffice and Chrome, to all three formats | Correct Unicode text. The same files without their letter table are refused, not turned into wrong letters |
 | A 200-page PDF to Word, Excel and PowerPoint, all at the same time | 83, 21 and 67 s. The PowerPoint file came without a preview, and the page says so |
 | The three new tools in the container | Same results. Another visitor's key gets nothing, there's no way to the internet, and no file is left |
+| 30 conversions in the container, two at a time, half Word to PDF and half PDF to Word | All 30 worked, and no ended programs were left behind. Before the fix, 91 piled up and conversions failed from about the 20th |
 | Editor: on 86 sample PDFs, 11 of them Bangla, change one line and change it back, and delete another | 69 have lines that can be changed. In 63 the page looks exactly as before, except for the deleted line. In the other 6 the difference can't be seen (68 pixels at most). 17 are refused with a reason: scans, unusual fonts and wrong letters |
 | The same 69 files in a strict checker (qpdf) | One has the harmless warning described below. The rest are as clean as they were |
 | Search the five Bangla PDFs made by LibreOffice and Chrome | All 53 words are found in each |
