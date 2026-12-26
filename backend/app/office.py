@@ -4,13 +4,16 @@ LibreOffice is far larger than our other libraries, and Office files can point a
 no macros, no links to follow, no network and no other files (sandbox.py).
 """
 
+import io
 import re
+import resource
 import subprocess
 import zipfile
 from pathlib import Path
 
 import pikepdf
 import pypdfium2
+from PIL import Image
 
 from .sandbox import ran_short, watch_memory
 from .worker import Refused, main, say
@@ -18,6 +21,7 @@ from .worker import Refused, main, say
 LIBREOFFICE = "/usr/lib/libreoffice/program/soffice.bin"
 OLD_FORMAT = b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1"  # .doc, .xls and .ppt, and also newer files with a password
 MOST_UNPACKED = 500 * 1024**2
+PICTURE_SHARE = 0.4  # of the memory for one job. LibreOffice itself and the text need the rest
 
 # For each tool: the type inside a new file and the parts inside an old one, then what LibreOffice calls them.
 KINDS = {
@@ -26,13 +30,21 @@ KINDS = {
     "powerpoint-to-pdf": (b"presentationml.presentation.main+xml", ["PowerPoint Document"], "Impress MS PowerPoint 2007 XML", "MS PowerPoint 97", "impress"),
 }
 
-# Not DisableActiveContent: it also removes charts.
+# LibreOffice's own formats: the name of the format, then the end of the file's name.
+OWN = {"writer": ("writer8", "odt"), "calc": ("calc8", "ods"), "impress": ("impress8", "odp")}
+
+# Not DisableActiveContent: it also removes charts. GraphicManager: pictures go to disk as soon as they aren't in use. By
+# default they first stay in memory for 10 seconds, which is longer than most conversions take.
 SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
 <prop oor:name="DisableMacrosExecution" oor:op="fuse"><value>true</value></prop>
 <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
 <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
+</item>
+<item oor:path="/org.openoffice.Office.Common/Cache/GraphicManager">
+<prop oor:name="GraphicMemoryLimit" oor:op="fuse"><value>1000000</value></prop>
+<prop oor:name="GraphicAllowedIdleTime" oor:op="fuse"><value>-1</value></prop>
 </item>
 </oor:items>"""
 
@@ -82,20 +94,91 @@ def convert(source, read_as, write_as, ending, seconds=None):
         if code != 81:  # it asks to be started again after it has made its profile
             break
     result = folder / "converted" / f"{source.stem}.{ending}"
-    if not result.exists():  # it also answers 0 when it couldn't read the file, and often when it had too little memory to
-        raise Refused("document_damaged" if code == 0 and not ran_short() else "too_complex")
+    short = ran_short()  # then pictures can be missing from the result, and it still answers 0
+    if short or not result.exists():  # it also answers 0 when it couldn't read the file
+        raise Refused("too_complex" if short or code else "document_damaged")
     return result
+
+
+def rewrite(package, output, change):
+    """Copies a file that is really a ZIP, with each part as `change` returns it."""
+    with zipfile.ZipFile(package) as before, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as after:
+        for part in before.infolist():
+            after.writestr(part, change(part.filename, before.read(part)))
 
 
 def fit_columns(sheets, output):
     """Shrinks each sheet so that all its columns fit on the width of the page. `sheets` is in LibreOffice's own format."""
-    with zipfile.ZipFile(sheets) as before, zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as after:
-        for part in before.infolist():
-            data = before.read(part)
-            if part.filename == "styles.xml":
-                data = re.sub(rb' style:scale-to(-pages|-X|-Y)?="[^"]*"', b"", data)
-                data = data.replace(b"<style:page-layout-properties", b'<style:page-layout-properties style:scale-to-X="1" style:scale-to-Y="0"')
-            after.writestr(part, data)
+
+    def change(name, data):
+        if name != "styles.xml":
+            return data
+        data = re.sub(rb' style:scale-to(-pages|-X|-Y)?="[^"]*"', b"", data)
+        return data.replace(b"<style:page-layout-properties", b'<style:page-layout-properties style:scale-to-X="1" style:scale-to-Y="0"')
+
+    rewrite(sheets, output, change)
+
+
+def room(image):
+    """The memory a picture takes in LibreOffice, in bytes. Measured, with some to spare."""
+    return image.width * image.height * (5 if image.has_transparency_data else 1.5 if image.mode in ("1", "L") else 3)
+
+
+def shrink_pictures(source, most):
+    """LibreOffice keeps most pictures open, and leaves out those that don't fit in memory without saying so. This makes the
+    largest ones smaller until all of them together take at most `most` bytes. Returns whether it had to. `source` is in a new
+    format or in LibreOffice's own, whose pictures are separate parts."""
+    Image.MAX_IMAGE_PIXELS = None  # the memory limit stops a picture that is too large
+    sizes = {}
+    with zipfile.ZipFile(source) as package:
+        for name in package.namelist():
+            if re.match(r"(word|ppt|xl)/media/|Pictures/", name):
+                try:
+                    with package.open(name) as part, Image.open(part) as image:
+                        if image.format in ("JPEG", "MPO", "PNG", "BMP", "GIF", "TIFF", "WEBP") and image.mode in ("1", "L", "LA", "P", "RGB", "RGBA", "CMYK"):
+                            sizes[name] = room(image)
+                except (OSError, ValueError, SyntaxError):
+                    pass  # a drawing, or damaged: LibreOffice decides what to do with it
+    left, largest = most, most / 4  # one picture can need room for copies of itself, when it's cropped or turned
+    for index, size in enumerate(sorted(sizes.values())):  # small ones stay as they are, the rest share what's left
+        each = min(largest, left / (len(sizes) - index))
+        if size > each:
+            break
+        left -= size
+    else:
+        return False
+
+    def change(name, data):
+        try:
+            return smaller(data, each) if sizes.get(name, 0) > each else data
+        except (OSError, ValueError, SyntaxError):  # damaged further on
+            if sizes[name] > most:  # or LibreOffice had no room for it, and put only the start of it in its copy
+                raise Refused("too_complex") from None
+            return data
+
+    lighter = source.with_name("lighter")
+    rewrite(source, lighter, change)
+    lighter.replace(source)
+    return True
+
+
+def smaller(data, most):
+    """The picture with fewer pixels, so that it takes at most `most` bytes. It keeps its kind and its size on paper."""
+    with Image.open(io.BytesIO(data)) as image:
+        scale = (most / room(image)) ** 0.5
+        size = [max(1, int(side * scale)) for side in image.size]
+        kind = "JPEG" if image.format == "MPO" else image.format  # a phone's photo with a second one inside
+        dpi = [(per_inch or 96) * scale for per_inch in image.info.get("dpi", (96, 96))]
+        profile = image.info.get("icc_profile")
+        image.draft(None, size)
+        if image.has_transparency_data:
+            image = image.convert("RGBA")
+        elif image.mode in ("1", "P"):  # these can't hold the shades between their colors
+            image = image.convert("L" if image.mode == "1" else "RGB")
+        quality = {"quality": 90} if kind in ("JPEG", "WEBP") else {}
+        output = io.BytesIO()
+        image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3).save(output, kind, dpi=dpi, icc_profile=profile, **quality)
+        return output.getvalue()
 
 
 def replaced_fonts(source, result):
@@ -133,19 +216,25 @@ def to_pdf(source, output, options, max_pages):
     kind = options["kind"]
     read_as, program = import_filter(source, kind), KINDS[kind][-1]
     say(stage="converting")
-    if options.get("fit"):
-        sheets = source.with_name("fitted.ods")
-        fit_columns(convert(source, read_as, "calc8", "ods"), sheets)
-        result = convert(sheets, "calc8", "calc_pdf_Export", "pdf")
-    else:
-        result = convert(source, read_as, f"{program}_pdf_Export", "pdf")
+    most, fit, new = PICTURE_SHARE * resource.getrlimit(resource.RLIMIT_AS)[0], options.get("fit"), zipfile.is_zipfile(source)
+    shrunk, chosen = new and shrink_pictures(source, most), source
+    if fit or not new:
+        own, ending = OWN[program]
+        copy = convert(source, read_as, own, ending).replace(source.with_name(f"copy.{ending}"))
+        shrunk = shrunk or shrink_pictures(copy, most)
+        if fit:
+            fit_columns(copy, source.with_name("fitted.ods"))
+            copy = source.with_name("fitted.ods")
+        if fit or shrunk:  # an ordinary old file is converted straight from the original
+            chosen, read_as = copy, own
+    result = convert(chosen, read_as, f"{program}_pdf_Export", "pdf")
     say(stage="checking")
     document = pypdfium2.PdfDocument(result)
     if len(document) > max_pages:
         raise Refused("too_many_pages")
     document[0].render(scale=0.2)  # fails if the page can't be drawn
     result.rename(output)
-    return {"size": output.stat().st_size, "pages": len(document), "fonts": replaced_fonts(source, output)}
+    return {"size": output.stat().st_size, "pages": len(document), "fonts": replaced_fonts(source, output), "shrunk": shrunk}
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 import sys
@@ -8,10 +9,11 @@ import openpyxl
 import pikepdf
 import pypdfium2
 import pytest
+from PIL import Image
 
 from app import sandbox
 from app.jobs import ROOT
-from app.office import OLD_FORMAT
+from app.office import OLD_FORMAT, Refused, shrink_pictures
 from tests import office_samples as samples
 
 
@@ -23,7 +25,7 @@ def run(tmp_path):
         folder = tmp_path / f"job-{len(list(tmp_path.glob('job-*')))}"
         folder.mkdir()
         (folder / "input").write_bytes(path.read_bytes())
-        command = [sys.executable, "-m", "app.office", folder / "input", folder / "output.pdf", json.dumps({"kind": f"{kind}-to-pdf"} | options), str(memory), "60", "200", "2000"]
+        command = [sys.executable, "-m", "app.office", folder / "input", folder / "output.pdf", json.dumps({"kind": f"{kind}-to-pdf"} | options), str(memory), "180", "200", "2000"]
         answer = subprocess.run(command, cwd=ROOT, env={"PATH": "/usr/bin"}, capture_output=True, text=True)
         assert not answer.stderr, answer.stderr
         news = json.loads(answer.stdout.splitlines()[-1])
@@ -110,6 +112,53 @@ def test_unusable_files_are_explained(tmp_path, run):
 @pytest.mark.parametrize("memory", [260, 300, 380, 420])  # LibreOffice crashes at some, and at others says it can't load the file
 def test_too_little_memory_is_explained(tmp_path, run, memory):
     assert run(samples.word(tmp_path / "in.docx"), "word", memory=memory) == (None, "too_complex")
+
+
+@pytest.mark.parametrize("kind", [None, "ppt:MS PowerPoint 97"])
+def test_no_picture_is_left_out(tmp_path, run, kind):
+    """Together these need more memory than there is. LibreOffice would leave the last ones out and say nothing."""
+    source = samples.slides(tmp_path / "in.pptx", [samples.picture("red", (8000 + index, 5000), "JPEG") for index in range(10)])
+    document, result = run(samples.old(source, kind) if kind else source, "powerpoint")
+    assert [has_red(page) for page in document] == [True] * 10
+    assert result["shrunk"]
+
+
+def test_only_the_largest_pictures_are_made_smaller(tmp_path):
+    def saved(image, kind, **options):
+        data = io.BytesIO()
+        image.save(data, kind, **options)
+        return data
+
+    clear = Image.new("RGBA", (900, 900), (255, 0, 0, 90))
+    cut = samples.picture("blue", (950, 900)).getvalue()[:200]
+    pictures = {
+        "logo": samples.picture("green", (100, 50)),
+        "photo": saved(Image.new("CMYK", (1000, 800)), "JPEG", dpi=(300, 300)),
+        "clear": saved(clear, "PNG"),
+        "scan": saved(Image.new("1", (1200, 1000)), "TIFF"),
+        "cut": io.BytesIO(cut),
+    }
+    source = tmp_path / "input"
+    with zipfile.ZipFile(source, "w") as package:
+        package.writestr("ppt/presentation.xml", "text")
+        for name, data in pictures.items():
+            package.writestr(f"ppt/media/{name}", data.getvalue())
+    before = source.read_bytes()
+    assert not shrink_pictures(source, 100_000_000) and source.read_bytes() == before
+    assert shrink_pictures(source, 4_000_000)
+    with zipfile.ZipFile(source) as package:
+        assert package.read("ppt/presentation.xml") == b"text"
+        after = {name: package.read(f"ppt/media/{name}") for name in pictures}
+    assert after["logo"] == pictures["logo"].getvalue() and after["cut"] == cut
+    seen = {name: Image.open(io.BytesIO(after[name])) for name in ("photo", "clear", "scan")}
+    assert {name: (image.format, image.mode) for name, image in seen.items()} == {"photo": ("JPEG", "CMYK"), "clear": ("PNG", "RGBA"), "scan": ("TIFF", "L")}
+    for name, image in seen.items():
+        whole = Image.open(pictures[name])
+        assert image.width < whole.width and abs(image.width / image.height - whole.width / whole.height) < 0.01
+    with pytest.raises(Refused, match="too_complex"):  # a picture that is cut off, and too large for all the room there is
+        shrink_pictures(source, 1_000_000)
+    assert abs(seen["photo"].width / seen["photo"].info["dpi"][0] - 1000 / 300) < 0.02  # as wide as it was on paper
+    assert seen["clear"].getpixel((0, 0)) == (255, 0, 0, 90)
 
 
 def test_a_document_cannot_pull_in_other_files(tmp_path, run):

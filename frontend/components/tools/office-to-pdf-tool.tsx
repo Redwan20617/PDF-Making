@@ -42,12 +42,14 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
   const convert = () =>
     runner.run(async (options) => {
       const fonts = new Set<string>();
+      let smaller = false;
       const { outputs, failed } = await convertEach(items, options, "pdf", async (file, options) => {
-        const { blob, pages, fonts: missing } = await officeToPdf(tool, file, fit, options);
+        const { blob, pages, fonts: missing, shrunk } = await officeToPdf(tool, file, fit, options);
         missing.forEach((font) => fonts.add(font));
+        smaller ||= shrunk;
         return { blob, detail: plural(pages, "page") };
       });
-      return { outputs, note: failed.length || fonts.size ? <Notes failed={failed} fonts={[...fonts]} /> : undefined };
+      return { outputs, note: failed.length || fonts.size || smaller ? <Notes failed={failed} fonts={[...fonts]} smaller={smaller} /> : undefined };
     }, `${tool}.zip`);
 
   const view = (
@@ -83,7 +85,7 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
   return items.length ? <Panel>{content}</Panel> : content;
 }
 
-function Notes({ failed, fonts }: { failed: Failed[]; fonts: string[] }) {
+function Notes({ failed, fonts, smaller }: { failed: Failed[]; fonts: string[]; smaller: boolean }) {
   const old = fonts.filter(isBijoy);
   const other = fonts.filter((font) => !isBijoy(font));
   return (
@@ -95,6 +97,7 @@ function Notes({ failed, fonts }: { failed: Failed[]; fonts: string[] }) {
         </p>
       )}
       {other.length > 0 && <p>Our server doesn&apos;t have {other.join(", ")}, so it used similar fonts. Check that lines and pages still break where you want them.</p>}
+      {smaller && <p>The pictures were too large all together, so we made the largest ones smaller. Zoomed in, they can look less sharp than in your file.</p>}
     </div>
   );
 }

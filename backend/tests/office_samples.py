@@ -17,9 +17,9 @@ BANGLA = "বাংলা লেখা: ক্ষমতা, প্রশ্ন, 
 LINK = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/"
 
 
-def picture(color, size=(300, 200)):
+def picture(color, size=(300, 200), kind="PNG"):
     data = io.BytesIO()
-    Image.new("RGB", size, color).save(data, "PNG")
+    Image.new("RGB", size, color).save(data, kind)
     return data
 
 
@@ -66,6 +66,15 @@ def powerpoint(path):
     fill = chart.plots[0].series[0].format.fill
     fill.solid()
     fill.fore_color.rgb = pptx.dml.color.RGBColor(255, 0, 0)
+    show.save(path)
+    return path
+
+
+def slides(path, pictures):
+    """A slide for each picture."""
+    show = pptx.Presentation()
+    for data in pictures:
+        show.slides.add_slide(show.slide_layouts[6]).shapes.add_picture(data, 0, 0, show.slide_width)
     show.save(path)
     return path
 

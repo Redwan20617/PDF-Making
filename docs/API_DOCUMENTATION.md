@@ -52,6 +52,7 @@ The last four job addresses need the token from the first answer, in the header 
 | `progress.stage` | From PDF to Office: `reading` (with `step` and `steps`, in pages), `writing`, `checking` |
 | `result.size` | Bytes in the new file |
 | `result.pages`, `result.fonts` | Office tools: number of pages, and up to 10 fonts to warn about. To PDF: the ones our server doesn't have. From PDF: the ones most computers don't have, and old Bijoy fonts |
+| `result.shrunk` | Office to PDF: whether the largest pictures were made smaller, because all of them together needed too much memory |
 | `result.preview` | From PDF: number of pages in the preview, or 0 when there's none |
 | `result.pictures`, `result.recognized` | From PDF: pages placed as a picture because they hold no usable text, and scans whose stored text was used. Counted from 1 |
 | `result.tables` | `pdf-to-excel`: number of tables |
