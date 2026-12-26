@@ -1,10 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { inflateSync } from "node:zlib";
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFOperator, PDFOperatorNames, PDFRawStream, PDFString, type PDFPage } from "@cantoo/pdf-lib";
 import { expect, test } from "@playwright/test";
 import { chunk, formatRanges, parseRanges } from "@/lib/pages";
 import { arrangePages, splitBySize, splitPdf } from "@/lib/pdf/arrange";
 import { mergePdfs } from "@/lib/pdf/merge";
+import { contains } from "./fixtures";
 
 const n = PDFName.of;
 const SECRET = "TOPSECRET";
@@ -63,23 +63,6 @@ function links(doc: PDFDocument, page: PDFPage) {
       const target = (action ?? dict).lookup(n(action ? "D" : "Dest"));
       return target instanceof PDFArray ? refs.indexOf(String(target.get(0))) + 1 : "named";
     });
-}
-
-/** Looks for the secret in every object of the file, reachable or not. */
-function contains(doc: PDFDocument, secret: string) {
-  const hex = Buffer.from(secret).toString("hex").toUpperCase();
-  return doc.context.enumerateIndirectObjects().some(([, object]) => {
-    let text = object.toString();
-    if (object instanceof PDFRawStream) {
-      const bytes = Buffer.from(object.contents);
-      try {
-        text += inflateSync(bytes).toString("latin1");
-      } catch {
-        text += bytes.toString("latin1");
-      }
-    }
-    return text.includes(secret) || text.toUpperCase().includes(hex);
-  });
 }
 
 const pageObjects = (doc: PDFDocument) => doc.context.enumerateIndirectObjects().filter(([, o]) => o instanceof PDFDict && o.get(n("Type")) === n("Page")).length;

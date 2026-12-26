@@ -2,7 +2,7 @@
 
 /* Design tokens. Every component uses these names, never raw color values. */
 @theme {
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, "Noto Sans Bengali", sans-serif;
+  --font-sans: var(--font-geist-sans), "Noto Sans Bengali", ui-sans-serif, system-ui, sans-serif;
 
   --color-canvas: #f6f7fb;
   --color-surface: #ffffff;

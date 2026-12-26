@@ -6,10 +6,14 @@ import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
+import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
 import { OrganizeTool } from "@/components/tools/organize-tool";
+import { PageNumbersTool } from "@/components/tools/page-numbers-tool";
 import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
 import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
+import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
 import { SplitTool } from "@/components/tools/split-tool";
+import { WatermarkTool } from "@/components/tools/watermark-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { buttonClass } from "@/components/ui/button";
@@ -33,6 +37,13 @@ const WORKSPACES: Record<string, ReactNode> = {
   "png-to-pdf": <ImagesToPdfTool />,
   "pdf-to-jpg": <PdfToImagesTool format="jpg" />,
   "pdf-to-png": <PdfToImagesTool format="png" />,
+  "watermark-pdf": <WatermarkTool />,
+  "add-page-numbers": <PageNumbersTool />,
+  "protect-pdf": <ProtectTool />,
+  "unlock-pdf": <UnlockTool />,
+  "pdf-metadata-viewer": <MetadataTool />,
+  "remove-pdf-metadata": <RemoveMetadataTool />,
+  "pdf-permissions": <PermissionsTool />,
 };
 
 export const dynamicParams = false;

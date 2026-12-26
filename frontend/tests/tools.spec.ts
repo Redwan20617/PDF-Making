@@ -1,11 +1,10 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import type { Page } from "@playwright/test";
 import { unzipSync } from "fflate";
-import { choose, download, drag, expect, makePdf, pageWidths, test } from "./fixtures";
+import { act, choose, contains, corners, download, drag, expect, makeImage, makePdf, pageWidths, settle, test, withOrientation } from "./fixtures";
 
 const report = (pages = 4) => makePdf("report.pdf", { pages, width: 301, vary: true });
 const tile = (page: Page, name: string) => page.getByRole("button", { name: new RegExp(`^${name}(,|$)`) });
-const act = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
 const saved = async (page: Page) => {
   const { name, bytes } = await download(page, "Download PDF");
   const doc = await PDFDocument.load(bytes);
@@ -112,6 +111,7 @@ test("pages can be dragged with a mouse or a finger", async ({ page, isMobile })
     await page.waitForTimeout(350); // hold, so a swipe still scrolls the page
     for (let i = 1; i <= 10; i++) await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: point(i / 10) });
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await settle(page);
   } else {
     await drag(page, tile(page, "Page 1"), tile(page, "Page 3"));
   }
@@ -156,45 +156,6 @@ test("one-file tools explain files they can't use", async ({ page }) => {
   await expect(page.getByText("only one page, so there is nothing to split")).toBeVisible();
 });
 
-/** Four colored corners, so every way of turning the picture looks different. Returns the colors a browser shows, corner by corner. */
-const corners = (page: Page, image: Uint8Array, type: string) =>
-  page.evaluate(
-    async ([data, mime]) => {
-      const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: mime }));
-      const canvas = new OffscreenCanvas(picture.width, picture.height);
-      const context = canvas.getContext("2d")!;
-      context.drawImage(picture, 0, 0);
-      const at = (x: number, y: number) => {
-        const [r, g, b] = context.getImageData(Math.floor(picture.width * x), Math.floor(picture.height * y), 1, 1).data;
-        return `${r > 128 ? "R" : "-"}${g > 128 ? "G" : "-"}${b > 128 ? "B" : "-"}`;
-      };
-      return { size: [picture.width, picture.height], colors: [at(0.2, 0.2), at(0.8, 0.2), at(0.2, 0.8), at(0.8, 0.8)] };
-    },
-    [Buffer.from(image).toString("base64"), type],
-  );
-
-const makeImage = async (page: Page, type: string) =>
-  Buffer.from(
-    await page.evaluate(async (mime) => {
-      const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [80, 48];
-      const context = canvas.getContext("2d")!;
-      ["#f00", "#0f0", "#00f", "#ff0"].forEach((color, i) => {
-        context.fillStyle = color;
-        context.fillRect((i % 2) * 40, i > 1 ? 24 : 0, 40, 24);
-      });
-      return canvas.toDataURL(mime, 0.95).split(",")[1];
-    }, type),
-    "base64",
-  );
-
-/** Adds the note a camera writes when it was held sideways. */
-function withOrientation(jpeg: Buffer, orientation: number) {
-  const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
-  const body = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
-  return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, body.length + 2]), body, jpeg.subarray(2)]);
-}
-
 test("photos turned any way come out upright, and PDF pages turn back into the same pictures", async ({ page }) => {
   await page.goto("/tools/jpg-to-pdf");
   const jpeg = await makeImage(page, "image/jpeg");
@@ -206,6 +167,7 @@ test("photos turned any way come out upright, and PDF pages turn back into the s
   await act(page, "Make PDF from 9 images");
   const { name, bytes } = await download(page, "Download PDF");
   expect(name).toBe("images.pdf");
+  expect(contains(await PDFDocument.load(bytes), "Exif")).toBe(false); // where and when a photo was taken isn't passed on
 
   for (const format of ["jpg", "png"]) {
     await page.goto(`/tools/pdf-to-${format}`);

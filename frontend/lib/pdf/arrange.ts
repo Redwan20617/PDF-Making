@@ -29,13 +29,13 @@ export async function arrangePages(file: File, plan: PageRef[], { signal, onProg
     return { ...(await savePdf(source, signal)), leftovers: false };
   }
 
-  const result = await PDFDocument.create();
+  const result = await PDFDocument.create({ updateMetadata: false });
   const leftovers = copyPages(result, source, plan);
   return { ...(await savePdf(result, signal)), leftovers };
 }
 
 async function takePages(source: PDFDocument, pages: number[]) {
-  const part = await PDFDocument.create();
+  const part = await PDFDocument.create({ updateMetadata: false });
   const leftovers = copyPages(part, source, pages.map((page) => ({ page })));
   return { part, leftovers };
 }

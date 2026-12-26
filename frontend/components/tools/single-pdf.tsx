@@ -1,47 +1,69 @@
 "use client";
-import { FileText } from "lucide-react";
-import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
+import { FileText, LockKeyhole } from "lucide-react";
+import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Dropzone } from "@/components/ui/dropzone";
+import { Input } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { StatePanel } from "@/components/ui/state-panel";
 import { formatBytes, plural } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
 import type { PdfInfo } from "@/lib/pdf/document";
-import { explain, PdfError } from "@/lib/pdf/error";
+import { explain, LockedError, PdfError } from "@/lib/pdf/error";
 import type { Thumbnails } from "@/lib/pdf/preview";
 import { Panel } from "./job";
 
 /** An open PDF. `thumbnails` is missing when the pages can't be drawn, which never stops the work. */
-export type OnePdf = { file: File; info: PdfInfo; thumbnails?: Thumbnails; close: () => void };
-type State = { step: "choose"; error?: string } | { step: "reading"; name: string } | { step: "open"; id: number; pdf: OnePdf };
+export type OnePdf = {
+  file: File;
+  info: PdfInfo;
+  thumbnails?: Thumbnails;
+  close: () => void;
+  /** Set when the file is locked. Empty when it opens without a password but has restrictions. */
+  password?: string;
+};
+type State =
+  | { step: "choose"; error?: string }
+  | { step: "reading"; name: string }
+  | { step: "locked"; file: File; restricted: boolean; error?: string }
+  | { step: "open"; id: number; pdf: OnePdf };
+
+/** What to do with locked files: turn them away, ask for the password, or ask only when they can't be read without it. */
+type Locked = "refuse" | "ask" | "read";
 
 let nextId = 1;
 
-async function open(file: File): Promise<Omit<OnePdf, "close">> {
+async function open(file: File, password?: string): Promise<Omit<OnePdf, "close">> {
   if (file.size > LIMITS.totalBytes) throw new PdfError(`${file.name} is larger than ${formatBytes(LIMITS.totalBytes)}, the most this tool can handle.`);
   const [{ inspectPdf }, { openThumbnails }] = await Promise.all([import("@/lib/pdf/document"), import("@/lib/pdf/preview")]);
-  const info = await inspectPdf(file);
-  return { file, info, thumbnails: await openThumbnails(file).catch(() => undefined) };
+  const info = await inspectPdf(file, password);
+  return { file, info, password, thumbnails: await openThumbnails(file, password).catch(() => undefined) };
 }
 
 /** Lets the visitor choose one PDF, checks it, and hands it to a tool. A new file starts the tool afresh. */
-export function SinglePdf({ children }: { children: (pdf: OnePdf) => ReactNode }) {
+export function SinglePdf({ locked = "refuse", children }: { locked?: Locked; children: (pdf: OnePdf) => ReactNode }) {
   const [state, setState] = useState<State>({ step: "choose" });
   const latest = useRef(0);
   useEffect(() => () => void (latest.current = -1), []);
   useEffect(() => (state.step === "open" ? state.pdf.thumbnails?.close : undefined), [state]);
 
-  async function choose(files: File[]) {
-    if (files.length > 1) return setState({ step: "choose", error: "This tool works on one PDF at a time." });
+  const choose = (files: File[]) => (files.length > 1 ? setState({ step: "choose", error: "This tool works on one PDF at a time." }) : read(files[0]));
+
+  async function read(file: File, attempt?: { password: string; restricted: boolean }) {
     const id = (latest.current = nextId++);
-    setState({ step: "reading", name: files[0].name });
+    setState({ step: "reading", name: file.name });
     try {
-      const pdf = await open(files[0]);
+      const pdf = await open(file, attempt?.password);
       if (latest.current !== id) return pdf.thumbnails?.close();
       setState({ step: "open", id, pdf: { ...pdf, close: () => setState({ step: "choose" }) } });
     } catch (error) {
-      if (latest.current === id) setState({ step: "choose", error: explain(error, "This file couldn't be read. Try again, or try another file.") });
+      if (latest.current !== id) return;
+      if (error instanceof LockedError && locked !== "refuse") {
+        if (error.restricted && locked === "read") return read(file, { password: "", restricted: true });
+        return setState({ step: "locked", file, restricted: error.restricted });
+      }
+      if (attempt?.password && error instanceof PdfError) return setState({ step: "locked", file, restricted: attempt.restricted, error: error.message });
+      setState({ step: "choose", error: explain(error, "This file couldn't be read. Try again, or try another file.") });
     }
   }
 
@@ -51,6 +73,10 @@ export function SinglePdf({ children }: { children: (pdf: OnePdf) => ReactNode }
         <StatePanel state="loading" title={`Reading ${state.name}`} />
       </Panel>
     );
+  }
+  if (state.step === "locked") {
+    const { file, restricted } = state;
+    return <AskPassword {...state} onBack={() => setState({ step: "choose" })} onPassword={(password) => read(file, { password, restricted })} />;
   }
   if (state.step === "choose") {
     return (
@@ -88,3 +114,60 @@ export const FileBar = ({ pdf: { file, info, close }, children }: { pdf: OnePdf;
     {children}
   </div>
 );
+
+type AskProps = { file: File; restricted: boolean; error?: string; onBack: () => void; onPassword: (password: string) => void };
+
+function AskPassword({ file, restricted, error, onBack, onPassword }: AskProps) {
+  const [password, setPassword] = useState("");
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (password) onPassword(password);
+  }
+  return (
+    <Panel>
+      <form onSubmit={submit} className="grid gap-5">
+        <div className="flex items-start gap-3">
+          <LockKeyhole className="mt-0.5 size-5 shrink-0 text-brand-600" aria-hidden />
+          <div className="min-w-0">
+            <p className="truncate font-medium" title={file.name}>
+              {file.name}
+            </p>
+            <p className="text-sm text-muted">
+              {restricted
+                ? "This PDF opens without a password, but its owner has restricted what you can do with it. Enter the owner's password to remove the restrictions."
+                : "This PDF is locked. Enter its password to open it. The password stays on your device."}
+            </p>
+          </div>
+        </div>
+        <PasswordFields autoFocus fields={[{ label: restricted ? "Owner's password" : "Password", value: password, onChange: setPassword, error }]} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="lg" disabled={!password}>
+            Open PDF
+          </Button>
+          <Button variant="ghost" size="lg" onClick={onBack}>
+            Choose another file
+          </Button>
+        </div>
+      </form>
+    </Panel>
+  );
+}
+
+type PasswordField = { label: string; value: string; onChange: (value: string) => void; hint?: string; error?: string };
+
+export function PasswordFields({ fields, isNew, ...props }: { fields: PasswordField[]; isNew?: boolean; autoFocus?: boolean }) {
+  const [shown, setShown] = useState(false);
+  return (
+    <div className="grid gap-3">
+      <div className="grid gap-4 sm:grid-cols-2">
+        {fields.map(({ onChange, ...field }) => (
+          <Input key={field.label} {...field} {...props} type={shown ? "text" : "password"} onChange={(event) => onChange(event.target.value)} autoComplete={isNew ? "new-password" : "off"} spellCheck={false} />
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm text-muted">
+        <input type="checkbox" checked={shown} onChange={(event) => setShown(event.target.checked)} className="size-4 accent-brand-600" />
+        Show what I type
+      </label>
+    </div>
+  );
+}

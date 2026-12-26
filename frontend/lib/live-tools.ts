@@ -16,7 +16,7 @@ const onePdf = { formats: "PDF", limit: `One PDF, up to ${total}` };
 const privacy = "The work happens inside your browser. Your files never leave your device.";
 
 const UPLOADED = { q: "Are my files uploaded anywhere?", a: "No. The work runs in your browser, on your own device. Closing the page clears everything." };
-const LOCKED = { q: "Can I use a password-protected PDF?", a: "Not directly. Save a copy without the password first, then use that copy." };
+const LOCKED = { q: "Can I use a password-protected PDF?", a: "Not directly. Open it in Unlock PDF first, with its password, then use the new file here." };
 const FREE = { q: "Is it free?", a: "Yes, with no daily limit and no account. The work uses your device rather than our servers." };
 const LOST = {
   q: "What isn't carried into the new file?",
@@ -31,6 +31,12 @@ const GONE = {
   q: "Are the pages I leave out really gone?",
   a: "Yes. The new file is built only from the pages you keep, so the other pages aren't hidden inside it. If a rare file can't be separated fully, the result says so. Your original file isn't changed.",
 };
+
+const SAME = {
+  q: "Does anything else in the file change?",
+  a: "No. Text, links, bookmarks and form fields stay as they were. Existing digital signatures won't be valid after any change.",
+};
+const CHOOSE = "Drop your PDF on the page or choose it from your device.";
 
 const arrange = (title: string, middle: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   ...onePdf,
@@ -51,6 +57,7 @@ const imagesToPdf = (title: string, related: string[]): LiveContent => ({
     UPLOADED,
     { q: "Does this lower the quality of my photos?", a: "No. Each image goes into the PDF at its full resolution, so the PDF is about as large as the images together." },
     { q: "Will my phone photos be the right way up?", a: "Yes. Phones often save photos sideways with a note saying how to turn them, and this tool follows that note." },
+    { q: "Does the PDF show where a photo was taken?", a: "No. Phones write the place, date and phone model inside each photo. This tool leaves those details out." },
     { q: "Can I use HEIC or WebP images?", a: "Not yet. Save them as JPG or PNG first." },
   ],
   related,
@@ -90,7 +97,7 @@ export const LIVE: Record<string, LiveContent> = {
         q: "What isn't carried into the merged file?",
         a: "Bookmarks and fillable form fields aren't kept yet. Pages and links are. Existing digital signatures won't be valid in the new file, because it is a different document.",
       },
-      { q: "Can I merge a password-protected PDF?", a: "Not directly. Save a copy without the password first, then add that copy." },
+      { q: "Can I merge a password-protected PDF?", a: "Not directly. Open it in Unlock PDF first, with its password, then add the new file here." },
       {
         q: "How large can the files be?",
         a: `You can add up to ${LIMITS.mergeFiles} files, ${total} in total. The work happens in your device's memory, so an older phone may manage less.`,
@@ -172,4 +179,98 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
+  "watermark-pdf": {
+    ...onePdf,
+    title: "Add a watermark to a PDF, in English or Bangla",
+    privacy,
+    steps: [CHOOSE, "Type your text or choose a logo, then set its position, size and strength. The preview shows the real result.", "Select Add watermark, then download the new PDF."],
+    faqs: [
+      UPLOADED,
+      { q: "Can I write the watermark in Bangla?", a: "Yes. Conjuncts and vowel signs come out right, and the reader doesn't need a Bangla font." },
+      { q: "Can someone remove the watermark?", a: "Someone with a PDF editor can. A watermark tells people what a document is. It doesn't stop them from copying it." },
+      SAME,
+      LOCKED,
+    ],
+    related: ["add-page-numbers", "protect-pdf", "organize-pdf-pages"],
+  },
+  "add-page-numbers": {
+    ...onePdf,
+    title: "Add page numbers to a PDF, in English or Bangla",
+    privacy,
+    steps: [CHOOSE, "Choose the language, style, position and pages. The preview shows the real result.", "Select Add page numbers, then download the new PDF."],
+    faqs: [
+      UPLOADED,
+      { q: "How do I leave the cover without a number?", a: "In Pages to number, start at page 2, for example 2-20. The first number stays 1 unless you change it." },
+      { q: "Can I search for the numbers in the new PDF?", a: "English numbers are ordinary text. Bangla numbers are placed as sharp pictures so that they look right everywhere, which means they can't be searched or copied." },
+      SAME,
+      LOCKED,
+    ],
+    related: ["watermark-pdf", "organize-pdf-pages", "merge-pdf"],
+  },
+  "protect-pdf": {
+    ...onePdf,
+    title: "Protect a PDF with a password, without uploading it",
+    privacy,
+    steps: [CHOOSE, "Type a password twice. Nobody can recover it, so keep it somewhere safe.", "Select Protect PDF, then download the locked file."],
+    faqs: [
+      { q: "Are my file and password sent anywhere?", a: "No. The file is encrypted in your browser, on your own device. We never see the file or the password." },
+      { q: "How strong is the protection?", a: "It uses AES with a 256-bit key, the strongest encryption in the PDF standard. A short or common password can still be guessed, so choose a long one." },
+      { q: "What if I forget the password?", a: "The file can't be opened without it, and we can't help, because we never had it. Your original file isn't changed, so keep that too." },
+      { q: "Which apps can open the file?", a: "Any reader that supports PDF 2.0 encryption, which includes current browsers and most apps from the last ten years. Very old apps may not open it." },
+    ],
+    related: ["unlock-pdf", "remove-pdf-metadata", "watermark-pdf"],
+  },
+  "unlock-pdf": {
+    ...onePdf,
+    title: "Remove a password from a PDF when you know it",
+    privacy,
+    steps: [CHOOSE, "Type the password. For a file that opens freely but can't be printed or copied, type the owner's password.", "Select Unlock PDF, then download a copy that opens without a password."],
+    faqs: [
+      { q: "Are my file and password sent anywhere?", a: "No. The file is opened in your browser, on your own device. We never see the file or the password." },
+      { q: "Can you open a PDF if I don't know the password?", a: "No. This tool doesn't guess or break passwords. Ask the person who made the file." },
+      { q: "Am I allowed to unlock any file?", a: "Unlock only files that are yours, or that you have permission to change." },
+      { q: "Does anything else in the file change?", a: "No. Only the password and restrictions are removed. Your original file isn't changed." },
+    ],
+    related: ["protect-pdf", "pdf-permissions", "merge-pdf"],
+  },
+  "pdf-metadata-viewer": {
+    ...onePdf,
+    title: "See the metadata hidden in a PDF",
+    privacy,
+    steps: [CHOOSE, "If the file is locked, type its password.", "Read the details: author, dates, apps used, page sizes, attached files and more."],
+    faqs: [
+      UPLOADED,
+      { q: "What is metadata?", a: "Details a file carries about itself, such as its author, when it was made and with which app. People often share them without knowing." },
+      { q: "What are photos with camera details?", a: "Photos that still carry what the camera wrote in them. That can include the date, the phone model and the place." },
+      { q: "Can I delete these details?", a: "Yes, with Remove Metadata." },
+    ],
+    related: ["remove-pdf-metadata", "pdf-permissions", "protect-pdf"],
+  },
+  "remove-pdf-metadata": {
+    ...onePdf,
+    title: "Remove metadata from a PDF before you share it",
+    privacy,
+    steps: [CHOOSE, "Look through the details the file carries now.", "Select Remove metadata, then download the clean copy."],
+    faqs: [
+      UPLOADED,
+      { q: "What is removed?", a: "Title, author, dates and app names, in both places a PDF keeps them, data left by editing apps, and details that cameras write in JPG photos, such as date and place. Unused leftovers in the file go too." },
+      { q: "What stays?", a: "Everything you can see, plus comments with their authors' names, form entries, attached files and links. Check those yourself. To hide words on a page, you need redaction, which this tool doesn't do." },
+      { q: "Will the pages look different?", a: "No. Pages and photos keep their full quality. Existing digital signatures won't be valid after the change." },
+      LOCKED,
+    ],
+    related: ["pdf-metadata-viewer", "protect-pdf", "watermark-pdf"],
+  },
+  "pdf-permissions": {
+    ...onePdf,
+    title: "Check what a PDF lets you do",
+    privacy,
+    steps: [CHOOSE, "If the file is locked, type its password.", "See whether its owner allows printing, copying, commenting and editing, and how it's encrypted."],
+    faqs: [
+      UPLOADED,
+      { q: "Why can't I print or copy from a PDF?", a: "Its owner may have switched that off. This tool shows which actions are allowed." },
+      { q: "Do these settings protect a document?", a: "Only a little. They ask the reading app to block an action, and not every app does. For real protection, set a password that's needed to open the file." },
+      { q: "How do I remove the restrictions?", a: "Use Unlock PDF with the owner's password." },
+    ],
+    related: ["unlock-pdf", "protect-pdf", "pdf-metadata-viewer"],
+  },
 };

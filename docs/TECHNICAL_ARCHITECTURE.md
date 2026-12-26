@@ -14,6 +14,7 @@ Browser ── static pages ── Next.js (frontend/)
 | PDF editing | `@cantoo/pdf-lib` (MIT) | Maintained fork; the original's last release was in 2021 |
 | PDF previews | `pdfjs-dist` (Apache-2.0) | Served from our own address by `scripts/copy-pdfjs.mjs` |
 | Drag and drop | `@dnd-kit/core`, `@dnd-kit/sortable` (MIT) | The browser's own drag and drop doesn't work by touch |
+| Bangla letters | Noto Sans Bengali through `@fontsource/noto-sans-bengali` (OFL-1.1) | Watermarks and page numbers look the same on every device. The licence allows commercial use |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
 | Tests | Playwright | Runs real files through the production build |
 
@@ -42,6 +43,12 @@ Browser ── static pages ── Next.js (frontend/)
 It follows links from page to page. A page that was left out stayed hidden in the new file, and links between pages pointed at hidden copies. Documents that share one list of pictures between all pages, or group form fields, leaked removed content the same way. `lib/pdf/copy-pages.ts` fixes all of these, and `tests/pages.spec.ts` proves it.
 
 When every page is kept, `arrangePages` edits the original document instead, so bookmarks and form fields survive.
+
+### Other corrections to pdf-lib
+
+- **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. Remove the correction when `tests/security.spec.ts` passes without it.
+- **Marks on pages** (`lib/pdf/stamp.ts`). pdf-lib's own `drawText` and `drawImage` copy shared lists of fonts and pictures into every page. Numbering a 600-page file made it 11.3 MB instead of 0.6 MB, so marks are written directly.
+- **Bangla text** is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly.
 
 ## Browser or server?
 

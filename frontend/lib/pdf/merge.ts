@@ -5,7 +5,7 @@ import { openPdf, savePdf, type WorkOptions } from "./document";
 // shortcut: runs on the page's main thread, move to a Web Worker if very large files make the page stutter.
 export async function mergePdfs(files: File[], { signal, onProgress }: WorkOptions = {}) {
   const steps = files.length + 1;
-  const merged = await PDFDocument.create();
+  const merged = await PDFDocument.create({ updateMetadata: false });
   for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     onProgress?.({ step: index, steps, label: `Adding file ${index + 1} of ${files.length}: ${file.name}` });

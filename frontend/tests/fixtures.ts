@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { PDFDocument, PDFName } from "@cantoo/pdf-lib";
+import { inflateSync } from "node:zlib";
+import { PDFDocument, PDFName, PDFRawStream } from "@cantoo/pdf-lib";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
 /** Every test fails if the page contacts another server or sends anything to its own. */
@@ -18,11 +19,16 @@ export { expect };
 
 export const choose = (page: Page, files: Parameters<Locator["setInputFiles"]>[0]) => page.locator("main input[type=file]").first().setInputFiles(files);
 
+export const act = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
+
 /** Clicks a download link and returns the saved file. */
 export async function download(page: Page, link: string | RegExp) {
   const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("link", { name: link }).click()]);
   return { name: file.suggestedFilename(), bytes: await readFile(await file.path()) };
 }
+
+/** For 50 ms after a drop, clicks are ignored so that letting go doesn't press anything. A person never clicks that fast, but a test can. */
+export const settle = (page: Page) => page.waitForTimeout(100);
 
 /** Drags with real mouse moves. Drag and drop ignores jumps. */
 export async function drag(page: Page, from: Locator, to: Locator) {
@@ -34,6 +40,7 @@ export async function drag(page: Page, from: Locator, to: Locator) {
   await page.mouse.down();
   await page.mouse.move(...(await middle(to)), { steps: 12 });
   await page.mouse.up();
+  await settle(page);
 }
 
 type Options = { pages: number; width: number; vary?: boolean; form?: boolean; bookmarks?: boolean; password?: string };
@@ -50,4 +57,72 @@ export async function makePdf(name: string, { pages, width, vary, form, bookmark
 
 export async function pageWidths(bytes: Uint8Array) {
   return (await PDFDocument.load(bytes)).getPages().map((page) => page.getWidth());
+}
+
+/** The words on each page, in the order they were written. */
+export async function pageTexts(bytes: Uint8Array) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  const texts: string[][] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    const { items } = await (await doc.getPage(i)).getTextContent();
+    texts.push(items.flatMap((item) => ("str" in item && item.str.trim() ? [item.str] : [])));
+  }
+  return texts;
+}
+
+/** Looks for a text in every object of the file, reachable or not. */
+export function contains(doc: PDFDocument, secret: string) {
+  const hex = Buffer.from(secret).toString("hex").toUpperCase();
+  return doc.context.enumerateIndirectObjects().some(([, object]) => {
+    let text = object.toString();
+    if (object instanceof PDFRawStream) {
+      const bytes = Buffer.from(object.contents);
+      try {
+        text += inflateSync(bytes).toString("latin1");
+      } catch {
+        text += bytes.toString("latin1");
+      }
+    }
+    return text.includes(secret) || text.toUpperCase().includes(hex);
+  });
+}
+
+/** Four colored corners, so every way of turning the picture looks different. Returns the colors a browser shows, corner by corner. */
+export const corners = (page: Page, image: Uint8Array, type: string) =>
+  page.evaluate(
+    async ([data, mime]) => {
+      const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: mime }));
+      const canvas = new OffscreenCanvas(picture.width, picture.height);
+      const context = canvas.getContext("2d")!;
+      context.drawImage(picture, 0, 0);
+      const at = (x: number, y: number) => {
+        const [r, g, b] = context.getImageData(Math.floor(picture.width * x), Math.floor(picture.height * y), 1, 1).data;
+        return `${r > 128 ? "R" : "-"}${g > 128 ? "G" : "-"}${b > 128 ? "B" : "-"}`;
+      };
+      return { size: [picture.width, picture.height], colors: [at(0.2, 0.2), at(0.8, 0.2), at(0.2, 0.8), at(0.8, 0.8)] };
+    },
+    [Buffer.from(image).toString("base64"), type],
+  );
+
+export const makeImage = async (page: Page, type: string) =>
+  Buffer.from(
+    await page.evaluate(async (mime) => {
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [80, 48];
+      const context = canvas.getContext("2d")!;
+      ["#f00", "#0f0", "#00f", "#ff0"].forEach((color, i) => {
+        context.fillStyle = color;
+        context.fillRect((i % 2) * 40, i > 1 ? 24 : 0, 40, 24);
+      });
+      return canvas.toDataURL(mime, 0.95).split(",")[1];
+    }, type),
+    "base64",
+  );
+
+/** Adds the note a camera writes when it was held sideways. */
+export function withOrientation(jpeg: Buffer, orientation: number) {
+  const tiff = Buffer.from([0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
+  const body = Buffer.concat([Buffer.from("Exif\0\0"), tiff]);
+  return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, body.length + 2]), body, jpeg.subarray(2)]);
 }

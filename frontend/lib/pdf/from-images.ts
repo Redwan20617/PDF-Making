@@ -35,6 +35,27 @@ export function photoOrientation(bytes: Uint8Array) {
   return 1;
 }
 
+/** A JPG without its camera details, such as place, date and phone model. The picture itself isn't touched. */
+export function withoutPhotoDetails(bytes: Uint8Array) {
+  const kept: Uint8Array[] = [bytes.subarray(0, 2)];
+  let at = 2;
+  while (at + 4 <= bytes.length && bytes[at] === 0xff && bytes[at + 1] !== 0xda) {
+    const next = at + 2 + (bytes[at + 2] << 8) + bytes[at + 3];
+    // E1 holds EXIF and XMP, ED holds IPTC, FE holds comments.
+    if (![0xe1, 0xed, 0xfe].includes(bytes[at + 1])) kept.push(bytes.subarray(at, next));
+    at = next;
+  }
+  const size = kept.reduce((sum, part) => sum + part.length, 0) + Math.max(0, bytes.length - at);
+  if (size >= bytes.length) return bytes;
+  const result = new Uint8Array(size);
+  let end = 0;
+  for (const part of [...kept, bytes.subarray(at)]) {
+    result.set(part, end);
+    end += part.length;
+  }
+  return result;
+}
+
 /** How to place a stored picture so that it shows upright in a box of w by h. */
 const PLACEMENT: ((w: number, h: number) => [number, number, number, number, number, number])[] = [
   (w, h) => [w, 0, 0, h, 0, 0],
@@ -49,14 +70,14 @@ const PLACEMENT: ((w: number, h: number) => [number, number, number, number, num
 
 export async function imagesToPdf(files: File[], { size, margin }: ImagePageOptions, { signal, onProgress }: WorkOptions = {}) {
   const steps = files.length + 1;
-  const doc = await PDFDocument.create();
+  const doc = await PDFDocument.create({ updateMetadata: false });
   for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     onProgress?.({ step: index, steps, label: `Adding image ${index + 1} of ${files.length}: ${file.name}` });
     const bytes = new Uint8Array(await file.arrayBuffer());
     const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
     const orientation = isJpeg ? photoOrientation(bytes) : 1;
-    const image = await (isJpeg ? doc.embedJpg(bytes) : doc.embedPng(bytes)).catch(() => {
+    const image = await (isJpeg ? doc.embedJpg(withoutPhotoDetails(bytes)) : doc.embedPng(bytes)).catch(() => {
       throw new PdfError(`${file.name} is damaged or isn't a JPG or PNG image.`);
     });
     const [width, height] = orientation > 4 ? [image.height, image.width] : [image.width, image.height];

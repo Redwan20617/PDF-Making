@@ -32,11 +32,11 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 | Organize, Reorder, Rotate, Duplicate, Insert Blank, Reverse (one page grid serves all) | B | Done |
 | JPG to PDF, PNG to PDF | B | Done |
 | PDF to JPG, PDF to PNG | B | Done |
-| Watermark PDF, Add Page Numbers | B | **Next.** Bangla text needs an embedded font |
-| Protect PDF, Unlock PDF | B | **Next.** Known password only |
-| Metadata Viewer, Remove Metadata, Inspect Permissions | B | **Next** |
-| Add Pages from Another PDF; page-level control and images in Merge | B | Uses the same page grid |
-| Compress PDF | S | First server tool, so it brings FastAPI, the job queue and storage with it |
+| Watermark PDF, Add Page Numbers | B | Done, in English and Bangla |
+| Protect PDF, Unlock PDF | B | Done. Known password only |
+| Metadata Viewer, Remove Metadata, Inspect Permissions | B | Done |
+| Add Pages from Another PDF; page-level control and images in Merge | B | **Next.** Uses the same page grid |
+| Compress PDF | S | **Next.** First server tool, so it brings FastAPI, the job queue and storage with it |
 
 ## Phase 3: conversion and editing
 

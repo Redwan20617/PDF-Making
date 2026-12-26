@@ -32,6 +32,8 @@
 - The content security policy only allows connections to our own address, so page code can't use `fetch` or similar to send a document to another site.
 - Every browser test fails if the page contacts another server or sends anything to ours.
 - **Removed pages are really removed.** New files take only what the kept pages use: no hidden page copies, links, form values, pictures or fonts from the others. Tests search every object in the output for the removed content. If a page's contents can't be read with certainty, the tool keeps everything and tells the visitor. This isn't redaction: it removes whole pages, not text within a page.
+- **Passwords stay in the browser.** They're used in memory and never sent, stored or logged. Protect PDF uses AES-256 and refuses to offer a file that opens without its password.
+- **Remove Metadata deletes, it doesn't hide.** A test plants names in seven places, including an unused object and a photo's camera details, and searches every object in the output for them.
 - Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, no framing.
 - `npm audit`: no known vulnerabilities on 26 December 2026.
 

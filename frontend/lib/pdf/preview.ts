@@ -3,13 +3,14 @@ import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
 let worker: PDFWorker | undefined; // shared, because starting one per file makes long lists slow
 
 /** Opens a PDF for drawing. Browser only. Call close() when done, or its memory is kept. */
-export async function openForDrawing(file: Blob) {
+export async function openForDrawing(file: Blob, password?: string) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
   worker ??= new pdfjs.PDFWorker();
   const task = pdfjs.getDocument({
     worker,
     data: await file.arrayBuffer(),
+    password,
     wasmUrl: "/pdfjs/wasm/",
     cMapUrl: "/pdfjs/cmaps/",
     standardFontDataUrl: "/pdfjs/standard_fonts/",
@@ -48,8 +49,8 @@ export async function drawFirstPage(file: Blob, width = 160) {
 export type Thumbnails = { get: (index: number) => Promise<string | undefined>; close: () => void };
 
 /** Small pictures of any page, drawn once, one at a time, when asked for. */
-export async function openThumbnails(file: Blob, width = 200): Promise<Thumbnails> {
-  const { doc, close } = await openForDrawing(file);
+export async function openThumbnails(file: Blob, password?: string, width = 200): Promise<Thumbnails> {
+  const { doc, close } = await openForDrawing(file, password);
   const drawn = new Map<number, Promise<string | undefined>>();
   let queue: Promise<unknown> = Promise.resolve();
   return {
