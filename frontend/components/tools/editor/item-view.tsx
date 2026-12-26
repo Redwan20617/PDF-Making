@@ -63,6 +63,7 @@ function draw(item: Item, edge: number) {
     });
   }
   if (item.kind === "field") return <FieldView item={item} />;
+  if (item.kind === "link") return <rect x={item.x} y={item.y} width={item.w} height={item.h} strokeWidth={0.75} strokeDasharray="3 2" className={item.goal ? "fill-brand-600/10 stroke-brand-600" : "fill-ink/10 stroke-muted"} />;
   const pen = { stroke: item.color, strokeWidth: item.thick, strokeLinecap: "round", strokeLinejoin: "round" } as const;
   if (item.kind === "ink") {
     const { start, curves } = smooth(item.points);

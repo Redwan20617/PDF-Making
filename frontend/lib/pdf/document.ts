@@ -63,13 +63,15 @@ export async function dropUnused(doc: PDFDocument) {
   }
 }
 
-export type PdfInfo = { pages: number; hasForm: boolean; hasBookmarks: boolean };
+export type PdfInfo = { pages: number; hasForm: boolean; hasBookmarks: boolean; /** In its list of attachments. */ hasFiles: boolean };
 
 export async function inspectPdf(file: File, password?: string): Promise<PdfInfo> {
   const doc = await openPdf(file, password);
+  const names = doc.catalog.lookup(PDFName.of("Names"));
   return {
     pages: doc.getPageCount(),
     hasForm: doc.catalog.has(PDFName.of("AcroForm")) && doc.getForm().getFields().length > 0,
     hasBookmarks: doc.catalog.has(PDFName.of("Outlines")),
+    hasFiles: names instanceof PDFDict && names.has(PDFName.of("EmbeddedFiles")),
   };
 }

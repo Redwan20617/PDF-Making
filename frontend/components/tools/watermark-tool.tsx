@@ -15,7 +15,7 @@ import { StampPreview } from "./stamp-preview";
 
 export const WatermarkTool = () => <SinglePdf>{(pdf) => <Watermark pdf={pdf} />}</SinglePdf>;
 
-const PLACES: Record<WatermarkOptions["place"], string> = {
+export const PLACES: Record<WatermarkOptions["place"], string> = {
   center: "Center", repeat: "Repeated across the page", "top-left": "Top left", "top-center": "Top center", "top-right": "Top right", "bottom-left": "Bottom left", "bottom-center": "Bottom center", "bottom-right": "Bottom right",
 };
 

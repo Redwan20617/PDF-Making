@@ -53,7 +53,10 @@ function addFonts() {
 }
 
 /** Waits for the fonts a text needs, so that measuring it is right. */
-export const loadFonts = (item: TextItem) => document.fonts.load(cssFont(styleOf(item), 16), item.text || "a").then(() => (known = new WeakMap()));
+export function loadFonts(item: TextItem) {
+  addFonts();
+  return document.fonts.load(cssFont(styleOf(item), 16), item.text || "a").then(() => (known = new WeakMap()));
+}
 
 export type Row = { /** From the left of the box. */ x: number; /** The baseline, from the top of the box. */ y: number; text: string; /** Letters of the PDF's own font, when it has them all, with their places in this row's text. */ letters?: Placed[] };
 export type Layout = {

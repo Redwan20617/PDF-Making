@@ -6,11 +6,11 @@ export const LEFTOVERS = "This PDF is built in an unusual way, so pictures or fo
 
 /** Says what a new file can't keep, before the work starts. */
 export function LossNotice({ infos }: { infos: (PdfInfo | undefined)[] }) {
-  const losing = [infos.some((info) => info?.hasBookmarks) && "bookmarks", infos.some((info) => info?.hasForm) && "fillable form fields"].filter(Boolean);
+  const losing = [infos.some((info) => info?.hasBookmarks) && "bookmarks", infos.some((info) => info?.hasForm) && "fillable form fields", infos.some((info) => info?.hasFiles) && "attached files"].filter((one) => typeof one === "string");
   if (!losing.length) return null;
   return (
     <Notice tone="warning">
-      {infos.length > 1 ? "Some of these files have" : "This PDF has"} {losing.join(" and ")}. The new file won&apos;t keep them.
+      {infos.length > 1 ? "Some of these files have" : "This PDF has"} {new Intl.ListFormat("en-GB").format(losing)}. The new file won&apos;t keep them.
     </Notice>
   );
 }

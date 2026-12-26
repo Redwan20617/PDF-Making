@@ -7,7 +7,7 @@ import { textPicture } from "@/lib/picture";
 import { openPdf, savePdf, type WorkOptions } from "./document";
 
 export type Place = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right" | "center";
-const MARGIN = 28; // points, about 1 cm
+export const MARGIN = 28; // points, about 1 cm
 
 /**
  * The name for a font, picture or setting in the list a page uses. Many pages often share one list, so an entry that's
@@ -68,7 +68,7 @@ const drawPicture = (name: PDFName, matrix: Matrix) => [
 ];
 
 /** The middle of a box of w by h, set at `place` on a page of width by height. */
-function middleOf(place: Place, width: number, height: number, w: number, h: number) {
+export function middleOf(place: Place, width: number, height: number, w: number, h: number) {
   const x = place.endsWith("left") ? MARGIN + w / 2 : place.endsWith("right") ? width - MARGIN - w / 2 : width / 2;
   const y = place.startsWith("top") ? height - MARGIN - h / 2 : place.startsWith("bottom") ? MARGIN + h / 2 : height / 2;
   return [x, y];

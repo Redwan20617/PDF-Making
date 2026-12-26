@@ -4,7 +4,7 @@ import {
 import type { PageRef } from "@/lib/pages";
 
 const name = PDFName.of;
-const isName = (value: unknown) => value instanceof PDFName || value instanceof PDFString || value instanceof PDFHexString;
+const isName = (value: unknown): value is PDFName | PDFString | PDFHexString => value instanceof PDFName || value instanceof PDFString || value instanceof PDFHexString;
 const nameText = (value: PDFName | PDFString | PDFHexString) => value.decodeText();
 
 /** Pages may take their size, resources and rotation from a parent. Read the value that really applies. */
@@ -71,18 +71,7 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
     }
   });
 
-  let destinations: Map<string, PDFObject> | undefined;
-  /** Turns a link's destination into its [page, view…] form. */
-  function destination(value?: PDFObject): PDFArray | undefined {
-    let found = from.lookup(value);
-    if (isName(found)) found = from.lookup((destinations ??= namedDestinations(source)).get(nameText(found as PDFName)));
-    if (found instanceof PDFDict) found = found.lookup(name("D"));
-    return found instanceof PDFArray ? found : undefined;
-  }
-  const targetOf = (dict: PDFDict) => {
-    const action = dict.lookup(name("A"));
-    return destination(dict.get(name("Dest")) ?? (action instanceof PDFDict && action.get(name("S")) === name("GoTo") ? action.get(name("D")) : undefined));
-  };
+  const { destination, targetOf } = destinationsOf(source);
 
   let leftovers = false;
   /** Documents often share one list of pictures and fonts between all pages. Take only what these contents use. */
@@ -185,21 +174,44 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
   return leftovers;
 }
 
-function namedDestinations(source: PDFDocument) {
-  const found = new Map<string, PDFObject>();
-  const old = source.catalog.lookup(name("Dests"));
-  if (old instanceof PDFDict) for (const [key, value] of old.entries()) found.set(key.decodeText(), value);
+/** Finds out where links and bookmarks lead. */
+export function destinationsOf(source: PDFDocument) {
+  let known: Map<string, PDFObject> | undefined;
+  /** Turns a destination into its [page, view…] form. */
+  function destination(value?: PDFObject): PDFArray | undefined {
+    let found = source.context.lookup(value);
+    if (isName(found)) found = source.context.lookup((known ??= namedDestinations(source)).get(nameText(found)));
+    if (found instanceof PDFDict) found = found.lookup(name("D"));
+    return found instanceof PDFArray ? found : undefined;
+  }
+  function targetOf(dict: PDFDict) {
+    const action = dict.lookup(name("A"));
+    return destination(dict.get(name("Dest")) ?? (action instanceof PDFDict && action.get(name("S")) === name("GoTo") ? action.get(name("D")) : undefined));
+  }
+  return { destination, targetOf };
+}
 
+/** Everything in a name tree, in order. */
+export function namesIn(tree?: PDFObject) {
+  const found: [name: PDFObject, value: PDFObject][] = [];
   const seen = new Set<PDFObject>();
   const walk = (node?: PDFObject) => {
     if (!(node instanceof PDFDict) || seen.has(node)) return;
     seen.add(node);
     const names = node.lookup(name("Names"));
-    if (names instanceof PDFArray) for (let i = 0; i + 1 < names.size(); i += 2) found.set(nameText(names.lookup(i) as PDFString), names.get(i + 1));
+    if (names instanceof PDFArray) for (let i = 0; i + 1 < names.size(); i += 2) found.push([names.lookup(i)!, names.get(i + 1)]);
     const kids = node.lookup(name("Kids"));
     if (kids instanceof PDFArray) for (let i = 0; i < kids.size(); i++) walk(kids.lookup(i));
   };
+  walk(tree);
+  return found;
+}
+
+function namedDestinations(source: PDFDocument) {
+  const found = new Map<string, PDFObject>();
+  const old = source.catalog.lookup(name("Dests"));
+  if (old instanceof PDFDict) for (const [key, value] of old.entries()) found.set(key.decodeText(), value);
   const names = source.catalog.lookup(name("Names"));
-  if (names instanceof PDFDict) walk(names.lookup(name("Dests")));
+  if (names instanceof PDFDict) for (const [key, value] of namesIn(names.lookup(name("Dests")))) if (isName(key)) found.set(nameText(key), value);
   return found;
 }

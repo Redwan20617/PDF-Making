@@ -5,6 +5,7 @@ import { readContents, withoutShows, writeContents } from "./content";
 import { copyPages } from "./copy-pages";
 import { openPdf } from "./document";
 import { hideFields, readForm } from "./form";
+import { readNavigation } from "./navigation";
 import { drawPage, openForDrawing } from "./preview";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
@@ -47,6 +48,8 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, forms 
       return [width, height];
     }),
     form,
+    /** Its links and bookmarks. */
+    navigation: () => readNavigation(doc),
 
     /** Draws a page `pixels` wide, without the text that was taken out of it. */
     async draw(page: number, removed: Removed, turn: number, pixels: number) {

@@ -27,7 +27,7 @@ const PARTS: Kind<Part> = {
     if (isPdf(file)) return { ...(await inspectPdf(file)), pdf: file, image: false };
     const { imagesToPdf } = await import("@/lib/pdf/from-images");
     const { blob } = await imagesToPdf([file], { size: "a4", margin: 0 });
-    return { pages: 1, hasForm: false, hasBookmarks: false, pdf: new File([blob], file.name), image: true };
+    return { pages: 1, hasForm: false, hasBookmarks: false, hasFiles: false, pdf: new File([blob], file.name), image: true };
   },
   picture: async (_, { pdf }) => (await import("@/lib/pdf/preview")).drawFirstPage(pdf),
 };

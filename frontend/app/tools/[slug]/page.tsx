@@ -4,10 +4,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
+import { AttachmentViewer, AttachTool, RemoveAttachmentsTool } from "@/components/tools/attachment-tools";
 import { CompressTool } from "@/components/tools/compress-tool";
+import { CropTool } from "@/components/tools/crop-tool";
 import { EditorTool } from "@/components/tools/editor-tool";
 import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
+import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
+import { LinksTool } from "@/components/tools/links-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
 import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
 import { OfficeToPdfTool } from "@/components/tools/office-to-pdf-tool";
@@ -18,6 +22,7 @@ import { PdfToOfficeTool } from "@/components/tools/pdf-to-office-tool";
 import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
 import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
 import { SplitTool } from "@/components/tools/split-tool";
+import { StampTool } from "@/components/tools/stamp-tool";
 import { WatermarkTool } from "@/components/tools/watermark-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
@@ -56,7 +61,14 @@ const WORKSPACES: Record<string, ReactNode> = {
   "fill-pdf-form": <FillFormTool />,
   "detect-form-fields": <CreateFormTool finding />,
   "watermark-pdf": <WatermarkTool />,
+  "stamp-pdf": <StampTool />,
+  "pdf-header-footer": <HeaderFooterTool />,
   "add-page-numbers": <PageNumbersTool />,
+  "crop-pdf": <CropTool />,
+  "pdf-links-and-bookmarks": <LinksTool />,
+  "attach-files-to-pdf": <AttachTool />,
+  "remove-pdf-attachments": <RemoveAttachmentsTool />,
+  "pdf-attachment-viewer": <AttachmentViewer />,
   "protect-pdf": <ProtectTool />,
   "unlock-pdf": <UnlockTool />,
   "pdf-metadata-viewer": <MetadataTool />,

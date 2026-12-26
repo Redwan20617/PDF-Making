@@ -121,7 +121,7 @@ type Props = {
 export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, hint }: Props) {
   /** Changes the selected item, or the look of the next one. */
   function controls() {
-    const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined }[tool];
+    const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined, link: undefined }[tool];
     const set = (group: keyof Looks) => (change: object) => {
       if (item) onItem({ ...item, ...change } as Item, `${Object.keys(change)[0]} ${item.id}`);
       onLooks({ ...looks, [group]: { ...looks[group], ...("family" in change && change.family === "own" ? {} : change) } } as Looks);

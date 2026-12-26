@@ -7,10 +7,10 @@ Last updated: 26 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
-| 3. Conversion and editing | In progress. Parts 1 to 4 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, and fillable forms |
+| 3. Conversion and editing | In progress. Parts 1 to 5 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, and page tools |
 | 4 to 9 | Not started |
 
-34 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
+41 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -118,9 +118,21 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Also fixed:** tapping once to place a shape in the PDF Editor didn't leave it selected.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 3, part 5: page tools
+
+- **Header & Footer:** text at the left, center and right of the top and bottom. The page number, number of pages, date and file name fill themselves in, in English or Bangla digits. Long text goes on in a new row instead of leaving the page.
+- **Stamp PDF:** eight ready stamps in English and in Bangla, or your own words, with a second row for a name or date. Point at the preview to place it.
+- **Crop PDF:** drag a frame, type millimeters, or let the tool find the empty margins. The same margins go from every chosen page.
+- **Links & Bookmarks:** drag a box and say where it leads: a web address, an email address or a page. Links and bookmarks that are already in the PDF can be changed, moved and deleted. Bookmarks have levels, and a new one suggests the largest words on the page as its name.
+- **Attach Files, Attachment Viewer and Remove Attachments:** any kind of file, also files pinned to a page with a paperclip. The viewer opens locked PDFs with their password.
+- Headers, footers and stamps are real text, Bangla included, so they can be searched and copied.
+- All seven run fully in the browser and are free.
+- **Also fixed:** merging and splitting drop the files attached to a PDF, but didn't say so. Now they warn first, as they do for bookmarks and form fields.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 196 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 224 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
 Server tests (`pytest` in `backend/`): 80 passed.
 
@@ -163,14 +175,17 @@ Checked separately, on a cloud machine:
 | Change eight of those forms: rename, resize and delete fields, add a choice | All saved, and the other fields are as they were |
 | Find the blanks on eight test pages: our own English and Bangla forms, the same two as scans, two real forms without their fields, a page of labels without lines, and an ordinary document | All 98 blanks were found, and nothing on the last two pages. These are the pages it was tuned on, so expect less on others |
 | A 100-page form | Finds its 1,275 blanks in 26 s, with progress and a Stop button. Saves in 1.7 s and opens for filling in 1.7 s. Longest freeze 0.5 s |
+| Links, bookmarks, attachments and cropping on 75 sample PDFs: save without a change, add, change and remove | All other links and bookmarks are the same as before, attached files come out whole, and no page looks different in PDFium, except for what was cut off and a paperclip that went with its file. One file has the harmless warning described below |
+| 600-page PDF: Bangla footer, stamp, crop, add a bookmark | 1.0 s, 0.9 s, 0.8 s, 0.4 s. Longest freeze 0.2 s. Finding the empty margins of all 600 pages takes 13 s, with progress and a Stop button |
+| Attach a 100 MB video | 3.6 s, with a 2.3 s freeze |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
 
-- Merging, splitting, and removing, copying or adding pages drop **bookmarks and fillable form fields**. The tools warn first. Moving and rotating pages keep them.
+- Merging, splitting, and removing, copying or adding pages drop **bookmarks, fillable form fields and attached files**. The tools warn first. Moving and rotating pages keep them.
 - Password-protected PDFs must go through Unlock PDF before other tools can use them.
 - Unlock PDF accepts the password that opens a file, even if its owner also set restrictions, and removes both. The page tells visitors to unlock only files they have the right to change.
-- Bangla page numbers are pictures, so they can't be searched or copied. The editor writes real Bangla text, and these could use the same method later.
+- Bangla numbers made by Page Numbers are pictures, so they can't be searched or copied. The ones in Header & Footer are real text.
 - PDF/A files can't be locked, because that standard forbids it. The tool explains this.
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.
@@ -199,6 +214,10 @@ Checked separately, on a cloud machine:
 - Forms haven't been opened in Adobe Acrobat. They were checked with qpdf and with PDFium, which Chrome uses.
 - Changing or deleting words isn't redaction. The same words can stand elsewhere in the file.
 - Comments haven't been opened in Adobe Acrobat. They follow the PDF standard and show in Chrome's PDF engine.
+- **Cropping hides, it doesn't delete.** The page and the result say so.
+- Headers and footers go on top of what's on the page. The tool doesn't check for text that's already there.
+- Links are invisible areas. Web addresses in the text aren't found automatically.
+- Bookmarks and attached files show in desktop readers, but not in many phone apps. The new files haven't been opened in Adobe Acrobat.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.

@@ -8,8 +8,8 @@ import { embedPhoto } from "./from-images";
 import { drawOver, nameFor, viewOf } from "./stamp";
 import { hex, openTypesetter } from "./typeset";
 
-const n = (value: number) => String(Math.round(value * 1000) / 1000);
-const rgb = (color: string) => [1, 3, 5].map((at) => n(parseInt(color.slice(at, at + 2), 16) / 255));
+export const n = (value: number) => String(Math.round(value * 1000) / 1000);
+export const rgb = (color: string) => [1, 3, 5].map((at) => n(parseInt(color.slice(at, at + 2), 16) / 255));
 const line = (points: Point[]) => points.map(([x, y], i) => `${n(x)} ${n(y)} ${i ? "l" : "m"}`).join(" ");
 
 /** Drawing commands for a shape or a drawing. `up` turns a distance from the top of the page into one from the bottom. */
@@ -37,7 +37,8 @@ function outline(item: ShapeItem | InkItem, up: (point: Point) => Point) {
 
 type Writer = Awaited<ReturnType<typeof openTypesetter>>;
 
-async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
+/** The commands that write a text on a page of this width and height. */
+export async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
   await loadFonts(item);
   const { rows, size, own } = layOut(item, width);
   const color = rgb(item.color).join(" ");

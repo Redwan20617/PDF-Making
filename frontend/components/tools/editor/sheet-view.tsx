@@ -1,14 +1,15 @@
 "use client";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { boundsOf, fromLine, handlesOf, moved, resized, turned, type Handle, type InkItem, type Item, type MarkItem, type NoteItem, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
-import { FIELDS, ticks, type NewField } from "@/lib/form";
+import { FIELDS, ticks, type FieldItem, type NewField } from "@/lib/form";
+import { readable } from "@/lib/links";
 import type { Editing } from "@/lib/pdf/editing";
 import { boxesOf, type Cell, type PageText } from "@/lib/pdf/read-page";
 import { cssFamily, layOut, ROW, styleOf } from "@/lib/type";
 import type { Found } from "./find-bar";
 import { backTo, ItemView, placeOf } from "./item-view";
 
-export type Tool = "select" | "edit" | "text" | "shape" | "draw" | "mark" | "note" | "field";
+export type Tool = "select" | "edit" | "text" | "shape" | "draw" | "mark" | "note" | "field" | "link";
 /** How new things look. */
 export type Looks = {
   text: Pick<TextItem, "size" | "color" | "family" | "bold" | "italic" | "align">;
@@ -55,6 +56,7 @@ export function describe(item: Item) {
   if (item.kind === "note") return `Note${item.note ? `: ${short(item.note)}` : ""}`;
   if (item.kind === "shape") return { rectangle: "Rectangle", ellipse: "Ellipse", line: "Line", arrow: "Arrow" }[item.shape];
   if (item.kind === "field") return `${FIELDS[item.type].name}: ${item.name}${item.type === "radio" && item.choice ? `, ${item.choice}` : ""}`;
+  if (item.kind === "link") return !item.goal ? "Link that does something else" : `Link to ${"url" in item.goal ? short(readable(item.goal.url)) : `page ${item.goal.page + 1}`}`;
   return item.kind === "image" ? "Picture" : "Drawing";
 }
 
@@ -103,7 +105,8 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   const [text, setText] = useState<PageText>();
   const [width, height] = turned(sheet.size, sheet.turn);
   const page = sheet.page;
-  const frees = tool === "shape" || tool === "draw" || tool === "mark" || tool === "field"; // draws right away, even with a finger
+  const drags = tool === "shape" || tool === "field" || tool === "link"; // sets the size of something new
+  const frees = drags || tool === "draw" || tool === "mark"; // draws right away, even with a finger
 
   const wantsText = near && page !== null && (tool === "edit" || tool === "mark" || hits.length > 0);
   useEffect(() => {
@@ -140,10 +143,10 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     if (event.button) return;
     justDragged.current = false;
     const start = { pointer: event.pointerId, from: [event.clientX, event.clientY] as [number, number], moving: false };
-    if (tool === "shape" || tool === "draw" || tool === "field") {
+    if (drags || tool === "draw") {
       const point = pointAt(event);
       const spot = { ...base(), x: point[0], y: point[1], w: 0, h: 0 };
-      const item: Item = tool === "draw" ? { ...base(), kind: "ink", points: [point], ...looks.draw } : tool === "field" ? { ...spot, ...looks.field! } : { ...spot, kind: "shape", ...looks.shape };
+      const item: Item = tool === "draw" ? { ...base(), kind: "ink", points: [point], ...looks.draw } : tool === "field" ? { ...spot, ...looks.field! } : tool === "link" ? { ...spot, kind: "link" } : { ...spot, kind: "shape", ...looks.shape };
       gesture.current = { ...start, start: point, item };
       if (tool === "draw") setLive(item);
     } else if (tool === "mark") {
@@ -197,7 +200,8 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     } else if (tool === "field" && item.kind === "field") {
       const side = Math.max(Math.abs(dx), Math.abs(dy));
       setLive({ ...item, w: ticks(item.type) ? Math.sign(dx || 1) * side : dx, h: ticks(item.type) ? Math.sign(dy || 1) * side : dy });
-    } else setLive(now.handle ? resized(item, now.handle, dx, dy, edge(item)) : moved(item, dx, dy));
+    } else if (tool === "link" && item.kind === "link") setLive({ ...item, w: dx, h: dy });
+    else setLive(now.handle ? resized(item, now.handle, dx, dy, edge(item)) : moved(item, dx, dy));
   }
 
   function onPointerUp(event: PointerEvent) {
@@ -205,7 +209,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     if (!now || event.pointerId !== now.pointer) return;
     gesture.current = undefined;
     setLive(undefined);
-    justDragged.current = now.moving || tool === "shape" || tool === "field"; // the click that follows would let go of what was just placed
+    justDragged.current = now.moving || drags; // the click that follows would let go of what was just placed
     if (event.type === "pointercancel") return;
     const { item, start: [x, y] } = now;
     if (tool === "draw" && live) on.add(live);
@@ -218,7 +222,10 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
       on.add(straight ? whole : { ...whole, ...boundsOf(whole, 0) }, "select");
     } else if (tool === "field" && item?.kind === "field") {
       const drawn = live?.kind === "field" && Math.min(Math.abs(live.w), Math.abs(live.h)) > 4 ? { ...live, ...boundsOf(live, 0) } : undefined;
-      on.add(drawn ?? inside(item, x, y), "select");
+      on.add(drawn ?? field(item, x, y), "select");
+    } else if (tool === "link" && item?.kind === "link") {
+      const drawn = live?.kind === "link" && Math.min(Math.abs(live.w), Math.abs(live.h)) > 4 ? { ...live, ...boundsOf(live, 0) } : undefined;
+      on.add(drawn ?? inside(item, [120, 18], x - 60, y - 9), "comment");
     } else if (now.moving && live) on.change(live);
   }
 
@@ -239,10 +246,12 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     else on.select(item);
   }
 
-  /** A field of the usual size at a point, moved a bit if it would stick out of the page. */
-  function inside<T extends Item>(item: T & { type: keyof typeof FIELDS }, x: number, y: number): T {
-    const [w, h] = FIELDS[item.type].size;
-    return { ...item, w, h, x: Math.max(0, Math.min(width - w, ticks(item.type) ? x - w / 2 : x)), y: Math.max(0, Math.min(height - h, y - h / 2)) };
+  /** Something of this size, moved a bit if it would stick out of the page. */
+  const inside = <T extends Item>(item: T, [w, h]: [number, number], x: number, y: number): T => ({ ...item, w, h, x: Math.max(0, Math.min(width - w, x)), y: Math.max(0, Math.min(height - h, y)) });
+  /** A field of the usual size at a point. */
+  function field(item: FieldItem, x: number, y: number) {
+    const { size } = FIELDS[item.type];
+    return inside(item, size, ticks(item.type) ? x - size[0] / 2 : x, y - size[1] / 2);
   }
   const addText = (x: number, y: number) => on.hold({ ...base(), kind: "text", x, y, text: "", ...looks.text }, true);
 
@@ -253,7 +262,8 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     const [x, y] = [width / 2, height / 2];
     if (tool === "text") addText(x - 60, y);
     else if (tool === "note") on.add({ ...base(), kind: "note", x, y, ...looks.note }, "comment");
-    else if (tool === "field") on.add(inside({ ...base(), x: 0, y: 0, w: 0, h: 0, ...looks.field! }, x - 60, y), "select");
+    else if (tool === "field") on.add(field({ ...base(), x: 0, y: 0, w: 0, h: 0, ...looks.field! }, x - 60, y), "select");
+    else if (tool === "link") on.add({ ...base(), kind: "link", x: x - 60, y: y - 9, w: 120, h: 18 }, "comment");
     else if (tool === "shape") on.add({ ...base(), kind: "shape", x: x - 60, y: y - 40, w: 120, h: looks.shape.shape === "line" || looks.shape.shape === "arrow" ? 0 : 80, ...looks.shape }, "select");
   }
 
@@ -275,7 +285,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
           onPointerCancel={onPointerUp}
           onClick={onClick}
           onKeyDown={onKeyDown}
-          className={`absolute inset-0 size-full overflow-hidden select-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy", field: "cursor-crosshair" }[tool]} aria-busy:cursor-progress`}
+          className={`absolute inset-0 size-full overflow-hidden select-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy", field: "cursor-crosshair", link: "cursor-crosshair" }[tool]} aria-busy:cursor-progress`}
           style={{ touchAction: frees ? "none" : "pan-x pan-y" }}
         >
           {hits.map((hit, i) => (
@@ -390,7 +400,7 @@ function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }
   const [gap, over] = item.kind === "text" ? [5 / zoom, 0] : box ? [Math.max(0, 40 - wide) / 2 / zoom, Math.max(0, 40 - high) / 2 / zoom] : [0, 0];
   const [x, y, w, h] = [tight.x - gap, tight.y - over, tight.w + gap * 2, tight.h + over * 2];
   // A low field has no room for all of them.
-  const handles = handlesOf(item).filter((handle) => item.kind !== "field" || box || (handle.length === 2 ? wide > 60 && high > 40 : handle === "n" || handle === "s" ? wide > 60 : high > 60 || (high <= 40 && wide > 20)));
+  const handles = handlesOf(item).filter((handle) => (item.kind !== "field" && item.kind !== "link") || box || (handle.length === 2 ? wide > 60 && high > 40 : handle === "n" || handle === "s" ? wide > 60 : high > 60 || (high <= 40 && wide > 20)));
   const straight = item.kind === "shape" && (item.shape === "line" || item.shape === "arrow");
   const placeOfHandle = (handle: Handle): Point =>
     item.kind === "shape" && (handle === "start" || handle === "end")

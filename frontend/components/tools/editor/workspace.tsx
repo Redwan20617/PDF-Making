@@ -284,7 +284,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
             }}
             onDelete={() => changeSheets(sheets.filter((one) => one !== sheet), (sheets[at + 1] ?? sheets[at - 1]).id)}
           >
-            {!complete && (info.hasBookmarks || info.hasForm) && (
+            {!complete && (info.hasBookmarks || info.hasForm || info.hasFiles) && (
               <div className="pb-3">
                 <LossNotice infos={[info]} />
               </div>

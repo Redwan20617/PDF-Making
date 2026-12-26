@@ -52,10 +52,15 @@ test("explains files that can't be merged and blocks the merge until they're rem
   await expect(merge).toBeEnabled();
 });
 
-test("warns before losing bookmarks and form fields", async ({ page }) => {
+test("warns before losing bookmarks, form fields and attached files", async ({ page }) => {
   await page.goto("/tools/merge-pdf");
   await choose(page, [await makePdf("form.pdf", { pages: 1, width: 210, form: true }), await makePdf("book.pdf", { pages: 1, width: 220, bookmarks: true })]);
   await expect(page.getByText("Some of these files have bookmarks and fillable form fields.")).toBeVisible();
+  const doc = await PDFDocument.create();
+  doc.addPage();
+  await doc.attach(Buffer.from("figures"), "figures.csv");
+  await choose(page, { name: "files.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await expect(page.getByText("Some of these files have bookmarks, fillable form fields and attached files.")).toBeVisible();
 });
 
 test("enforces the file limit", async ({ page }) => {

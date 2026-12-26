@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 27 of the 34 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 34 of the 41 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF and back.
@@ -60,7 +60,7 @@ When every page is kept, `arrangePages` edits the original document instead, so 
 
 - **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. Remove the correction when `tests/security.spec.ts` passes without it.
 - **Marks on pages** (`lib/pdf/stamp.ts`). pdf-lib's own `drawText` and `drawImage` copy shared lists of fonts and pictures into every page. Numbering a 600-page file made it 11.3 MB instead of 0.6 MB, so marks are written directly.
-- **Bangla text** in watermarks and page numbers is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor writes real text instead, with `lib/pdf/typeset.ts`. The other two could move to that later.
+- **Bangla text** in watermarks and page numbers is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor, headers, footers and stamps are real text instead, written with `lib/pdf/typeset.ts`. The other two could move to that later.
 
 ## The editor
 
@@ -117,6 +117,22 @@ Fill PDF Form, Create Fillable PDF and Detect Form Fields work in the browser. T
 2. Cells with their question inside: the answer goes below it, or after the colon.
 3. Lines, dots and underscores with room above them. Borders, underlined words, footnote lines and tables of contents are left out, by what's around them.
 4. The words beside, above or below a blank give it its name. In a table, that's the row and the column. Names such as "Date of birth", "Signature", "তারিখ" and "স্বাক্ষর" also set the kind of field.
+
+## Page tools
+
+| File | What it does |
+|---|---|
+| `lib/pdf/page-text.ts` | Headers, footers and stamps, as real text in the editor's fonts |
+| `lib/pdf/crop.ts`, `lib/margins.ts` | Crops pages, and finds the empty margins of a page from its picture |
+| `lib/pdf/attachments.ts` | Lists, reads, adds and removes attached files |
+| `lib/pdf/navigation.ts` | Reads and saves links and bookmarks |
+| `lib/bookmarks.ts`, `lib/links.ts` | Moves bookmarks with everything that belongs to them, and checks typed addresses |
+| `components/tools/links/` | The workspace for links and bookmarks. It uses the editor's window, steps and page view |
+
+- **Everything is measured on the page as it's seen.** `viewOf` turns that into the page's own measures, so turned and cropped pages work without special cases.
+- **Cropping only sets the crop box.** What's outside stays in the file, and the page and the result say so.
+- **What wasn't changed isn't written again.** A link or bookmark that nobody touched keeps its exact settings, also when it does something we don't offer. A changed one keeps its color, notes and place in the reading order.
+- **Attached files are listed in name order,** because PDF readers search that list by halves. They're also looked for on the pages, where a paperclip can hold one.
 
 ## Browser or server?
 

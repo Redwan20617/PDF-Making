@@ -1,3 +1,4 @@
+import type { Bookmark } from "./bookmarks";
 import { ticks, type FieldItem } from "./form";
 import type { PageRef } from "./pages";
 import { FAMILIES, layOut } from "./type";
@@ -60,12 +61,16 @@ export type ShapeItem = Base & Box & { kind: "shape"; shape: Shape; color: strin
 export type InkItem = Base & { kind: "ink"; points: Point[]; color: string; thick: number };
 export type MarkItem = Base & { kind: "mark"; mark: Mark; boxes: Box[]; color: string; /** The words under it. */ text: string };
 export type NoteItem = Base & { kind: "note"; x: number; y: number; color: string };
-export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem | FieldItem;
+/** Where a link or bookmark leads: an address, or a page counted from 0. */
+export type Goal = { url: string } | { page: number };
+/** `from` is its place in the page's own list. A link of the PDF that does something else, such as opening a file, has no goal. */
+export type LinkItem = Base & Box & { kind: "link"; goal?: Goal; from?: number };
+export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem | FieldItem | LinkItem;
 export type Kind = Item["kind"];
 
 /** A page of the new file. Pages of the PDF appear at most once. */
 export type Sheet = PageRef & { id: number; turn: number; /** Of the page before it's turned here. */ size: [number, number] };
-export type Draft = { sheets: Sheet[]; items: Item[]; /** Commands that write text, taken out of each page of the PDF: their number, and how far each moves the next. */ removed: Record<number, [show: number, gap: number][]> };
+export type Draft = { sheets: Sheet[]; items: Item[]; /** Commands that write text, taken out of each page of the PDF: their number, and how far each moves the next. */ removed: Record<number, [show: number, gap: number][]>; bookmarks?: Bookmark[] };
 
 /** A speech bubble with two lines of writing, 20 points wide and high. */
 export const NOTE_SHAPE: Point[] = [[0, 0], [20, 0], [20, 15], [10, 15], [5, 20], [5, 15], [0, 15]];
@@ -122,7 +127,7 @@ export function handlesOf(item: Item): Handle[] {
   if (item.kind === "text") return ["e", "se"];
   if (item.kind === "image" || item.kind === "ink") return ["nw", "ne", "sw", "se"];
   if (item.kind === "field" && ticks(item.type)) return ["se"];
-  if (item.kind === "field") return ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
+  if (item.kind === "field" || item.kind === "link") return ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   if (item.kind === "shape") return isStraight(item) ? ["start", "end"] : ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
   return [];
 }
