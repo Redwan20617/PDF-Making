@@ -161,7 +161,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 
 `npm test`: 246 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 103 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
+Server tests (`pytest` in `backend/`): 104 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
 Checked separately, on a cloud machine:
 
@@ -238,6 +238,7 @@ Checked separately, on a cloud machine:
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
 - **Office to PDF makes very large pictures smaller.** When all pictures in a file together need more memory than one job may use, the largest ones lose some sharpness, and the result says so. With 45 phone photos that hardly shows; with 200 it does when you zoom in. A few enormous pictures in an old file (DOC, XLS, PPT), one PNG of more than about 200 million pixels (100 million with transparency), or a drawing (EMF) with a picture of more than about 50 million pixels inside, can still be too much, and the tool then says so instead of leaving them out. From about 15 TIFF scans of a whole page, scans get less sharp too: 40 of them had 180 dots per inch left.
+- **One rare picture can still go missing without a word:** one of more than about 358 million pixels that isn't in the folder where Office keeps its pictures. LibreOffice leaves it out without asking for memory, and we don't look there.
 - LibreOffice can't read TIFF pictures with 32 bits for each pixel's shade (some scientific images) at any size. They are missing from the PDF, and the tool doesn't notice.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.

@@ -9,6 +9,8 @@ import openpyxl
 import pikepdf
 import pypdfium2
 import pytest
+from docx.opc.packuri import PackURI
+from docx.shared import Inches
 from PIL import Image
 
 from app import sandbox
@@ -121,6 +123,16 @@ def test_no_picture_is_left_out(tmp_path, run, kind):
     document, result = run(samples.old(source, kind) if kind else source, "powerpoint")
     assert [has_red(page) for page in document] == [True] * 10
     assert result["shrunk"]
+
+
+def test_a_picture_that_is_refused_memory_is_noticed(tmp_path, run):
+    """It isn't in the folder that Office uses, so it isn't made smaller. LibreOffice stays far below the limit, and leaves it out."""
+    document = docx.Document()
+    document.add_picture(samples.picture("red", (12000, 9000)), Inches(5))
+    next(part for part in document.part.package.iter_parts() if "/media/" in part.partname).partname = PackURI("/media/image1.png")
+    document.save(tmp_path / "in.docx")
+    assert run(tmp_path / "in.docx", "word", memory=800) == (None, "too_complex")
+    assert has_red(run(tmp_path / "in.docx", "word")[0][0])
 
 
 def test_only_the_largest_pictures_are_made_smaller(tmp_path):

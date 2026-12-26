@@ -89,14 +89,16 @@ def convert(source, read_as, write_as, ending, seconds=None):
         f"--infilter={read_as}", "--convert-to", f"{ending}:{write_as}", "--outdir", folder / "converted", source,
     ]  # fmt: skip
     environment = {"PATH": "/usr/bin", "HOME": folder, "TMPDIR": folder, "LANG": "C.UTF-8", "FONTCONFIG_FILE": Path(__file__).parent / "fonts.conf"}
+    environment["LD_PRELOAD"] = "libmemusage.so"  # part of Linux's C library: at the end it prints how often no memory could be had
     for _ in range(2):
-        code = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=seconds).returncode
-        if code != 81:  # it asks to be started again after it has made its profile
+        ran = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=seconds)
+        if ran.returncode != 81:  # it asks to be started again after it has made its profile
             break
     result = folder / "converted" / f"{source.stem}.{ending}"
-    short = ran_short()  # then pictures can be missing from the result, and it still answers 0
+    refused = re.findall(rb"alloc\|.*?(\d+)\x1b\[00;00m", ran.stderr)  # for malloc, realloc and calloc. `ran_short` can't see a large request
+    short = ran_short() or refused != [b"0"] * 3  # then pictures can be missing from the result, and it still answers 0
     if short or not result.exists():  # it also answers 0 when it couldn't read the file
-        raise Refused("too_complex" if short or code else "document_damaged")
+        raise Refused("too_complex" if short or ran.returncode else "document_damaged")
     return result
 
 
