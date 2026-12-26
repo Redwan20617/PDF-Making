@@ -68,19 +68,25 @@ const PLACEMENT: ((w: number, h: number) => [number, number, number, number, num
   (w, h) => [0, h, -w, 0, w, 0],
 ];
 
+/** Stores a JPG or PNG in a document. `place` gives the matrix that shows it upright in a box of w by h. */
+export async function embedPhoto(doc: PDFDocument, file: File) {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
+  const orientation = isJpeg ? photoOrientation(bytes) : 1;
+  const image = await (isJpeg ? doc.embedJpg(withoutPhotoDetails(bytes)) : doc.embedPng(bytes)).catch(() => {
+    throw new PdfError(`${file.name} is damaged or isn't a JPG or PNG image.`);
+  });
+  const [width, height] = orientation > 4 ? [image.height, image.width] : [image.width, image.height];
+  return { ref: image.ref, width, height, place: PLACEMENT[orientation - 1] };
+}
+
 export async function imagesToPdf(files: File[], { size, margin }: ImagePageOptions, { signal, onProgress }: WorkOptions = {}) {
   const steps = files.length + 1;
   const doc = await PDFDocument.create({ updateMetadata: false });
   for (const [index, file] of files.entries()) {
     signal?.throwIfAborted();
     onProgress?.({ step: index, steps, label: `Adding image ${index + 1} of ${files.length}: ${file.name}` });
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8;
-    const orientation = isJpeg ? photoOrientation(bytes) : 1;
-    const image = await (isJpeg ? doc.embedJpg(withoutPhotoDetails(bytes)) : doc.embedPng(bytes)).catch(() => {
-      throw new PdfError(`${file.name} is damaged or isn't a JPG or PNG image.`);
-    });
-    const [width, height] = orientation > 4 ? [image.height, image.width] : [image.width, image.height];
+    const { ref, width, height, place } = await embedPhoto(doc, file);
 
     // "Fit" makes the page match the picture at 96 pixels per inch, the size browsers assume.
     const paper = PAGE_SIZES[size] ?? [width * 0.75 + margin * 2, height * 0.75 + margin * 2];
@@ -88,9 +94,9 @@ export async function imagesToPdf(files: File[], { size, margin }: ImagePageOpti
     const page = doc.addPage(landscape ? [paper[1], paper[0]] : [paper[0], paper[1]]);
     const scale = Math.min((page.getWidth() - margin * 2) / width, (page.getHeight() - margin * 2) / height);
     const [w, h] = [width * scale, height * scale];
-    const [a, b, c, d, e, f] = PLACEMENT[orientation - 1](w, h);
+    const [a, b, c, d, e, f] = place(w, h);
     const [x, y] = [(page.getWidth() - w) / 2, (page.getHeight() - h) / 2];
-    const key = page.node.newXObject("Image", image.ref);
+    const key = page.node.newXObject("Image", ref);
     page.pushOperators(pushGraphicsState(), concatTransformationMatrix(a, b, c, d, e + x, f + y), drawObject(key), popGraphicsState());
   }
   signal?.throwIfAborted();

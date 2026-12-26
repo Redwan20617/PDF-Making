@@ -2,6 +2,7 @@ import {
   beginText, concatTransformationMatrix, drawObject, endText, moveText, PDFArray, PDFDict, PDFName, popGraphicsState, pushGraphicsState,
   setFontAndSize, setGraphicsState, showText, StandardFonts, type PDFOperator, type PDFPage, type PDFRef,
 } from "@cantoo/pdf-lib";
+import type { Matrix } from "@/lib/editor";
 import { textPicture } from "@/lib/picture";
 import { openPdf, savePdf, type WorkOptions } from "./document";
 
@@ -12,7 +13,7 @@ const MARGIN = 28; // points, about 1 cm
  * The name for a font, picture or setting in the list a page uses. Many pages often share one list, so an entry that's
  * already there is used again. Copying the list to every page can make a long PDF 20 times larger.
  */
-function nameFor(page: PDFPage, kind: "Font" | "XObject" | "ExtGState", ref: PDFRef) {
+export function nameFor(page: PDFPage, kind: "Font" | "XObject" | "ExtGState", ref: PDFRef) {
   const { node, doc } = page;
   const branch = (parent: PDFDict, key: PDFName) => {
     if (!parent.lookupMaybe(key, PDFDict)) parent.set(key, doc.context.obj({}));
@@ -26,33 +27,40 @@ function nameFor(page: PDFPage, kind: "Font" | "XObject" | "ExtGState", ref: PDF
   return name;
 }
 
-/** Draws over a page the way the visitor sees it: 0,0 is the bottom left corner after any cropping and rotation. */
-function drawOver(page: PDFPage, draw: (width: number, height: number) => PDFOperator[]) {
+/** A page as the visitor sees it, after any cropping and rotation. The matrix takes a point from there, with 0,0 at the bottom left, to the page's own measures. */
+export function viewOf(page: PDFPage, by = 0) {
   const media = page.getMediaBox();
   const crop = page.getCropBox();
   const left = Math.max(media.x, crop.x);
   const bottom = Math.max(media.y, crop.y);
   const right = Math.min(media.x + media.width, crop.x + crop.width);
   const top = Math.min(media.y + media.height, crop.y + crop.height);
-  const turn = ((page.getRotation().angle % 360) + 360) % 360;
-  const upright = {
-    0: () => concatTransformationMatrix(1, 0, 0, 1, left, bottom),
-    90: () => concatTransformationMatrix(0, 1, -1, 0, right, bottom),
-    180: () => concatTransformationMatrix(-1, 0, 0, -1, right, top),
-    270: () => concatTransformationMatrix(0, -1, 1, 0, left, top),
-  }[turn as 0 | 90 | 180 | 270]();
-  const marks = turn % 180 ? draw(top - bottom, right - left) : draw(right - left, top - bottom);
+  const turn = (((page.getRotation().angle + by) % 360) + 360) % 360;
+  const matrix = {
+    0: [1, 0, 0, 1, left, bottom],
+    90: [0, 1, -1, 0, right, bottom],
+    180: [-1, 0, 0, -1, right, top],
+    270: [0, -1, 1, 0, left, top],
+  }[turn as 0 | 90 | 180 | 270] as Matrix;
+  const [width, height] = turn % 180 ? [top - bottom, right - left] : [right - left, top - bottom];
+  return { width, height, matrix };
+}
+
+/** Draws over a page the way the visitor sees it, or would after turning it `by` more degrees. */
+export function drawOver(page: PDFPage, draw: (width: number, height: number) => PDFOperator[], by = 0) {
+  const { width, height, matrix } = viewOf(page, by);
+  const marks = draw(width, height);
 
   // The page's own contents may be shared with other pages, so they're put in a new list, not changed.
   const { node, doc } = page;
   const { context } = doc;
   const contents = node.Contents();
   const own = contents instanceof PDFArray ? contents.asArray() : contents ? [node.get(PDFName.of("Contents"))!] : [];
-  const over = context.register(context.contentStream([pushGraphicsState(), upright, ...marks, popGraphicsState()]));
+  const over = context.register(context.contentStream([pushGraphicsState(), concatTransformationMatrix(...matrix), ...marks, popGraphicsState()]));
   node.set(PDFName.of("Contents"), context.obj([context.getPushGraphicsStateContentStream(), ...own, context.getPopGraphicsStateContentStream(), over]));
 }
 
-const drawPicture = (name: PDFName, matrix: [number, number, number, number, number, number]) => [
+const drawPicture = (name: PDFName, matrix: Matrix) => [
   pushGraphicsState(),
   concatTransformationMatrix(...matrix),
   drawObject(name),

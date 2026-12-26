@@ -8,13 +8,12 @@ const toPng = async (canvas: HTMLCanvasElement) => {
  * Draws text as a picture with a clear background. The browser shapes the letters, so Bangla conjuncts and other
  * scripts come out right, which the PDF library can't do. `descent` is how far the picture reaches below the baseline.
  */
-export async function textPicture(text: string, pixels: number, color = "#000000") {
+export async function textPicture(text: string, pixels: number, color = "#000000", style = "600", families = getComputedStyle(document.body).fontFamily) {
   const canvas = document.createElement("canvas");
   const context = canvas.getContext("2d")!;
-  const families = getComputedStyle(document.body).fontFamily;
-  const font = `600 ${pixels}px ${families}`;
+  const font = `${style} ${pixels}px ${families}`;
   // One at a time: a fallback font that this device doesn't have must not stop the others from loading.
-  await Promise.allSettled(families.split(",").map((family) => document.fonts.load(`600 ${pixels}px ${family}`, text)));
+  await Promise.allSettled(families.split(",").map((family) => document.fonts.load(`${style} ${pixels}px ${family}`, text)));
   context.font = font;
   const size = context.measureText(text);
   const ascent = Math.ceil(Math.max(size.fontBoundingBoxAscent, size.actualBoundingBoxAscent));

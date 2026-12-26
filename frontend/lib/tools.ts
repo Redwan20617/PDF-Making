@@ -83,7 +83,7 @@ export const TOOLS: Tool[] = [
     ["markdown-to-pdf", "Markdown to PDF", "Turn a Markdown file into a formatted PDF.", Hash],
   ]),
   ...listed("edit-pdf", [
-    ["pdf-editor", "PDF Editor", "Edit PDF pages: add text, images, shapes and more.", FilePen],
+    ["pdf-editor", "PDF Editor", "Change words, and add text, images and shapes.", FilePen],
     ["annotate-pdf", "Annotate PDF", "Highlight, comment and draw on pages.", Highlighter],
     ["watermark-pdf", "Watermark PDF", "Place text or an image across pages.", Droplets],
     ["add-page-numbers", "Add Page Numbers", "Number pages in the position and style you choose.", Hash],

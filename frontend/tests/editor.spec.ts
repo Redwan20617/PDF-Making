@@ -1,0 +1,390 @@
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, StandardFonts } from "@cantoo/pdf-lib";
+import type { Page } from "@playwright/test";
+import { act, choose, contains, download, expect, makeImage, makePdf, pageTexts, settle, test, withOrientation } from "./fixtures";
+
+const LINES = ["The quick brown fox jumps over", "Second line stays where it is", "Third line goes away"];
+
+/** Three lines of text on each page. A page can be turned and cropped, as scanners and other apps leave them. */
+async function letter({ pages = 1, turn = 0, crop = false } = {}) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  for (let i = 0; i < pages; i++) {
+    const page = doc.addPage([400, 500]);
+    LINES.forEach((line, n) => page.drawText(line, { x: 60, y: 400 - n * 40, size: 18, font }));
+    if (turn) page.setRotation(degrees(turn));
+    if (crop) page.setCropBox(30, 40, 340, 420);
+  }
+  return { name: "letter.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+}
+
+async function open(page: Page, file: Parameters<typeof choose>[1], tool = "pdf-editor") {
+  await page.goto(`/tools/${tool}`);
+  await choose(page, file);
+  await expect(page.getByRole("application")).toBeVisible();
+}
+const pick = (page: Page, tool: string) => page.getByRole("toolbar", { name: "Tools" }).getByRole("button", { name: tool, exact: true }).click();
+const sheet = (page: Page, place = 1) => page.getByRole("group", { name: `Page ${place}`, exact: true });
+const field = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
+
+/** Waits until the words of the first page are read. The pointer shows that it's busy until then. */
+const ready = (page: Page) => expect(sheet(page)).toHaveAttribute("aria-busy", "false");
+
+/** Clicks a point of a page, or drags through several. They're given as parts of its width and height. */
+async function on(page: Page, points: [number, number][], place = 1) {
+  const box = (await sheet(page, place).boundingBox())!;
+  const at = ([x, y]: [number, number]) => [box.x + box.width * x, box.y + box.height * y] as const;
+  await page.mouse.move(...at(points[0]));
+  await page.mouse.down();
+  for (const point of points.slice(1)) await page.mouse.move(...at(point), { steps: 6 });
+  await page.mouse.up();
+}
+
+/** Shows all of the page, at a size that depends only on its shape. */
+async function wholePage(page: Page) {
+  await page.getByRole("button", { name: /Fit to width$/ }).click();
+  const seen = (await page.locator("[data-scroller]").boundingBox())!;
+  for (let i = 0; i < 6 && (await sheet(page).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
+}
+
+async function save(page: Page) {
+  await act(page, "Save PDF");
+  await expect(page.getByText(/^Your (edited|annotated) PDF is ready$/)).toBeVisible();
+  const { name, bytes } = await download(page, "Download PDF");
+  return { name, bytes, file: { name, mimeType: "application/pdf", buffer: bytes }, doc: await PDFDocument.load(bytes) };
+}
+const comments = (doc: PDFDocument, page = 0) => {
+  const list = doc.getPage(page).node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+  return Array.from({ length: list?.size() ?? 0 }, (_, i) => list!.lookup(i, PDFDict)).map((dict) => ({
+    kind: dict.lookup(PDFName.of("Subtype"))!.toString(),
+    text: dict.lookupMaybe(PDFName.of("Contents"), PDFHexString)?.decodeText(),
+    has: (key: string) => dict.has(PDFName.of(key)),
+    list: (key: string) => dict.lookup(PDFName.of(key), PDFArray).asArray().map(Number),
+  }));
+};
+
+/** Everything on the first page, the way a reader copies it. */
+async function copied(bytes: Uint8Array) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { items } = await (await (await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise).getPage(1)).getTextContent();
+  return items.map((item) => ("str" in item ? item.str : "")).join("");
+}
+
+/** How much of the first page looks different, comparing what's on the screen now with an earlier picture. */
+async function difference(page: Page, before: Buffer) {
+  const now = await sheet(page).screenshot();
+  return page.evaluate(async (pictures) => {
+    const [a, b] = await Promise.all(
+      pictures.map(async (data) => {
+        const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (part) => part.charCodeAt(0))]));
+        const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
+        context.drawImage(picture, 0, 0);
+        return context.getImageData(0, 0, picture.width, picture.height);
+      }),
+    );
+    if (a.width !== b.width || a.height !== b.height) return 1;
+    let different = 0;
+    for (let i = 0; i < a.data.length; i += 4) if ([0, 1, 2].some((part) => Math.abs(a.data[i + part] - b.data[i + part]) > 90)) different++;
+    return different / (a.data.length / 4);
+  }, [before.toString("base64"), now.toString("base64")]);
+}
+
+test("changes words that are already in the PDF, and takes the old ones out", async ({ page }) => {
+  const original = await letter();
+  await open(page, original);
+  await pick(page, "Edit text");
+  await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
+  await field(page).fill("The brown fox jumps over quick hoops");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: `Change: ${LINES[2]}` }).click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Delete");
+  const seen = await sheet(page).screenshot();
+
+  const { name, bytes, file, doc } = await save(page);
+  expect(name).toBe("letter-edited.pdf");
+  const [texts] = await pageTexts(bytes);
+  expect(texts.join("").replace(/\s/g, "")).toBe(`${LINES[1]}The brown fox jumps over quick hoops`.replace(/\s/g, ""));
+  for (const gone of [LINES[0], LINES[2]]) expect(contains(doc, gone)).toBe(false);
+  // It still uses the file's own font, and nothing else was added.
+  const fonts = (one: PDFDocument) => one.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict).keys();
+  expect(fonts(doc)).toEqual(fonts(await PDFDocument.load(original.buffer)));
+
+  await open(page, file);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
+});
+
+test("says when the PDF's own font lacks a letter, and uses a similar one", async ({ page }) => {
+  await open(page, await letter());
+  await pick(page, "Edit text");
+  await page.getByRole("button", { name: `Change: ${LINES[1]}` }).click();
+  await field(page).fill("Second line stays, নতুন লেখা");
+  await expect(page.getByText("The PDF's own font doesn't have all these letters")).toBeVisible();
+  const { bytes } = await save(page);
+  expect(await copied(bytes)).toContain("Second line stays, নতুন লেখা");
+});
+
+test("adds English and Bangla text that can be searched and copied", async ({ page }) => {
+  await open(page, await letter());
+  await pick(page, "Add text");
+  await on(page, [[0.15, 0.5]]);
+  await page.keyboard.type("Total: 45");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("কৃষ্ণ, ক্ষমতা ও শিক্ষা মন্ত্রণালয়");
+  await page.getByRole("button", { name: "Bold" }).click();
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => document.fonts.ready);
+  const seen = await sheet(page).screenshot();
+  const { bytes, file } = await save(page);
+  expect(await copied(bytes)).toContain("Total: 45কৃষ্ণ, ক্ষমতা ও শিক্ষা মন্ত্রণালয়");
+  expect(bytes.length).toBeLessThan(60_000); // only the letters that are used are stored
+  await open(page, file);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
+});
+
+for (const { name, options } of [
+  { name: "a plain page", options: {} },
+  { name: "a page that was turned and cropped", options: { turn: 90, crop: true } },
+  { name: "a page turned the other way", options: { turn: 270 } },
+]) {
+  test(`saves what's on the screen: ${name}`, async ({ page }) => {
+    await open(page, await letter(options));
+    await wholePage(page);
+    await pick(page, "Shape");
+    await on(page, [[0.55, 0.5], [0.9, 0.62]]);
+    await page.getByRole("group", { name: "Fill" }).getByRole("button", { name: "Green" }).click();
+    await expect(page.getByText("doesn't remove it from the file")).toBeVisible();
+    await pick(page, "Shape");
+    await act(page, "Arrow");
+    await on(page, [[0.1, 0.9], [0.45, 0.75]]);
+    await pick(page, "Draw");
+    await on(page, [[0.6, 0.7], [0.7, 0.8], [0.8, 0.7], [0.9, 0.85]]);
+    const photo = options.turn ? { name: "photo.jpg", mimeType: "image/jpeg", buffer: withOrientation(await makeImage(page, "image/jpeg"), 6) } : { name: "logo.png", mimeType: "image/png", buffer: await makeImage(page, "image/png") };
+    await page.getByLabel("Choose an image").setInputFiles(photo);
+    await expect(page.getByRole("button", { name: "Picture" })).toBeVisible();
+    for (let i = 0; i < 6; i++) await page.keyboard.press("Shift+ArrowUp");
+    await pick(page, "Add text");
+    await on(page, [[0.1, 0.6]]);
+    await page.keyboard.type("Placed here");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+    // Turning the page turns everything on it.
+    if (options.turn) {
+      if (await page.getByRole("button", { name: "Pages", exact: true }).isVisible()) await act(page, "Pages");
+      await act(page, "Rotate page");
+      if (await page.getByRole("button", { name: "Done" }).isVisible()) await act(page, "Done");
+    }
+    await wholePage(page);
+    await pick(page, "Highlight");
+    await ready(page);
+    await on(page, [[0.55, 0.92], [0.9, 0.97]]);
+    await pick(page, "Note");
+    await on(page, [[0.8, 0.1]]);
+    await page.getByRole("textbox", { name: "Comment" }).fill("Please check");
+    await act(page, "Save comment");
+    await page.keyboard.press("Escape");
+    await page.mouse.move(1, 1);
+    await page.waitForTimeout(400); // the page is drawn again after it was turned
+    const seen = await sheet(page).screenshot();
+    const { file, doc } = await save(page);
+    expect(comments(doc).map(({ kind, text }) => [kind, text])).toEqual([["/Highlight", undefined], ["/Text", "Please check"]]);
+    await open(page, file);
+    await wholePage(page);
+    await expect.poll(() => difference(page, seen)).toBeLessThan(0.004);
+  });
+}
+
+test("undoes, redoes, moves and deletes with the keyboard", async ({ page }) => {
+  await open(page, await letter());
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+  await pick(page, "Shape");
+  await sheet(page).focus();
+  await page.keyboard.press("Enter");
+  const box = page.getByRole("button", { name: "Rectangle" });
+  await expect(box).toBeVisible();
+  const before = (await box.boundingBox())!;
+  await page.keyboard.press("Shift+ArrowRight");
+  await page.keyboard.press("Shift+ArrowRight");
+  expect((await box.boundingBox())!.x).toBeGreaterThan(before.x + 10);
+  await page.keyboard.press("Control+z"); // both steps, because they followed each other
+  expect((await box.boundingBox())!.x).toBeCloseTo(before.x, 0);
+  await page.keyboard.press("Control+Shift+z");
+  expect((await box.boundingBox())!.x).toBeGreaterThan(before.x + 10);
+  await box.focus();
+  await page.keyboard.press("Delete");
+  await expect(box).toBeHidden();
+  await act(page, "Undo");
+  await expect(box).toBeVisible();
+  await act(page, "Undo");
+  await act(page, "Undo");
+  await expect(box).toBeHidden();
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+
+  // Opening a line with the keyboard, and leaving it as it was, changes nothing.
+  await pick(page, "Edit text");
+  await page.getByRole("button", { name: `Change: ${LINES[0]}` }).focus();
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toHaveValue(LINES[0]);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+});
+
+test("annotating leaves the page alone and saves comments that other readers can use", async ({ page }) => {
+  const original = await letter();
+  await open(page, original, "annotate-pdf");
+  await expect(page.getByRole("button", { name: "Add text" })).toHaveCount(0);
+  await pick(page, "Highlight");
+  await ready(page);
+  await on(page, [[0.2, 0.19], [0.4, 0.19]]);
+  await expect(page.getByRole("button", { name: /^Highlight: / })).toHaveCount(1);
+  await act(page, "Underline");
+  await on(page, [[0.2, 0.27], [0.4, 0.27]]);
+  await pick(page, "Select");
+  await page.getByRole("button", { name: /^Underline: / }).click();
+  await act(page, "Add comment");
+  await page.getByRole("textbox", { name: "Comment" }).fill("ঠিক আছে?");
+  await act(page, "Save comment");
+  await pick(page, "Shape");
+  await on(page, [[0.2, 0.5], [0.6, 0.6]]);
+  await pick(page, "Draw");
+  await on(page, [[0.2, 0.7], [0.5, 0.75], [0.6, 0.7]]);
+  const { name, bytes, doc } = await save(page);
+  expect(name).toBe("letter-annotated.pdf");
+  const found = comments(doc);
+  expect(found.map(({ kind, text }) => [kind, text])).toEqual([["/Highlight", undefined], ["/Underline", "ঠিক আছে?"], ["/Square", undefined], ["/Ink", undefined]]);
+  for (const one of found) expect(one.has("AP")).toBe(true);
+  // The highlight covers whole words of the first line, in the page's own measures.
+  const [left, , right] = found[0].list("QuadPoints");
+  const top = found[0].list("QuadPoints")[1];
+  expect(left).toBeGreaterThanOrEqual(59);
+  expect(right).toBeLessThan(250);
+  expect(top).toBeGreaterThan(400);
+  expect(top).toBeLessThan(425);
+  expect(await pageTexts(bytes)).toEqual([LINES]);
+  expect((await PDFDocument.load(original.buffer)).getPage(0).node.Contents()!.toString()).toBe(doc.getPage(0).node.Contents()!.toString());
+});
+
+test("arranges pages, with everything that's on them", async ({ page, isMobile }) => {
+  await open(page, await makePdf("doc.pdf", { pages: 3, width: 300, vary: true, bookmarks: true }));
+  await pick(page, "Add text");
+  await on(page, [[0.2, 0.6]]);
+  await page.keyboard.type("On the first page");
+  await page.keyboard.press("Escape");
+  if (isMobile) await act(page, "Pages");
+  await act(page, "Move page down");
+  await act(page, "Rotate page");
+  await act(page, "Add blank page");
+  await expect(page.getByText("This PDF has bookmarks.")).toBeVisible();
+  await page.getByRole("button", { name: "Go to page 4" }).click();
+  await act(page, "Delete page");
+  await expect(page.getByRole("list", { name: "Pages" }).getByRole("listitem")).toHaveCount(3);
+  if (isMobile) await act(page, "Done");
+  const { bytes, doc } = await save(page);
+  expect(doc.getPages().map((one) => [one.getWidth(), one.getHeight(), one.getRotation().angle])).toEqual([[301, 400, 0], [300, 400, 90], [400, 300, 0]]);
+  expect(await pageTexts(bytes)).toEqual([["doc.pdf page 2"], ["doc.pdf page 1", "On the first page"], []]);
+});
+
+test("finds words, in the PDF and in new text", async ({ page }) => {
+  await open(page, await letter({ pages: 3 }));
+  await pick(page, "Add text");
+  await on(page, [[0.2, 0.6]]);
+  await page.keyboard.type("QUICK note");
+  await page.keyboard.press("Escape");
+  await act(page, "Search");
+  const search = page.getByRole("search");
+  await search.getByRole("searchbox").fill("quick");
+  await expect(search.getByRole("status")).toHaveText("1 of 4");
+  await expect(page.locator("[data-hit]").first()).toBeVisible();
+  await act(page, "Previous result");
+  await expect(search.getByRole("status")).toHaveText("4 of 4");
+  await expect(page.getByRole("textbox", { name: "Page", exact: true })).toHaveValue("3");
+  await search.getByRole("searchbox").fill("nowhere");
+  await expect(search.getByRole("status")).toHaveText("Not found");
+  await act(page, "Close search");
+  await expect(page.locator("[data-hit]")).toHaveCount(0);
+});
+
+test("finds and changes Bangla in a PDF made by Chrome", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(async () => {
+    document.fonts.add(await new FontFace("Bangla", "url(/fonts/NotoSansBengali_400Regular.ttf)").load());
+    document.body.innerHTML = `<div style="font: 20px Bangla">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার<br>কর্তৃপক্ষ বিজ্ঞপ্তি প্রকাশ করেছে</div>`;
+  });
+  await open(page, { name: "bangla.pdf", mimeType: "application/pdf", buffer: await page.pdf() });
+  await act(page, "Search");
+  const search = page.getByRole("search");
+  for (const word of ["বাংলাদেশ সরকার", "কর্তৃপক্ষ"]) {
+    await search.getByRole("searchbox").fill(word);
+    await expect(search.getByRole("status")).toHaveText("1 of 1");
+  }
+  await act(page, "Close search");
+  await pick(page, "Edit text");
+  await page.getByRole("button", { name: "Change: গণপ্রজাতন্ত্রী বাংলাদেশ সরকার" }).click();
+  await field(page).fill("গণপ্রজাতন্ত্রী বাংলাদেশ");
+  // The new file still says what its shapes spell.
+  const { file } = await save(page);
+  await open(page, file);
+  await pick(page, "Edit text");
+  await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(2);
+  await expect(page.getByRole("button", { name: "Change: গণপ্রজাতন্ত্রী বাংলাদেশ", exact: true })).toBeVisible();
+});
+
+test("explains pages whose words can't be changed", async ({ page }) => {
+  await open(page, { name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.from(await (async () => { const doc = await PDFDocument.create(); doc.addPage(); return doc.save(); })()) });
+  await pick(page, "Edit text");
+  await expect(page.getByText("This page has no words to change.")).toBeVisible();
+});
+
+test("asks before changes are lost", async ({ page }) => {
+  await open(page, await letter());
+  await act(page, "Close the editor"); // nothing to lose
+  await expect(page.getByText("Drop your PDF here")).toBeVisible();
+
+  await open(page, await letter());
+  await pick(page, "Shape");
+  await on(page, [[0.2, 0.5], [0.6, 0.6]]);
+  await page.goBack();
+  const question = page.getByRole("dialog", { name: "Close without saving?" });
+  await expect(question).toBeVisible();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeVisible();
+
+  // The result can be looked at, and then work goes on.
+  await act(page, "Save PDF");
+  await act(page, "Keep editing");
+  await expect(page.getByRole("button", { name: "Rectangle" })).toBeVisible();
+  await act(page, "Close the editor");
+  await question.getByRole("button", { name: "Close", exact: true }).last().click();
+  await expect(page.getByText("Drop your PDF here")).toBeVisible();
+});
+
+test("works with fingers", async ({ page, isMobile }) => {
+  test.skip(!isMobile);
+  await open(page, await letter({ pages: 2 }));
+  await pick(page, "Add text");
+  await sheet(page).tap({ position: { x: 80, y: 250 } });
+  await page.keyboard.type("Touch me");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  const text = page.getByRole("button", { name: "Text: Touch me" });
+  await text.tap();
+  await expect(text).toHaveAttribute("aria-pressed", "true");
+  const { x, y } = (await text.boundingBox())!;
+  await page.touchscreen.tap(x + 20, y + 8); // again, to type
+  await expect(field(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  // Two fingers moving apart zoom in.
+  const percent = async () => Number(/\d+/.exec((await page.getByRole("button", { name: /^Zoom \d+%/ }).getAttribute("aria-label"))!)![0]);
+  const before = await percent();
+  const client = await page.context().newCDPSession(page);
+  const touch = (type: "touchStart" | "touchMove" | "touchEnd", apart?: number) => client.send("Input.dispatchTouchEvent", { type, touchPoints: apart ? [{ x: 200 - apart, y: 300, id: 0 }, { x: 200 + apart, y: 300, id: 1 }] : [] });
+  await touch("touchStart", 40);
+  for (const apart of [50, 60, 70, 80]) await touch("touchMove", apart);
+  await touch("touchEnd");
+  await settle(page);
+  expect(await percent()).toBeGreaterThan(before * 1.7);
+});

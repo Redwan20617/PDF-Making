@@ -1,0 +1,68 @@
+import { PDFDocument } from "@cantoo/pdf-lib";
+import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { Draft } from "@/lib/editor";
+import { readContents, withoutShows, writeContents } from "./content";
+import { copyPages } from "./copy-pages";
+import { openPdf } from "./document";
+import { drawPage, openForDrawing } from "./preview";
+import { readPage, type Fonts, type PageText } from "./read-page";
+import { viewOf } from "./stamp";
+
+type Open = Awaited<ReturnType<typeof openForDrawing>>;
+type Removed = Draft["removed"][number] | undefined;
+export type Editing = Awaited<ReturnType<typeof openForEditing>>;
+
+const shut = (open?: Promise<Open>) => void open?.then(({ close }) => close(), () => undefined);
+const MOST_PIXELS = 16_000_000; // phones can't make a larger canvas
+
+/** What the editor needs to know about a PDF. `shown` is the same file, already open for drawing. */
+export async function openForEditing(file: File, shown: PDFDocumentProxy) {
+  const doc = await openPdf(file);
+  const texts = new Map<number, Promise<PageText>>();
+  const fonts: Fonts = new Map();
+  /** The latest look of each page that lost words. `drawn` is when nothing draws from it anymore. */
+  const changed = new Map<number, { key: string; open: Promise<Open>; drawn: Promise<unknown> }>();
+  let reading: Promise<Open> | undefined;
+
+  /** The page as it will be saved: made by the same code, then drawn like any other. */
+  async function without(page: number, removed: NonNullable<Removed>) {
+    const one = await PDFDocument.create({ updateMetadata: false });
+    copyPages(one, doc, [{ page }]);
+    const sheet = one.getPage(0);
+    writeContents(sheet, withoutShows(readContents(sheet), one.context, new Map(removed)));
+    return openForDrawing(new Blob([(await one.save()) as Uint8Array<ArrayBuffer>]));
+  }
+
+  return {
+    sizes: doc.getPages().map((page): [number, number] => {
+      const { width, height } = viewOf(page);
+      return [width, height];
+    }),
+
+    /** Draws a page `pixels` wide, without the text that was taken out of it. */
+    async draw(page: number, removed: Removed, turn: number, pixels: number) {
+      const from = (source: PDFDocumentProxy, index: number) => drawPage(source, index, (width, height) => Math.min(pixels / width, Math.sqrt(MOST_PIXELS / (width * height))), turn);
+      if (!removed?.length) return from(shown, page);
+      const key = String(removed.map(([show]) => show));
+      const before = changed.get(page);
+      const now = before?.key === key ? before : { key, open: without(page, removed), drawn: Promise.resolve() };
+      const drawing = now.open.then(({ doc }) => from(doc, 0));
+      now.drawn = Promise.allSettled([now.drawn, drawing]).then(() => undefined);
+      changed.set(page, now);
+      if (before && before !== now) void before.drawn.then(() => shut(before.open));
+      return drawing;
+    },
+
+    /** The words on a page. Pictures are skipped, so that looking through a long file is quick. */
+    read(page: number) {
+      reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts));
+      texts.set(page, known);
+      return known;
+    },
+
+    close() {
+      for (const open of [reading, ...[...changed.values()].map((one) => one.open)]) shut(open);
+    },
+  };
+}

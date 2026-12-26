@@ -1,0 +1,424 @@
+"use client";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react";
+import { boundsOf, fromLine, handlesOf, moved, resized, turned, type Handle, type InkItem, type Item, type MarkItem, type NoteItem, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
+import type { Editing } from "@/lib/pdf/editing";
+import { boxesOf, type Cell, type PageText } from "@/lib/pdf/read-page";
+import { cssFamily, layOut, ROW, styleOf } from "@/lib/type";
+import type { Found } from "./find-bar";
+import { backTo, ItemView, placeOf } from "./item-view";
+
+export type Tool = "select" | "edit" | "text" | "shape" | "draw" | "mark" | "note";
+/** How new things look. */
+export type Looks = {
+  text: Pick<TextItem, "size" | "color" | "family" | "bold" | "italic" | "align">;
+  shape: Pick<ShapeItem, "shape" | "color" | "fill" | "thick">;
+  draw: Pick<InkItem, "color" | "thick">;
+  mark: Pick<MarkItem, "mark" | "color">;
+  note: Pick<NoteItem, "color">;
+};
+export type Actions = {
+  nextId: () => number;
+  select: (item?: Item) => void;
+  /** Selects something that joins the document only when the visitor changes it: an empty text, or a line of the PDF. */
+  hold: (item: TextItem, typing: boolean, shows?: [show: number, gap: number][]) => void;
+  add: (item: Item, then?: "select" | "comment") => void;
+  change: (item: Item, key?: string) => void;
+  /** Opens a text for typing, or the comment of anything else. */
+  open: (item: Item) => void;
+  stopTyping: () => void;
+};
+export type Hit = Found & { current: boolean };
+
+type Props = {
+  sheet: Sheet;
+  place: number;
+  items: Item[];
+  removed?: [show: number, gap: number][];
+  reader: Editing;
+  zoom: number;
+  tool: Tool;
+  looks: Looks;
+  selected?: Item;
+  typing: boolean;
+  hits: Hit[];
+  /** Goes up when a font has loaded, because text then has to be placed again. */
+  fonts: number;
+  on: Actions;
+};
+
+export function describe(item: Item) {
+  const short = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
+  if (item.kind === "text") return `Text: ${short(item.text)}`;
+  if (item.kind === "mark") return `${{ highlight: "Highlight", underline: "Underline", strikeout: "Strikeout" }[item.mark]}${item.text && `: ${short(item.text)}`}`;
+  if (item.kind === "note") return `Note${item.note ? `: ${short(item.note)}` : ""}`;
+  if (item.kind === "shape") return { rectangle: "Rectangle", ellipse: "Ellipse", line: "Line", arrow: "Arrow" }[item.shape];
+  return item.kind === "image" ? "Picture" : "Drawing";
+}
+
+/** The letter at a point. While dragging, also the nearest one on the same line. */
+function letterAt(cells: Cell[], [x, y]: Point, near: boolean) {
+  let [best, distance] = [-1, Infinity];
+  cells.forEach(({ box, piece }, i) => {
+    if (piece === undefined || y < box.y || y > box.y + box.h) return;
+    const away = Math.max(box.x - x, x - box.x - box.w, 0);
+    if (away < distance) [best, distance] = [i, away];
+  });
+  return distance <= (near ? Infinity : 2) ? best : -1;
+}
+
+/** Whole words, because a finger can't point at a letter. */
+function wordsBetween(cells: Cell[], a: number, b: number) {
+  let [first, last] = [Math.min(a, b), Math.max(a, b)];
+  const ends = (i: number) => !cells[i] || !cells[i].text.trim();
+  while (!ends(first - 1)) first--;
+  while (!ends(last + 1)) last++;
+  return cells.slice(first, last + 1);
+}
+
+type Gesture = { pointer: number; start: Point; from: [x: number, y: number]; moving: boolean; item?: Item; handle?: Handle; shows?: [number, number][]; letter?: number };
+
+/** One page: its picture, everything placed on it, and what the pointer does there. */
+function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, looks, selected, typing, hits, fonts, on }: Props) {
+  const box = useRef<HTMLDivElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const gesture = useRef<Gesture>(undefined);
+  const justDragged = useRef(false);
+  const wasSelected = useRef(false);
+  const [near, setNear] = useState(false);
+  const [live, setLive] = useState<Item>();
+  const [text, setText] = useState<PageText>();
+  const [width, height] = turned(sheet.size, sheet.turn);
+  const page = sheet.page;
+  const frees = tool === "shape" || tool === "draw" || tool === "mark"; // draws right away, even with a finger
+
+  useEffect(() => {
+    const watcher = new IntersectionObserver(([entry]) => setNear(entry.isIntersecting), { root: box.current!.closest("[data-scroller]"), rootMargin: "50% 0px" });
+    watcher.observe(box.current!);
+    return () => watcher.disconnect();
+  }, []);
+
+  const wantsText = near && page !== null && (tool === "edit" || tool === "mark" || hits.length > 0);
+  useEffect(() => {
+    if (!wantsText) return;
+    let current = true;
+    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [] }));
+    return () => void (current = false);
+  }, [reader, page, wantsText]);
+
+  // Measured in the page as it was when something was placed, so that turning a page turns everything on it.
+  const pointAt = (event: { clientX: number; clientY: number }, turn = sheet.turn): Point => {
+    const area = svg.current!.getBoundingClientRect();
+    return backTo(turn, sheet, [((event.clientX - area.left) / area.width) * width, ((event.clientY - area.top) / area.height) * height]);
+  };
+  const base = () => ({ id: on.nextId(), sheet: sheet.id, turn: sheet.turn });
+  const edge = (item: Item) => placeOf(item, sheet).width;
+
+  const lines = tool === "edit" && text ? text.lines.filter(({ shows }) => !removed?.some(([show]) => show === shows[0]) && !(selected?.kind === "text" && selected.line?.shows[0] === shows[0])) : [];
+  const targetOf = (target: EventTarget) => {
+    const find = (name: string) => (target as Element).closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
+    const line = find("line");
+    const handle = find("handle") as Handle | undefined;
+    const item = handle ? selected : items.find(({ id }) => String(id) === find("item"));
+    if (line === undefined || line === null) return { item, handle };
+    const chosen = lines[Number(line)];
+    return { item: fromLine(chosen, { ...base(), turn: 0 }), shows: chosen.shows.map((show): [number, number] => [show, text!.gaps[show]]) };
+  };
+
+  function onPointerDown(event: PointerEvent) {
+    if (!event.isPrimary) {
+      gesture.current = undefined; // a second finger means zooming
+      return setLive(undefined);
+    }
+    if (event.button) return;
+    justDragged.current = false;
+    const start = { pointer: event.pointerId, from: [event.clientX, event.clientY] as [number, number], moving: false };
+    if (tool === "shape" || tool === "draw") {
+      const point = pointAt(event);
+      const item: Item = tool === "draw" ? { ...base(), kind: "ink", points: [point], ...looks.draw } : { ...base(), kind: "shape", x: point[0], y: point[1], w: 0, h: 0, ...looks.shape };
+      gesture.current = { ...start, start: point, item };
+      if (tool === "draw") setLive(item);
+    } else if (tool === "mark") {
+      gesture.current = { ...start, start: pointAt(event, 0), item: { ...base(), turn: 0, kind: "mark", boxes: [], text: "", ...looks.mark } };
+    } else {
+      const { item, handle, shows } = targetOf(event.target);
+      wasSelected.current = !!item && item.id === selected?.id;
+      // A finger scrolls the page unless it starts on something that's already selected.
+      if (item && item.kind !== "mark" && (event.pointerType !== "touch" || wasSelected.current)) gesture.current = { ...start, start: pointAt(event, item.turn), item, handle, shows };
+      return;
+    }
+    event.preventDefault();
+    svg.current!.setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: PointerEvent) {
+    const now = gesture.current;
+    if (!now || event.pointerId !== now.pointer) return;
+    if (!now.moving && Math.hypot(event.clientX - now.from[0], event.clientY - now.from[1]) < 3) return;
+    const { item } = now;
+    if (!now.moving) {
+      now.moving = true;
+      svg.current!.setPointerCapture(event.pointerId);
+      if (now.shows && item?.kind === "text") on.hold(item, false, now.shows);
+      else if (item && !frees) on.select(item);
+    }
+    if (!item) return;
+    const [x, y] = pointAt(event, item.turn);
+    const [dx, dy] = [x - now.start[0], y - now.start[1]];
+    if (item.kind === "ink" && tool === "draw") {
+      const points = (event.nativeEvent.getCoalescedEvents?.() ?? []).map((part) => pointAt(part, item.turn));
+      for (const point of points.length ? points : [[x, y] as Point]) {
+        const last = item.points.at(-1)!;
+        if (Math.hypot(point[0] - last[0], point[1] - last[1]) * zoom > 1.5) item.points.push(point);
+      }
+      setLive({ ...item, points: [...item.points] });
+    } else if (item.kind === "mark") {
+      if (page !== null && !text) return; // its words are still being read
+      const cells = text?.cells ?? [];
+      now.letter ??= letterAt(cells, now.start, false);
+      if (now.letter >= 0) {
+        const to = letterAt(cells, [x, y], true);
+        if (to < 0) return;
+        const words = wordsBetween(cells, now.letter, to);
+        setLive({ ...item, mark: words.some((cell) => cell.turned) ? "highlight" : item.mark, boxes: boxesOf(words), text: words.map((cell) => cell.text).join("").trim() });
+      } else setLive({ ...item, mark: "highlight", boxes: [{ x: Math.min(x, now.start[0]), y: Math.min(y, now.start[1]), w: Math.abs(dx), h: Math.abs(dy) }] });
+    } else if (tool === "shape" && item.kind === "shape") {
+      const straight = item.shape === "line" || item.shape === "arrow";
+      const [w, h] = !event.shiftKey ? [dx, dy] : straight ? (Math.abs(dx) > Math.abs(dy) ? [dx, 0] : [0, dy]) : [dx, Math.sign(dy || 1) * Math.abs(dx)];
+      setLive({ ...item, w, h });
+    } else setLive(now.handle ? resized(item, now.handle, dx, dy, edge(item)) : moved(item, dx, dy));
+  }
+
+  function onPointerUp(event: PointerEvent) {
+    const now = gesture.current;
+    if (!now || event.pointerId !== now.pointer) return;
+    gesture.current = undefined;
+    setLive(undefined);
+    justDragged.current = now.moving;
+    if (event.type === "pointercancel") return;
+    const { item, start: [x, y] } = now;
+    if (tool === "draw" && live) on.add(live);
+    else if (tool === "mark") {
+      if (live?.kind === "mark" && live.boxes.some(({ w, h }) => w > 2 && h > 2)) on.add(live);
+    } else if (tool === "shape" && item?.kind === "shape") {
+      const drawn = live?.kind === "shape" && Math.hypot(live.w, live.h) > 4 ? live : undefined;
+      const straight = item.shape === "line" || item.shape === "arrow";
+      const whole = drawn ?? { ...item, x: x - 60, y: straight ? y : y - 40, w: 120, h: straight ? 0 : 80 }; // a tap
+      on.add(straight ? whole : { ...whole, ...boundsOf(whole, 0) }, "select");
+    } else if (now.moving && live) on.change(live);
+  }
+
+  function onClick(event: MouseEvent) {
+    if (justDragged.current) return void (justDragged.current = false);
+    if (tool === "text") {
+      const [x, y] = pointAt(event);
+      return addText(x, y - (looks.text.size * ROW) / 2);
+    }
+    if (tool === "note") {
+      const [x, y] = pointAt(event);
+      return on.add({ ...base(), kind: "note", x: x - 10, y: y - 10, ...looks.note }, "comment");
+    }
+    if (tool !== "select" && tool !== "edit") return;
+    const { item, shows } = targetOf(event.target);
+    if (item?.kind === "text" && shows) on.hold(item, true, shows);
+    else if (item && (wasSelected.current || (tool === "edit" && item.kind === "text"))) on.open(item);
+    else on.select(item);
+  }
+
+  const addText = (x: number, y: number) => on.hold({ ...base(), kind: "text", x, y, text: "", ...looks.text }, true);
+
+  /** Everything can be placed without a mouse: it starts in the middle of the page. */
+  function onKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Enter" || event.target !== event.currentTarget) return;
+    event.preventDefault();
+    const [x, y] = [width / 2, height / 2];
+    if (tool === "text") addText(x - 60, y);
+    else if (tool === "note") on.add({ ...base(), kind: "note", x, y, ...looks.note }, "comment");
+    else if (tool === "shape") on.add({ ...base(), kind: "shape", x: x - 60, y: y - 40, w: 120, h: looks.shape.shape === "line" || looks.shape.shape === "arrow" ? 0 : 80, ...looks.shape }, "select");
+  }
+
+  const shown = selected && live?.id === selected.id ? live : selected;
+  return (
+    <div ref={box} data-sheet={sheet.id} className="relative mx-auto bg-white shadow-raised" style={{ width: width * zoom, height: height * zoom }}>
+      {near && page !== null && <Picture {...{ reader, page, removed, zoom, turn: sheet.turn, width }} />}
+      {near && (
+        <svg
+          ref={svg}
+          viewBox={`0 0 ${width} ${height}`}
+          tabIndex={0}
+          role="group"
+          aria-label={`Page ${place}`}
+          aria-busy={wantsText && !text}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          className={`absolute inset-0 size-full overflow-hidden select-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy" }[tool]} aria-busy:cursor-progress`}
+          style={{ touchAction: frees ? "none" : "pan-x pan-y" }}
+        >
+          {hits.map((hit, i) => (
+            <g key={i} transform={`matrix(${placeOf(hit, sheet).matrix})`} className={hit.current ? "fill-accent-600/45" : "fill-accent-600/20"} data-hit>
+              {hit.boxes.map((part, n) => (
+                <rect key={n} x={part.x} y={part.y} width={part.w} height={part.h} />
+              ))}
+            </g>
+          ))}
+          {items.map((item) => (
+            <g
+              key={item.id}
+              data-item={item.id}
+              tabIndex={tool === "select" ? 0 : undefined}
+              role="button"
+              aria-label={describe(item)}
+              aria-pressed={item.id === selected?.id}
+              onFocus={(event) => event.target.matches(":focus-visible") && tool === "select" && item.id !== selected?.id && on.select(item)} // with the keyboard: a click selects by itself
+              className={`outline-none ${tool === "select" ? "cursor-move" : tool === "edit" && item.kind === "text" ? "cursor-text" : "pointer-events-none"}`}
+              style={{ touchAction: item.id === selected?.id ? "none" : undefined }}
+            >
+              {(tool === "select" || (tool === "edit" && item.kind === "text")) && <Reach item={item} sheet={sheet} zoom={zoom} />}
+              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} hideText={typing && item.id === selected?.id} />
+            </g>
+          ))}
+          {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} />}
+          {lines.length > 0 && (
+            <g transform={`matrix(${placeOf({ turn: 0 }, sheet).matrix})`}>
+              {lines.map((line, i) => (
+                <rect
+                  key={line.shows[0]}
+                  data-line={i}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Change: ${line.text}`}
+                  onKeyDown={(event) => {
+                    if (event.key !== "Enter") return;
+                    event.preventDefault(); // or the text that opens gets a new line
+                    event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+                  }}
+                  x={line.x - 1}
+                  y={line.y - line.size}
+                  width={line.width + 2}
+                  height={line.size * 1.25}
+                  vectorEffect="non-scaling-stroke"
+                  className="cursor-text fill-brand-600/5 stroke-brand-600/35 hover:fill-brand-600/15 hover:stroke-brand-600"
+                />
+              ))}
+            </g>
+          )}
+          {shown && !typing && (tool === "select" || tool === "edit") && <Frame item={shown} sheet={sheet} zoom={zoom} />}
+        </svg>
+      )}
+      {typing && selected?.kind === "text" && <TextField key={selected.id} item={selected} sheet={sheet} zoom={zoom} on={on} />}
+    </div>
+  );
+}
+
+const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((one, i) => one === b[i]);
+/** Drawn again only when something on this very page changes, because a document can have hundreds. */
+export const SheetView = memo(PlainSheetView, (before, now) =>
+  (Object.keys(now) as (keyof Props)[]).every((key) => (key === "items" || key === "hits" ? same(before[key], now[key]) : before[key] === now[key])),
+);
+
+/** The page itself. The old picture stays, stretched, until the new one is ready. */
+export function Picture({ reader, page, removed, zoom, turn, width }: { reader: Editing; page: number; removed?: [number, number][]; zoom: number; turn: number; width: number }) {
+  const holder = useRef<HTMLDivElement>(null);
+  const shown = useRef(zoom);
+  const without = removed?.map(([show]) => show).join();
+  useEffect(() => {
+    let current = true;
+    // While someone is zooming, wait for them to stop.
+    const timer = setTimeout(() => {
+      reader.draw(page, removed, turn, width * zoom * Math.min(devicePixelRatio, 3)).then(
+        (canvas) => {
+          if (!current) return;
+          canvas.className = "size-full";
+          canvas.setAttribute("aria-hidden", "true");
+          holder.current?.replaceChildren(canvas);
+          shown.current = zoom;
+        },
+        () => undefined, // an empty page is still a place to work
+      );
+    }, shown.current === zoom ? 0 : 150);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+    // `without` stands for `removed`.
+  }, [reader, page, without, turn, zoom, width]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <div ref={holder} className="absolute inset-0" />;
+}
+
+/** An unseen area that makes thin things easy to hit. */
+function Reach({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }) {
+  const { matrix, width } = placeOf(item, sheet);
+  const { x, y, w, h } = boundsOf(item, width);
+  const more = Math.max(0, (24 / zoom - Math.min(w, h)) / 2);
+  const hollow = item.kind === "shape" && !item.fill && Math.min(w, h) * zoom > 48;
+  return <rect transform={`matrix(${matrix})`} x={x - more} y={y - more} width={w + more * 2} height={h + more * 2} fill="none" stroke="transparent" strokeWidth={hollow ? 16 / zoom : 0} pointerEvents={hollow ? "stroke" : "all"} />;
+}
+
+const CURSORS: Record<Handle, string> = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", start: "move", end: "move" };
+
+/** The outline and handles of what's selected. They keep their size on the screen at any zoom. */
+function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }) {
+  const { matrix, width } = placeOf(item, sheet);
+  const tight = boundsOf(item, width);
+  const gap = item.kind === "text" ? 5 / zoom : 0; // so that the handles don't cover the words
+  const [x, y, w, h] = [tight.x - gap, tight.y, tight.w + gap * 2, tight.h];
+  const straight = item.kind === "shape" && (item.shape === "line" || item.shape === "arrow");
+  const placeOfHandle = (handle: Handle): Point =>
+    item.kind === "shape" && (handle === "start" || handle === "end")
+      ? handle === "start" ? [item.x, item.y] : [item.x + item.w, item.y + item.h]
+      : [x + (handle.includes("w") ? 0 : handle.includes("e") ? w : w / 2), y + (handle.includes("n") ? 0 : handle.includes("s") ? h : h / 2)];
+  return (
+    <g transform={`matrix(${matrix})`} data-item={item.id}>
+      {!straight && <rect x={x} y={y} width={w} height={h} fill="transparent" className="cursor-move stroke-brand-600" strokeWidth={1.5 / zoom} style={{ touchAction: "none" }} />}
+      {handlesOf(item).map((handle) => {
+        const [cx, cy] = placeOfHandle(handle);
+        return (
+          <g key={handle} data-handle={handle} style={{ cursor: CURSORS[handle], touchAction: "none" }}>
+            <circle cx={cx} cy={cy} r={16 / zoom} fill="transparent" />
+            <circle cx={cx} cy={cy} r={5.5 / zoom} className="fill-white stroke-brand-600" strokeWidth={1.5 / zoom} />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+/** A field on top of the page, with the words exactly where they'll be. */
+function TextField({ item, sheet, zoom, on }: { item: TextItem; sheet: Sheet; zoom: number; on: Actions }) {
+  const field = useRef<HTMLTextAreaElement>(null);
+  const { matrix, width } = placeOf(item, sheet);
+  const { w, h, similar } = layOut(item, width);
+  const grow = Math.max(1, 16 / similar); // phones zoom in on fields with letters smaller than 16 pixels
+  const { family, bold, italic } = styleOf(item);
+  useLayoutEffect(() => {
+    field.current?.focus({ preventScroll: true });
+    field.current?.setSelectionRange(item.text.length, item.text.length);
+    field.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => field.current?.focus({ preventScroll: true }), [item.family]); // the list of fonts took it
+  const room = item.width ?? Math.min(Math.max(similar * 2, width - item.x), w + similar * 0.7);
+  return (
+    <div className="pointer-events-none absolute top-0 left-0 size-0" style={{ transform: `scale(${zoom}) matrix(${matrix})`, transformOrigin: "0 0" }}>
+      <textarea
+        ref={field}
+        aria-label="Text"
+        value={item.text}
+        onChange={(event) => on.change({ ...item, text: event.target.value }, `text ${item.id}`)}
+        onBlur={(event) => {
+          const away = event.relatedTarget?.closest("[data-looks]") || document.activeElement === event.target; // to the toolbar, or to another window
+          if (!away) on.stopTyping();
+        }}
+        spellCheck={false}
+        autoCapitalize="off"
+        className="pointer-events-auto absolute resize-none overflow-hidden bg-transparent p-0 whitespace-pre-wrap outline-2 outline-offset-2 outline-brand-600"
+        style={{
+          left: item.x, top: item.y, width: room * grow, height: h * grow, transform: `scale(${1 / grow})`, transformOrigin: "0 0",
+          fontSize: similar * grow, lineHeight: ROW, fontFamily: cssFamily(family), fontWeight: bold ? 700 : 400, fontStyle: italic ? "italic" : "normal", color: item.color, textAlign: item.align, overflowWrap: "anywhere",
+        }}
+      />
+    </div>
+  );
+}

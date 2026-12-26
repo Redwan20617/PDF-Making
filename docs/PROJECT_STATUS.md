@@ -7,10 +7,10 @@ Last updated: 26 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
-| 3. Conversion and editing | In progress. Parts 1 and 2 are done: Word, Excel and PowerPoint to PDF, and back |
+| 3. Conversion and editing | In progress. Parts 1 to 3 are done: Word, Excel and PowerPoint to PDF and back, and the PDF editor with annotations |
 | 4 to 9 | Not started |
 
-29 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
+31 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -93,9 +93,21 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - The engine is our own, because the ready-made ones have licences that don't fit or did much worse. See TECHNICAL_ARCHITECTURE.md.
 - **Database changes:** none. **APIs created:** `POST /v1/jobs/pdf-to-{word,excel,powerpoint}` and `GET /v1/jobs/{id}/preview`. **Changed:** none; the existing ones work as before.
 
+## Phase 3, part 3: PDF Editor and Annotate PDF
+
+- **PDF Editor:** a full-window workspace with page thumbnails, zoom, search, undo and redo. Add text, JPG and PNG images, shapes, drawings, highlights and notes. Move, resize, restyle, copy and delete them.
+- **Change words that are already in the PDF.** This is its own mode, "Edit text", apart from adding text on top. A changed line keeps its font, size, color and place, and nothing else on the page moves. The old words are taken out of the page, not covered.
+- **Honest about what can't be changed:** scans, old Bijoy fonts and files that hold wrong letters are refused with a reason. If the PDF's font lacks a letter, the line switches to a similar font and the editor says so.
+- **Bangla:** new text has the right conjuncts, brings its own font along, and can be searched and copied.
+- **Annotate PDF:** highlight, underline, strike out, draw, shapes, arrows, notes, and a comment on any of them. They're saved as standard PDF comments, and the page's own contents stay untouched.
+- **Pages:** move, turn, delete, or add a blank one. What's on a page goes with it.
+- **On a phone:** tools at the bottom, one finger to scroll or draw, two to zoom. The back button asks before changes are lost.
+- Both run fully in the browser and are free.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 131 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+`npm test`: 168 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
 Server tests (`pytest` in `backend/`): 80 passed.
 
@@ -129,6 +141,11 @@ Checked separately, on a cloud machine:
 | Five Bangla PDFs made by LibreOffice and Chrome, to all three formats | Correct Unicode text. The same files without their letter table are refused, not turned into wrong letters |
 | A 200-page PDF to Word, Excel and PowerPoint, all at the same time | 83, 21 and 67 s. The PowerPoint file came without a preview, and the page says so |
 | The three new tools in the container | Same results. Another visitor's key gets nothing, there's no way to the internet, and no file is left |
+| Editor: on 86 sample PDFs, 11 of them Bangla, change one line and change it back, and delete another | 69 have lines that can be changed. In 63 the page looks exactly as before, except for the deleted line. In the other 6 the difference can't be seen (68 pixels at most). 17 are refused with a reason: scans, unusual fonts and wrong letters |
+| The same 69 files in a strict checker (qpdf) | One has the harmless warning described below. The rest are as clean as they were |
+| Search the five Bangla PDFs made by LibreOffice and Chrome | All 53 words are found in each |
+| 600-page PDF in the editor | Opens in 0.9 s, page 600 shows in 0.2 s, saves in 0.9 s. Reading every page for a search takes 8 s, and results show as they come |
+| A 54 MB scan in the editor | Opens in 1.2 s, saves in 1 s |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
@@ -136,7 +153,7 @@ Checked separately, on a cloud machine:
 - Merging, splitting, and removing, copying or adding pages drop **bookmarks and fillable form fields**. The tools warn first. Moving and rotating pages keep them.
 - Password-protected PDFs must go through Unlock PDF before other tools can use them.
 - Unlock PDF accepts the password that opens a file, even if its owner also set restrictions, and removes both. The page tells visitors to unlock only files they have the right to change.
-- Bangla page numbers are pictures, so they can't be searched or copied. The PDF library can't place Bangla letters correctly as text.
+- Bangla page numbers are pictures, so they can't be searched or copied. The editor writes real Bangla text, and these could use the same method later.
 - PDF/A files can't be locked, because that standard forbids it. The tool explains this.
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.
@@ -152,6 +169,12 @@ Checked separately, on a cloud machine:
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
 - Scans need OCR (Phase 4). Until then they stay pictures, or use the text a scanner stored.
 - Bangla PDFs that hold only shapes are refused. Text in Bijoy fonts keeps its font and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
+- **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
+- When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
+- Emoji and scripts such as Arabic and Hindi are added as pictures, which can't be searched.
+- The editor can't turn things by any angle, select several at once, or change comments that are already in a file.
+- Changing or deleting words isn't redaction. The same words can stand elsewhere in the file.
+- Comments haven't been opened in Adobe Acrobat. They follow the PDF standard and show in Chrome's PDF engine.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.

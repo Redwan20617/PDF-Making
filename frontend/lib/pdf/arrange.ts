@@ -16,24 +16,26 @@ export function orderPages(doc: PDFDocument, pages: PDFPage[]) {
   doc.catalog.Pages().set(PDFName.of("Count"), doc.context.obj(pages.length));
 }
 
+/** The pages of `source` as described by `plan`. When none is left out, the original document is edited and everything else in it stays. */
+export async function arrange(source: PDFDocument, plan: PageRef[]) {
+  if (keepsEveryPage(plan, source.getPageCount())) {
+    const pages = source.getPages();
+    if (plan.some(({ page }, index) => page !== index)) orderPages(source, plan.map(({ page }) => pages[page!]));
+    for (const { page, turn } of plan) if (turn) pages[page!].setRotation(degrees((pages[page!].getRotation().angle + turn) % 360));
+    return { doc: source, leftovers: false };
+  }
+  const doc = await PDFDocument.create({ updateMetadata: false });
+  return { doc, leftovers: copyPages(doc, source, plan) };
+}
+
 /** Reorders, turns, removes, repeats and inserts pages, as described by `plan`. */
 export async function arrangePages(file: File, plan: PageRef[], { signal, onProgress }: WorkOptions = {}) {
   onProgress?.({ step: 0, steps: 2, label: `Reading ${file.name}` });
   const source = await openPdf(file);
   signal?.throwIfAborted();
   onProgress?.({ step: 1, steps: 2, label: "Writing and checking the new PDF" });
-
-  if (keepsEveryPage(plan, source.getPageCount())) {
-    // Nothing is left out, so the original document is edited and everything else in it stays.
-    const pages = source.getPages();
-    if (plan.some(({ page }, index) => page !== index)) orderPages(source, plan.map(({ page }) => pages[page!]));
-    for (const { page, turn } of plan) if (turn) pages[page!].setRotation(degrees((pages[page!].getRotation().angle + turn) % 360));
-    return { ...(await savePdf(source, signal)), leftovers: false };
-  }
-
-  const result = await PDFDocument.create({ updateMetadata: false });
-  const leftovers = copyPages(result, source, plan);
-  return { ...(await savePdf(result, signal)), leftovers };
+  const { doc, leftovers } = await arrange(source, plan);
+  return { ...(await savePdf(doc, signal)), leftovers };
 }
 
 async function takePages(source: PDFDocument, pages: number[]) {

@@ -1,0 +1,216 @@
+"use client";
+import {
+  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, Circle, Copy, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2, Pencil,
+  SendToBack, Shapes, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
+} from "lucide-react";
+import { useEffect, useRef, type ComponentProps } from "react";
+import { isComment, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
+import { FAMILIES } from "@/lib/type";
+import type { Looks, Tool } from "./sheet-view";
+
+type ToolButton = { tool: Tool | "image"; name: string; icon: LucideIcon; hint: string };
+const TOOLS: ToolButton[] = [
+  { tool: "select", name: "Select", icon: MousePointer2, hint: "Select something you added to move, change or delete it." },
+  { tool: "edit", name: "Edit text", icon: TextCursorInput, hint: "Choose a line of the PDF to change its words." },
+  { tool: "text", name: "Add text", icon: Type, hint: "Choose where the new text starts." },
+  { tool: "image", name: "Image", icon: ImagePlus, hint: "" },
+  { tool: "shape", name: "Shape", icon: Shapes, hint: "Drag on the page to draw it." },
+  { tool: "draw", name: "Draw", icon: Pencil, hint: "Draw on the page." },
+  { tool: "mark", name: "Highlight", icon: Highlighter, hint: "Drag over words to mark them. On a scan, drag a box." },
+  { tool: "note", name: "Note", icon: MessageSquarePlus, hint: "Choose where the note goes." },
+];
+const toolsFor = (annotating: boolean) => (annotating ? (["select", "mark", "note", "draw", "shape"] as const).map((tool) => TOOLS.find((one) => one.tool === tool)!) : TOOLS);
+
+const toggle = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 disabled:pointer-events-none disabled:opacity-45";
+
+export const IconButton = ({ name, icon: Icon, className = "", ...props }: ComponentProps<"button"> & { name: string; icon: LucideIcon }) => (
+  <button type="button" aria-label={name} title={name} className={`${toggle} ${className}`} {...props}>
+    <Icon className="size-4.5" aria-hidden />
+  </button>
+);
+
+/** The tools themselves. On a phone they're at the bottom, where thumbs are. */
+export function ToolButtons({ tool, annotating, onTool, onImage }: { tool: Tool; annotating: boolean; onTool: (tool: Tool) => void; onImage: () => void }) {
+  return (
+    <div role="toolbar" aria-label="Tools" className="flex shrink-0 items-center overflow-x-auto px-1 [scrollbar-width:none]">
+      {toolsFor(annotating).map(({ tool: one, name, icon: Icon }) => (
+        <button
+          key={one}
+          type="button"
+          aria-pressed={one === "image" ? undefined : one === tool}
+          onClick={() => (one === "image" ? onImage() : onTool(one))}
+          className="flex h-14 min-w-16 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-2 text-xs font-medium whitespace-nowrap text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 sm:h-10 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+        >
+          <Icon className="size-5 sm:size-4.5" aria-hidden />
+          {name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const COLORS = [["Black", "#000000"], ["Red", "#d92d20"], ["Blue", "#2447d8"], ["Green", "#067647"], ["Orange", "#e8650a"], ["White", "#ffffff"]];
+const MARKER_COLORS = [["Yellow", "#ffe14d"], ["Green", "#8ef0a4"], ["Blue", "#8fd3ff"], ["Pink", "#ffa8d9"], ["Orange", "#ffbf66"]];
+
+function Colors({ label, value, onChange, colors = COLORS, none }: { label: string; value?: string; onChange: (color?: string) => void; colors?: string[][]; /** Offers no color at all. */ none?: boolean }) {
+  const ring = "size-6 shrink-0 rounded-full border border-line-strong outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-brand-600";
+  return (
+    <div role="group" aria-label={label} className="flex shrink-0 items-center gap-2 px-1.5">
+      <span className="text-xs text-muted">{label}</span>
+      {none && <button type="button" aria-label="None" title="None" aria-pressed={!value} onClick={() => onChange(undefined)} className={`${ring} bg-[linear-gradient(to_top_right,transparent_46%,var(--color-danger-700)_46%,var(--color-danger-700)_54%,transparent_54%)]`} />}
+      {colors.map(([name, color]) => (
+        <button key={color} type="button" aria-label={name} title={name} aria-pressed={value === color} onClick={() => onChange(color)} className={ring} style={{ background: color }} />
+      ))}
+      <label title="Any color" className={`${ring} relative overflow-hidden bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]`}>
+        <input type="color" aria-label={`${label}: any color`} value={value ?? "#ffffff"} onChange={(event) => onChange(event.target.value)} className="absolute inset-0 size-full cursor-pointer opacity-0" />
+      </label>
+    </div>
+  );
+}
+
+const select = "h-10 shrink-0 rounded-control border border-line-strong bg-surface px-2 text-base text-ink sm:h-9 sm:text-sm";
+const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
+
+function Numbers({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (field.current!.valueAsNumber !== value) field.current!.value = String(value); // it changed elsewhere, such as by pulling a corner
+  }, [value]);
+  return (
+    <input
+      ref={field}
+      type="number"
+      inputMode="decimal"
+      aria-label={label}
+      title={label}
+      defaultValue={value}
+      min={min}
+      max={max}
+      onChange={(event) => {
+        const next = event.target.valueAsNumber;
+        if (next >= min && next <= max) onChange(next);
+      }}
+      onBlur={(event) => (event.target.value = String(value))}
+      onKeyDown={(event) => event.key === "Enter" && event.currentTarget.blur()}
+      className={`${select} w-18`}
+    />
+  );
+}
+
+const MARKS: [Mark, string, LucideIcon][] = [["highlight", "Highlight", Highlighter], ["underline", "Underline", Underline], ["strikeout", "Strike out", Strikethrough]];
+const SHAPES: [Shape, string, LucideIcon][] = [["rectangle", "Rectangle", Square], ["ellipse", "Ellipse", Circle], ["line", "Line", Minus], ["arrow", "Arrow", ArrowUpRight]];
+const ALIGN = [["left", "Align left", AlignLeft], ["center", "Center", AlignCenter], ["right", "Align right", AlignRight]] as const;
+
+type Props = {
+  tool: Tool;
+  looks: Looks;
+  onLooks: (looks: Looks) => void;
+  item?: Item;
+  annotating: boolean;
+  /** `key` joins quick changes of one thing into a single step to undo. */
+  onItem: (item: Item, key?: string) => void;
+  onDuplicate: () => void;
+  onDelete: () => void;
+  onOrder: (front: boolean) => void;
+  onComment: () => void;
+  /** Said instead of the tool's own hint. */
+  hint?: string;
+};
+
+/** What can be changed right now: the selected thing, or how the next one will look. */
+export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, hint }: Props) {
+  /** Changes the selected item, or the look of the next one. */
+  function controls() {
+    const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note" }[tool];
+    const set = (group: keyof Looks) => (change: object) => {
+      if (item) onItem({ ...item, ...change } as Item, `${Object.keys(change)[0]} ${item.id}`);
+      onLooks({ ...looks, [group]: { ...looks[group], ...("family" in change && change.family === "own" ? {} : change) } } as Looks);
+    };
+    if (kind === "text") {
+      const now = item?.kind === "text" ? item : looks.text;
+      const line = item?.kind === "text" ? item.line : undefined;
+      const change = set("text");
+      const plain = now.family === "own" && line ? { family: line.family } : {}; // the PDF's own font has no bold or italic of its own
+      return (
+        <>
+          <select aria-label="Font" title="Font" value={now.family} onChange={(event) => change({ family: event.target.value })} className={select}>
+            {line && <option value="own">Same as the PDF</option>}
+            {(Object.keys(FAMILIES) as Family[]).map((family) => (
+              <option key={family} value={family}>
+                {FAMILIES[family].label}
+              </option>
+            ))}
+          </select>
+          <Numbers label="Text size" value={Math.round(now.size * 10) / 10} min={4} max={400} onChange={(size) => change({ size })} />
+          <IconButton name="Bold" icon={Bold} aria-pressed={now.bold} onClick={() => change({ bold: !now.bold, ...plain })} />
+          <IconButton name="Italic" icon={Italic} aria-pressed={now.italic} onClick={() => change({ italic: !now.italic, ...plain })} />
+          <Divider />
+          {ALIGN.map(([align, name, icon]) => (
+            <IconButton key={align} name={name} icon={icon} aria-pressed={now.align === align} onClick={() => change({ align })} />
+          ))}
+          <Divider />
+          <Colors label="Color" value={now.color} onChange={(color) => change({ color })} />
+        </>
+      );
+    }
+    if (kind === "shape") {
+      const now = item?.kind === "shape" ? item : looks.shape;
+      const change = set("shape");
+      const straight = now.shape === "line" || now.shape === "arrow";
+      return (
+        <>
+          {!item && SHAPES.map(([shape, name, icon]) => <IconButton key={shape} name={name} icon={icon} aria-pressed={now.shape === shape} onClick={() => change({ shape })} />)}
+          {!item && <Divider />}
+          <Colors label="Line" value={now.color} onChange={(color) => change({ color })} />
+          <Numbers label="Line thickness" value={now.thick} min={now.fill && !straight ? 0 : 0.5} max={50} onChange={(thick) => change({ thick })} />
+          {!straight && <Colors label="Fill" value={now.fill} none onChange={(fill) => change({ fill, ...(!fill && !now.thick && { thick: 1 }) })} />}
+        </>
+      );
+    }
+    if (kind === "ink") {
+      const now = item?.kind === "ink" ? item : looks.draw;
+      return (
+        <>
+          <Colors label="Color" value={now.color} onChange={(color) => set("draw")({ color })} />
+          <Numbers label="Line thickness" value={now.thick} min={0.5} max={50} onChange={(thick) => set("draw")({ thick })} />
+        </>
+      );
+    }
+    if (kind === "mark") {
+      const now = item?.kind === "mark" ? item : looks.mark;
+      return (
+        <>
+          {!(item?.kind === "mark" && !item.text) && MARKS.map(([mark, name, icon]) => <IconButton key={mark} name={name} icon={icon} aria-pressed={now.mark === mark} onClick={() => set("mark")({ mark, ...(mark !== "highlight" && now.mark === "highlight" && { color: "#d92d20" }), ...(mark === "highlight" && now.mark !== "highlight" && { color: "#ffe14d" }) })} />)}
+          <Divider />
+          <Colors label="Color" value={now.color} colors={now.mark === "highlight" ? MARKER_COLORS : COLORS.slice(0, 5)} onChange={(color) => set("mark")({ color })} />
+        </>
+      );
+    }
+    if (kind === "note") return <Colors label="Color" value={(item?.kind === "note" ? item : looks.note).color} colors={MARKER_COLORS} onChange={(color) => set("note")({ color })} />;
+    return null;
+  }
+
+  const comment = item && isComment(item, annotating);
+  return (
+    // Buttons here leave the cursor in the text that's being typed.
+    <div data-looks onMouseDown={(event) => !(event.target as Element).closest("input, select") && event.preventDefault()} className="flex min-h-12 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
+      {controls()}
+      {item && (
+        <>
+          <Divider />
+          {comment && (
+            <button type="button" onClick={onComment} className={`${toggle} w-auto gap-1.5 px-2.5 text-sm font-medium`}>
+              <MessageSquare className="size-4.5" aria-hidden />
+              {item.note ? "Edit comment" : "Add comment"}
+            </button>
+          )}
+          {item.kind !== "mark" && <IconButton name="Duplicate" icon={Copy} onClick={onDuplicate} />}
+          {!comment && <IconButton name="Bring to front" icon={BringToFront} onClick={() => onOrder(true)} />}
+          {!comment && <IconButton name="Send to back" icon={SendToBack} onClick={() => onOrder(false)} />}
+          <IconButton name="Delete" icon={Trash2} onClick={onDelete} />
+        </>
+      )}
+      {!item && <p className="shrink-0 px-2 text-sm text-muted">{hint ?? TOOLS.find((one) => one.tool === tool)!.hint}</p>}
+    </div>
+  );
+}

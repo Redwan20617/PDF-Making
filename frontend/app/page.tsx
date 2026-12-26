@@ -33,7 +33,7 @@ const REASONS = [
   { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and checked before you can download it." },
   { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
   { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
-  { icon: Sparkles, title: "Room to go further", text: "A full editor, forms, signatures and saved workflows are planned on the same foundation." },
+  { icon: Sparkles, title: "Room to go further", text: "Forms, signatures and saved workflows are planned on the same foundation." },
   { icon: Bot, title: "Answers with sources", text: "The planned AI assistant will point to the page behind each answer, in English and Bangla." },
 ];
 

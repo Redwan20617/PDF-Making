@@ -1,9 +1,10 @@
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
+import type { DocumentInitParameters } from "pdfjs-dist/types/src/display/api";
 
 let worker: PDFWorker | undefined; // shared, because starting one per file makes long lists slow
 
 /** Opens a PDF for drawing. Browser only. Call close() when done, or its memory is kept. */
-export async function openForDrawing(file: Blob, password?: string) {
+export async function openForDrawing(file: Blob, password?: string, options?: Pick<DocumentInitParameters, "maxImageSize">) {
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = "/pdfjs/pdf.worker.min.mjs";
   worker ??= new pdfjs.PDFWorker();
@@ -15,6 +16,7 @@ export async function openForDrawing(file: Blob, password?: string) {
     cMapUrl: "/pdfjs/cmaps/",
     standardFontDataUrl: "/pdfjs/standard_fonts/",
     iccUrl: "/pdfjs/iccs/",
+    ...options,
   });
   try {
     return { doc: await task.promise, close: () => void task.destroy() };
@@ -24,11 +26,12 @@ export async function openForDrawing(file: Blob, password?: string) {
   }
 }
 
-/** Draws one page, counted from 0. `scaleFor` gets the page's size in points and returns the scale to draw at. */
-export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (width: number, height: number) => number) {
+/** Draws one page, counted from 0. `scaleFor` gets the page's size in points and returns the scale to draw at. `turn` is added to the page's own rotation. */
+export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (width: number, height: number) => number, turn = 0) {
   const page = await doc.getPage(index + 1);
-  const { width, height } = page.getViewport({ scale: 1 });
-  const viewport = page.getViewport({ scale: scaleFor(width, height) });
+  const rotation = (page.rotate + turn) % 360;
+  const { width, height } = page.getViewport({ scale: 1, rotation });
+  const viewport = page.getViewport({ scale: scaleFor(width, height), rotation });
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));
@@ -46,7 +49,7 @@ export async function drawFirstPage(file: Blob, width = 160) {
   }
 }
 
-export type Thumbnails = { get: (index: number) => Promise<string | undefined>; close: () => void };
+export type Thumbnails = { get: (index: number) => Promise<string | undefined>; close: () => void; /** For drawing pages at any size. */ doc?: PDFDocumentProxy };
 
 /** Small pictures of any page, drawn once, one at a time, when asked for. */
 export async function openThumbnails(file: Blob, password?: string, width = 200): Promise<Thumbnails> {
@@ -54,6 +57,7 @@ export async function openThumbnails(file: Blob, password?: string, width = 200)
   const drawn = new Map<number, Promise<string | undefined>>();
   let queue: Promise<unknown> = Promise.resolve();
   return {
+    doc,
     close,
     get(index) {
       const known = drawn.get(index);

@@ -146,9 +146,9 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
   const used = new Set<number>();
   let last = { size: [595, 842] as [number, number], turn: 0 }; // a blank page copies the page before it
   if (pages[0]) last = { size: [pages[0].getWidth(), pages[0].getHeight()], turn: pages[0].getRotation().angle };
-  for (const { page: index, turn = 0 } of refs) {
+  for (const { page: index, turn = 0, size } of refs) {
     if (index === null) {
-      target.addPage(last.size).setRotation(degrees(last.turn));
+      target.addPage(size ?? last.size).setRotation(degrees(size ? turn : last.turn));
       continue;
     }
     const page = pages[index];

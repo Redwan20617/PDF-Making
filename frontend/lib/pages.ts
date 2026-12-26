@@ -1,5 +1,5 @@
 /** One page of a new document: a page of the source (counted from 0), or null for a blank one. */
-export type PageRef = { page: number | null; turn?: number };
+export type PageRef = { page: number | null; turn?: number; /** Only for a blank page. Without it, the page is as large as the one before it. */ size?: [number, number] };
 
 /** True when every page is used exactly once. Only then can bookmarks and form fields be kept. */
 export const keepsEveryPage = (plan: PageRef[], pageCount: number) =>

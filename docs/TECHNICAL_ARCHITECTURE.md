@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 22 of the 29 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 24 of the 31 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF and back.
@@ -16,9 +16,11 @@ Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF 
 | Site | Next.js 16, React 19, TypeScript | As the brief asks. Every page is prerendered. |
 | Styling | Tailwind CSS 4 | Tokens are in `app/globals.css` |
 | PDF editing | `@cantoo/pdf-lib` (MIT) | Maintained fork; the original's last release was in 2021 |
-| PDF previews | `pdfjs-dist` (Apache-2.0) | Served from our own address by `scripts/copy-pdfjs.mjs` |
+| PDF previews | `pdfjs-dist` (Apache-2.0) | Served from our own address by `scripts/copy-assets.mjs` |
 | Drag and drop | `@dnd-kit/core`, `@dnd-kit/sortable` (MIT) | The browser's own drag and drop doesn't work by touch |
 | Bangla letters | Noto Sans Bengali through `@fontsource/noto-sans-bengali` (OFL-1.1) | Watermarks and page numbers look the same on every device. The licence allows commercial use |
+| Fonts in the editor | Arimo, Carlito, Tinos, Cousine, Noto Sans and Serif Bengali through `@expo-google-fonts/*` (MIT and OFL-1.1) | The first four take exactly the same room as Arial, Calibri, Times New Roman and Courier New. The licences allow putting them in a PDF. `scripts/copy-assets.mjs` serves them from our own address, with their licences |
+| Shaping text | `harfbuzzjs` (MIT) | Puts Bangla letters in the right shapes and places, and stores only the letters used. The same engine as in Chrome |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
 | Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
 | Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
@@ -58,7 +60,34 @@ When every page is kept, `arrangePages` edits the original document instead, so 
 
 - **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. Remove the correction when `tests/security.spec.ts` passes without it.
 - **Marks on pages** (`lib/pdf/stamp.ts`). pdf-lib's own `drawText` and `drawImage` copy shared lists of fonts and pictures into every page. Numbering a 600-page file made it 11.3 MB instead of 0.6 MB, so marks are written directly.
-- **Bangla text** is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly.
+- **Bangla text** in watermarks and page numbers is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor writes real text instead, with `lib/pdf/typeset.ts`. The other two could move to that later.
+
+## The editor
+
+PDF Editor and Annotate PDF are one workspace. In the first, additions become part of the page. In the second, they're standard PDF comments that other apps can list and remove.
+
+| File | What it does |
+|---|---|
+| `lib/editor.ts` | What can be on a page, and its geometry |
+| `lib/editing-state.ts` | Steps, undo and redo, without any interface |
+| `lib/type.ts` | Places letters. The screen and the file both use it, so they agree |
+| `lib/pdf/read-page.ts` | Finds the lines on a page, with the font, size, color and place of each letter |
+| `lib/pdf/bangla.ts` | Puts Bangla letters in spoken order, and notices when a PDF holds the wrong ones |
+| `lib/pdf/content.ts` | Finds and removes text commands in a page's contents |
+| `lib/pdf/typeset.ts` | Writes our own fonts into a PDF, with only the letters used |
+| `lib/pdf/edit.ts` | Puts everything together and saves |
+| `components/tools/editor/` | The workspace |
+
+### How words that are in the PDF are changed
+
+1. `read-page.ts` follows the page's drawing commands and joins letters into lines. It remembers which command wrote which letter.
+2. A line is offered only if every part can be written again exactly: known letters, one solid color, a font we understand, and commands that write nothing else. If not, the editor says that the words can't be changed.
+3. On a change, the old commands are taken out and leave a gap of the same width, so nothing else moves.
+4. The new line uses the PDF's own font, with the letters it has anywhere in the file. What wasn't changed keeps its exact spacing. If a letter is missing, or Bangla changes in the middle of a word, the whole line switches to our nearest font and the editor says so. Bangla words are also stored as plain text next to their shapes ("ActualText"), so that other apps can search them.
+
+Two libraries read the same page here: PDF.js says how it looks, and our own code changes the commands. If they don't agree on the number and the letters of the commands, no line is offered.
+
+`harfbuzzjs` can't go through Next.js's bundler, so the browser loads it from `/harfbuzz/` when it's first needed.
 
 ## Browser or server?
 

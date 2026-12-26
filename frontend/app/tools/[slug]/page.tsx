@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { CompressTool } from "@/components/tools/compress-tool";
+import { EditorTool } from "@/components/tools/editor-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
 import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
@@ -48,6 +49,8 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,
   "pdf-to-excel": <PdfToOfficeTool tool="pdf-to-excel" />,
   "pdf-to-powerpoint": <PdfToOfficeTool tool="pdf-to-powerpoint" />,
+  "pdf-editor": <EditorTool />,
+  "annotate-pdf": <EditorTool annotating />,
   "watermark-pdf": <WatermarkTool />,
   "add-page-numbers": <PageNumbersTool />,
   "protect-pdf": <ProtectTool />,
