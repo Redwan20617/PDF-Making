@@ -130,12 +130,14 @@ def test_only_the_largest_pictures_are_made_smaller(tmp_path):
         return data
 
     clear = Image.new("RGBA", (900, 900), (255, 0, 0, 90))
-    cut = samples.picture("blue", (950, 900)).getvalue()[:200]
+    cut = samples.picture("blue", (600, 500)).getvalue()[:200]
+    deep = Image.frombytes("I;16B", (900, 700), b"\x50\x00" * 900 * 700)
     pictures = {
         "logo": samples.picture("green", (100, 50)),
         "photo": saved(Image.new("CMYK", (1000, 800)), "JPEG", dpi=(300, 300)),
         "clear": saved(clear, "PNG"),
-        "scan": saved(Image.new("1", (1200, 1000)), "TIFF"),
+        "scan": saved(Image.new("1", (1200, 1000)), "TIFF", compression="group4"),
+        "deep": saved(deep, "TIFF"),
         "cut": io.BytesIO(cut),
     }
     source = tmp_path / "input"
@@ -150,15 +152,22 @@ def test_only_the_largest_pictures_are_made_smaller(tmp_path):
         assert package.read("ppt/presentation.xml") == b"text"
         after = {name: package.read(f"ppt/media/{name}") for name in pictures}
     assert after["logo"] == pictures["logo"].getvalue() and after["cut"] == cut
-    seen = {name: Image.open(io.BytesIO(after[name])) for name in ("photo", "clear", "scan")}
-    assert {name: (image.format, image.mode) for name, image in seen.items()} == {"photo": ("JPEG", "CMYK"), "clear": ("PNG", "RGBA"), "scan": ("TIFF", "L")}
+    seen = {name: Image.open(io.BytesIO(after[name])) for name in ("photo", "clear", "scan", "deep")}
+    kinds = {"photo": ("JPEG", "CMYK"), "clear": ("PNG", "RGBA"), "scan": ("TIFF", "L"), "deep": ("TIFF", "L")}
+    assert {name: (image.format, image.mode) for name, image in seen.items()} == kinds
     for name, image in seen.items():
         whole = Image.open(pictures[name])
         assert image.width < whole.width and abs(image.width / image.height - whole.width / whole.height) < 0.01
-    with pytest.raises(Refused, match="too_complex"):  # a picture that is cut off, and too large for all the room there is
+    with pytest.raises(Refused, match="too_complex"):  # the one that is cut off takes more than a quarter of this
+        shrink_pictures(source, 3_000_000)
+    with zipfile.ZipFile(source, "w") as package:
+        package.writestr("ppt/media/drawing.emf", b" " * 300_000)
+    assert not shrink_pictures(source, 1_300_000)
+    with pytest.raises(Refused, match="too_complex"):
         shrink_pictures(source, 1_000_000)
     assert abs(seen["photo"].width / seen["photo"].info["dpi"][0] - 1000 / 300) < 0.02  # as wide as it was on paper
     assert seen["clear"].getpixel((0, 0)) == (255, 0, 0, 90)
+    assert seen["deep"].getpixel((0, 0)) == 0x50
 
 
 def test_a_document_cannot_pull_in_other_files(tmp_path, run):

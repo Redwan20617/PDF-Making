@@ -121,7 +121,9 @@ def fit_columns(sheets, output):
 
 def room(image):
     """The memory a picture takes in LibreOffice, in bytes. Measured, with some to spare."""
-    return image.width * image.height * (5 if image.has_transparency_data else 1.5 if image.mode in ("1", "L") else 3)
+    if image.has_transparency_data or image.format == "TIFF":  # it opens every TIFF as if it had transparency
+        return image.width * image.height * 5
+    return image.width * image.height * (1.5 if image.mode in ("1", "L") or image.mode.startswith("I;16") else 3)
 
 
 def shrink_pictures(source, most):
@@ -129,17 +131,22 @@ def shrink_pictures(source, most):
     largest ones smaller until all of them together take at most `most` bytes. Returns whether it had to. `source` is in a new
     format or in LibreOffice's own, whose pictures are separate parts."""
     Image.MAX_IMAGE_PIXELS = None  # the memory limit stops a picture that is too large
+    # One picture can need room for copies of itself, when it's cropped or turned. And a quarter is the tenth of all memory that
+    # `ran_short` can't see: if LibreOffice has no room for a larger one, nobody notices.
+    left, largest = most, most / 4
     sizes = {}
     with zipfile.ZipFile(source) as package:
-        for name in package.namelist():
+        for part in package.infolist():
+            name = part.filename
             if re.match(r"(word|ppt|xl)/media/|Pictures/", name):
                 try:
-                    with package.open(name) as part, Image.open(part) as image:
-                        if image.format in ("JPEG", "MPO", "PNG", "BMP", "GIF", "TIFF", "WEBP") and image.mode in ("1", "L", "LA", "P", "RGB", "RGBA", "CMYK"):
+                    with package.open(name) as data, Image.open(data) as image:
+                        if image.format in ("JPEG", "MPO", "PNG", "BMP", "GIF", "TIFF", "WEBP"):
                             sizes[name] = room(image)
                 except (OSError, ValueError, SyntaxError):
-                    pass  # a drawing, or damaged: LibreOffice decides what to do with it
-    left, largest = most, most / 4  # one picture can need room for copies of itself, when it's cropped or turned
+                    pass  # damaged: LibreOffice decides what to do with it
+                if name not in sizes and part.file_size > largest:  # a drawing with a large picture inside
+                    raise Refused("too_complex")
     for index, size in enumerate(sorted(sizes.values())):  # small ones stay as they are, the rest share what's left
         each = min(largest, left / (len(sizes) - index))
         if size > each:
@@ -152,7 +159,7 @@ def shrink_pictures(source, most):
         try:
             return smaller(data, each) if sizes.get(name, 0) > each else data
         except (OSError, ValueError, SyntaxError):  # damaged further on
-            if sizes[name] > most:  # or LibreOffice had no room for it, and put only the start of it in its copy
+            if sizes[name] > largest:  # or of a rare kind, or LibreOffice had no room for it and put only its start in its copy
                 raise Refused("too_complex") from None
             return data
 
@@ -171,13 +178,18 @@ def smaller(data, most):
         dpi = [(per_inch or 96) * scale for per_inch in image.info.get("dpi", (96, 96))]
         profile = image.info.get("icc_profile")
         image.draft(None, size)
+        if image.mode.startswith("I;16"):  # 16 bits for each shade. The PDF gets 8 in any case
+            if image.has_transparency_data:
+                raise ValueError("Pillow makes this white")
+            image = image.convert("I").point(lambda shade: shade / 256).convert("L")
         if image.has_transparency_data:
             image = image.convert("RGBA")
         elif image.mode in ("1", "P"):  # these can't hold the shades between their colors
             image = image.convert("L" if image.mode == "1" else "RGB")
-        quality = {"quality": 90} if kind in ("JPEG", "WEBP") else {}
+        # The usual compression of a scan can only hold black and white
+        options = {"quality": 90} if kind in ("JPEG", "WEBP") else {"compression": "tiff_lzw"} if kind == "TIFF" else {}
         output = io.BytesIO()
-        image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3).save(output, kind, dpi=dpi, icc_profile=profile, **quality)
+        image.resize(size, Image.Resampling.LANCZOS, reducing_gap=3).save(output, kind, dpi=dpi, icc_profile=profile, **options)
         return output.getvalue()
 
 

@@ -212,7 +212,9 @@ The addresses the browser uses don't change when that happens.
 
 **Damaged, or out of memory?** LibreOffice gives the same answer for both. So a small process outside the fence (`watch_memory` in `sandbox.py`) notes how much memory it took: a damaged file stops at about a third of the limit, and one that ran out reaches at least 98% of it. From 90% the visitor reads "too complex", even if there is a PDF, because pictures can be missing from it.
 
-**Pictures and memory.** LibreOffice keeps pictures open while it works, and leaves out those that don't fit without saying so. Its setting to move them to disk starts after 10 seconds, too late for most conversions, so ours starts at once. That's enough for Word files. PowerPoint and Excel files also need the smaller pictures.
+**Pictures and memory.** LibreOffice keeps pictures open while it works, and leaves out those that don't fit without saying so. Its setting to move them to disk starts after 10 seconds, too late for most conversions, so ours starts at once. That's enough for most Word files, but not for grouped pictures. PowerPoint and Excel files also need the smaller pictures. A TIFF counts 5 bytes for each pixel, even in black and white, because LibreOffice opens it as if it had transparency.
+
+**Why no picture may take more than 10% of the limit.** The check above sees everything from 90%. A single request for more than the last 10% can fail below that, and then nobody notices. So each picture is made smaller than 10%. One that can't be (damaged, of a rare kind, or inside a drawing such as EMF) stops the job with "too complex".
 
 **Ended programs.** LibreOffice starts small helpers and doesn't wait for them. In a container, `tini` clears them away (see the `Dockerfile`). Without it they pile up until no program can start.
 
