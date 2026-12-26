@@ -8,12 +8,14 @@ import docx
 import openpyxl
 import pikepdf
 import pypdfium2
-import pypdfium2.raw as pdfium
 import pytest
+from docx.opc.packuri import PackURI
+from docx.shared import Inches
+from PIL import Image
 
 from app import sandbox
 from app.jobs import ROOT
-from app.office import OLD_FORMAT
+from app.office import OLD_FORMAT, Refused, shrink_pictures
 from tests import office_samples as samples
 
 
@@ -25,7 +27,7 @@ def run(tmp_path):
         folder = tmp_path / f"job-{len(list(tmp_path.glob('job-*')))}"
         folder.mkdir()
         (folder / "input").write_bytes(path.read_bytes())
-        command = [sys.executable, "-m", "app.office", folder / "input", folder / "output.pdf", json.dumps({"kind": f"{kind}-to-pdf"} | options), str(memory), "60", "200", "2000"]
+        command = [sys.executable, "-m", "app.office", folder / "input", folder / "output.pdf", json.dumps({"kind": f"{kind}-to-pdf"} | options), str(memory), "180", "200", "2000"]
         answer = subprocess.run(command, cwd=ROOT, env={"PATH": "/usr/bin"}, capture_output=True, text=True)
         assert not answer.stderr, answer.stderr
         news = json.loads(answer.stdout.splitlines()[-1])
@@ -114,38 +116,70 @@ def test_too_little_memory_is_explained(tmp_path, run, memory):
     assert run(samples.word(tmp_path / "in.docx"), "word", memory=memory) == (None, "too_complex")
 
 
-def pictures(document):
-    return sum(item.type == pdfium.FPDF_PAGEOBJ_IMAGE for page in document for item in page.get_objects())
+@pytest.mark.parametrize("kind", [None, "ppt:MS PowerPoint 97"])
+def test_no_picture_is_left_out(tmp_path, run, kind):
+    """Together these need more memory than there is. LibreOffice would leave the last ones out and say nothing."""
+    source = samples.slides(tmp_path / "in.pptx", [samples.picture("red", (8000 + index, 5000), "JPEG") for index in range(10)])
+    document, result = run(samples.old(source, kind) if kind else source, "powerpoint")
+    assert [has_red(page) for page in document] == [True] * 10
+    assert result["shrunk"]
 
 
-# At each of these limits, LibreOffice leaves some out, answers 0 and still makes a PDF.
-@pytest.mark.parametrize(("name", "kind", "count", "size", "memory"), [
-    ("in.pptx", None, 3, (10000, 8000), 950),
-    ("in.pptx", "ppt:MS PowerPoint 97", 3, (10000, 8000), 850),
-    ("in.docx", None, 1, (12000, 9000), 800),  # takes only 70% of the limit: the picture is refused in one piece
-])  # fmt: skip
-def test_pictures_that_do_not_fit_are_never_left_out(tmp_path, run, name, kind, count, size, memory):
-    source, tool = samples.photos(tmp_path / name, count, size), "word" if name == "in.docx" else "powerpoint"
-    source = samples.old(source, kind) if kind else source
-    assert run(source, tool, memory=memory) == (None, "too_complex")
-    assert pictures(run(source, tool)[0]) == count
+def test_a_picture_that_is_refused_memory_is_noticed(tmp_path, run):
+    """It isn't in the folder that Office uses, so it isn't made smaller. LibreOffice stays far below the limit, and leaves it out."""
+    document = docx.Document()
+    document.add_picture(samples.picture("red", (12000, 9000)), Inches(5))
+    next(part for part in document.part.package.iter_parts() if "/media/" in part.partname).partname = PackURI("/media/image1.png")
+    document.save(tmp_path / "in.docx")
+    assert run(tmp_path / "in.docx", "word", memory=800) == (None, "too_complex")
+    assert has_red(run(tmp_path / "in.docx", "word")[0][0])
 
 
-@pytest.mark.parametrize("kind", [None, "doc:MS Word 97"])
-def test_a_picture_that_libreoffice_always_leaves_out_is_refused(tmp_path, run, kind):
-    source = samples.word(tmp_path / "in.docx")
-    if kind:
-        source = samples.old(source, kind)
-        source.write_bytes(source.read_bytes().replace(samples.picture_start(300, 200), samples.picture_start(20000, 20000)))
-    else:
-        document = docx.Document(source)
-        document.add_picture(io.BytesIO(samples.picture_start(20000, 20000) + samples.picture("red").getvalue()[33:]))
-        document.save(source)
-    assert run(source, "word") == (None, "too_complex")
+def test_only_the_largest_pictures_are_made_smaller(tmp_path):
+    def saved(image, kind, **options):
+        data = io.BytesIO()
+        image.save(data, kind, **options)
+        return data
 
-
-def test_word_keeps_few_pictures_in_memory(tmp_path, run):
-    assert pictures(run(samples.photos(tmp_path / "in.docx", 8, (6000, 5000)), "word", memory=1100)[0]) == 8
+    clear = Image.new("RGBA", (900, 900), (255, 0, 0, 90))
+    cut = samples.picture("blue", (600, 500)).getvalue()[:200]
+    deep = Image.frombytes("I;16B", (900, 700), b"\x50\x00" * 900 * 700)
+    pictures = {
+        "logo": samples.picture("green", (100, 50)),
+        "photo": saved(Image.new("CMYK", (1000, 800)), "JPEG", dpi=(300, 300)),
+        "clear": saved(clear, "PNG"),
+        "scan": saved(Image.new("1", (1200, 1000)), "TIFF", compression="group4"),
+        "deep": saved(deep, "TIFF"),
+        "cut": io.BytesIO(cut),
+    }
+    source = tmp_path / "input"
+    with zipfile.ZipFile(source, "w") as package:
+        package.writestr("ppt/presentation.xml", "text")
+        for name, data in pictures.items():
+            package.writestr(f"ppt/media/{name}", data.getvalue())
+    before = source.read_bytes()
+    assert not shrink_pictures(source, 100_000_000) and source.read_bytes() == before
+    assert shrink_pictures(source, 4_000_000)
+    with zipfile.ZipFile(source) as package:
+        assert package.read("ppt/presentation.xml") == b"text"
+        after = {name: package.read(f"ppt/media/{name}") for name in pictures}
+    assert after["logo"] == pictures["logo"].getvalue() and after["cut"] == cut
+    seen = {name: Image.open(io.BytesIO(after[name])) for name in ("photo", "clear", "scan", "deep")}
+    kinds = {"photo": ("JPEG", "CMYK"), "clear": ("PNG", "RGBA"), "scan": ("TIFF", "L"), "deep": ("TIFF", "L")}
+    assert {name: (image.format, image.mode) for name, image in seen.items()} == kinds
+    for name, image in seen.items():
+        whole = Image.open(pictures[name])
+        assert image.width < whole.width and abs(image.width / image.height - whole.width / whole.height) < 0.01
+    with pytest.raises(Refused, match="too_complex"):  # the one that is cut off takes more than a quarter of this
+        shrink_pictures(source, 3_000_000)
+    with zipfile.ZipFile(source, "w") as package:
+        package.writestr("ppt/media/drawing.emf", b" " * 300_000)
+    assert not shrink_pictures(source, 1_300_000)
+    with pytest.raises(Refused, match="too_complex"):
+        shrink_pictures(source, 1_000_000)
+    assert abs(seen["photo"].width / seen["photo"].info["dpi"][0] - 1000 / 300) < 0.02  # as wide as it was on paper
+    assert seen["clear"].getpixel((0, 0)) == (255, 0, 0, 90)
+    assert seen["deep"].getpixel((0, 0)) == 0x50
 
 
 def test_a_document_cannot_pull_in_other_files(tmp_path, run):

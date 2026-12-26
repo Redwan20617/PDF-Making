@@ -20,6 +20,7 @@ from .compress import open_pdf
 from .layout import Layout
 from .office import convert
 from .reader import Page, open_document, readable
+from .sandbox import watch_memory
 from .worker import Refused, main, say
 
 # What LibreOffice calls each kind, to read it and to draw it.
@@ -130,4 +131,5 @@ def draw(file, kind):
 
 
 if __name__ == "__main__":
+    watch_memory()  # so that a preview with missing pictures isn't shown
     main(from_pdf, sockets="/tmp")

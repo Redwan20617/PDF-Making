@@ -205,13 +205,18 @@ The addresses the browser uses don't change when that happens.
 
 1. Check what the file really is from its contents, not its name, and that it isn't locked or a disguised bomb.
 2. Start LibreOffice in the file's own folder, with macros and links off, and tell it which format to read. It answers "done" even when it failed, so the program looks for the new file.
-3. For "fit all columns", save the workbook in LibreOffice's own format first, set each sheet to one page wide, and convert that.
-4. Open the PDF, count its pages and draw the first one.
-5. Compare the fonts that the document names with the ones we have, and report the missing ones.
+3. Add up the memory that the pictures need. If it's more than 40% of the limit, make the largest ones smaller first. In an old file (DOC, XLS, PPT) they can't be reached, so LibreOffice first saves a copy in its own format; the PDF is made from that copy only if its pictures had to shrink.
+4. For "fit all columns", save the workbook in LibreOffice's own format first, set each sheet to one page wide, and convert that.
+5. Open the PDF, count its pages and draw the first one.
+6. Compare the fonts that the document names with the ones we have, and report the missing ones.
 
-**Damaged, or out of memory?** LibreOffice gives the same answer for both. So a small process outside the fence (`watch_memory` in `sandbox.py`) notes how much memory it took: a damaged file stops at about a third of the limit, and one that ran out reaches at least 98% of it. From 90% the visitor reads "too complex".
+**Damaged, or out of memory?** LibreOffice gives the same answer for both. So a small process outside the fence (`watch_memory` in `sandbox.py`) notes how much memory it took: a damaged file stops at about a third of the limit, and one that ran out reaches at least 98% of it. From 90% the visitor reads "too complex", even if there is a PDF, because pictures can be missing from it. That can't show one large request that was refused: a file lost its picture at 52% of the limit. So LibreOffice also runs with `libmemusage.so`, a part of Ubuntu's C library that counts how often a program asked for memory and got none. Anything but 0 means "too complex" too, and so does a missing count.
 
-**No picture is left out in silence.** When LibreOffice has no memory for a picture, it leaves it out and answers "done". The memory it took doesn't show this: complete files reached 98% of the limit, and one that lost its picture only 68%. So it runs with `libmemusage.so`, a part of Ubuntu's C library that counts how often a program asked for memory and got none. Anything but 0 means "too complex", and so does a missing count. LibreOffice also leaves out any picture of 1 GB or more unpacked (about 358 million pixels in color), without asking for memory, so `left_out` in `office.py` looks for those first. Word files keep few pictures in memory at a time. Presentations keep all of them: 25 phone photos fit in 1536 MB, and 30 don't.
+**Pictures and memory.** LibreOffice keeps pictures open while it works, and leaves out those that don't fit without saying so. Its setting to move them to disk starts after 10 seconds, too late for most conversions, so ours starts at once. That's enough for most Word files, but not for grouped pictures. PowerPoint and Excel files also need the smaller pictures. A TIFF counts 5 bytes for each pixel, even in black and white, because LibreOffice opens it as if it had transparency.
+
+**Why no picture may take more than 10% of the limit.** The check above sees everything from 90%. A single request for more than the last 10% can fail below that, and then nobody notices. So each picture is made smaller than 10%. One that can't be (damaged, of a rare kind, or inside a drawing such as EMF) stops the job with "too complex".
+
+**Ended programs.** LibreOffice starts small helpers and doesn't wait for them. In a container, `tini` clears them away (see the `Dockerfile`). Without it they pile up until no program can start.
 
 **Fonts decide the quality.** Without `fonts.conf`, a space after a Bangla word came from an Arabic font with tall lines, and a 415-page document became 633 pages. With it, 424. LibreOffice's setting to disable "active content" also removes every chart, so it stays off; the file fence and the missing network do that job instead.
 
