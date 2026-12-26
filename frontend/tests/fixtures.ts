@@ -6,10 +6,10 @@ import { expect, test as base, type Locator, type Page } from "@playwright/test"
 /** Every test fails if the page contacts another server, or sends anything to its own without `test.use({ uploads: true })`. */
 export const test = base.extend<{ uploads: boolean }>({
   uploads: [false, { option: true }],
-  page: async ({ page, uploads }, use) => {
+  page: async ({ page, uploads, baseURL }, use) => {
     const sent: string[] = [];
     page.on("request", (request) => {
-      const local = /^(blob|data):/.test(request.url()) || new URL(request.url()).host === "localhost:3100";
+      const local = /^(blob|data):/.test(request.url()) || new URL(request.url()).origin === baseURL;
       if (local && uploads && new URL(request.url()).pathname.startsWith("/api/v1/jobs/")) return;
       if (!local || request.postDataBuffer() || !["GET", "HEAD"].includes(request.method())) sent.push(`${request.method()} ${request.url()}`);
     });

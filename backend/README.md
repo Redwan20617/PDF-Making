@@ -59,8 +59,10 @@ All limits are environment variables with defaults in `app/settings.py`: file si
 
 ## Before it's open to the public
 
-- **Keep it away from the internet, in both directions.** Only the site should reach it, and it should reach nothing. `compose.yaml` does this with an internal network. Do the same at your host.
-- **Put one trusted proxy in front of the site,** such as your host's load balancer, that adds the visitor's address to `X-Forwarded-For`. Without it, visitors can invent an address and avoid the limits for each visitor. The limit on all visitors together still holds.
+[`docs/GO_LIVE.md`](../docs/GO_LIVE.md) puts the whole site on one server, and takes care of the first two points and the monthly rebuild. For any other setup:
+
+- **Keep it away from the internet, in both directions.** Only the site should reach it, and it should reach nothing, not even the machine it runs on. `compose.yaml` does this with an isolated network.
+- **Put one trusted proxy in front of the site** that adds the visitor's address to `X-Forwarded-For`. Without it, visitors can invent an address and avoid the limits for each visitor. The limit on all visitors together still holds.
 - **Set `FORWARDED_ALLOW_IPS`** to the site's address if anything other than the site can reach this server. The container trusts everyone, because only the site can reach it there.
 - **Check the log when it starts.** It must not say that this machine can't keep a hostile file away from other visitors' files. The host needs Linux 5.13 or newer with Landlock.
 - **Rebuild the container every month,** with `docker compose build --pull --no-cache api`, to get security fixes for LibreOffice and Tesseract.

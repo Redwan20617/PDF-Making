@@ -96,7 +96,7 @@ Batch processing, workflow builder, developer API, teams, signatures and signatu
 
 ## Phase 9: production readiness
 
-Security audit, load testing, monitoring, backups with a restore test, deployment, legal pages.
+Security audit, load testing, monitoring, backups with a restore test, deployment, legal pages. The setup for one public server is done, see [GO_LIVE.md](GO_LIVE.md).
 
 ## How the brief's tool list maps to 79 pages
 

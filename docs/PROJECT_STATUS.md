@@ -9,9 +9,21 @@ Last updated: 26 December 2026
 | 2. Core PDF tools | Done. All 12 priority tools work |
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
 | 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
-| 5 to 9 | Not started |
+| 5 to 8 | Not started |
+| 9. Production readiness | Started: the setup for a public server is ready. No server is rented yet |
 
 48 tools are live. Twelve of them need our server, and the server needs hosting before the public can use them.
+
+## Going live: the setup is ready
+
+- **One rented server runs everything.** It installs itself from one text that's pasted while ordering it (`server-setup.sh`). [GO_LIVE.md](GO_LIVE.md) explains each step.
+- **HTTPS** arrives and renews by itself. `www` leads to the main address.
+- **Closed a gap:** the program that opens visitors' files couldn't reach the internet, but it could reach the machine it runs on. Now it can't.
+- **Closed another:** the site's own port was open to everyone, which let a visitor invent an address and avoid the limits.
+- **Once a month** the server builds itself again with the latest security fixes.
+- **Tested** in the real containers, over HTTPS: 26 browser tests, invented addresses, and attempts to get out of the server. The setup text was tried with stand-ins for the parts that need a real server. It hasn't run on a rented server yet.
+- **Files created:** `server-setup.sh`, `docs/GO_LIVE.md`. **Database and API changes:** none.
+- **Still needed:** a domain name, a server, a contact address, and a privacy policy and terms that a lawyer has read.
 
 ## Phase 0: audit
 
@@ -310,7 +322,7 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. The twelve server tools need a host that runs containers, which costs money each month.
+- Not deployed anywhere. That needs a rented server, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

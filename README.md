@@ -42,3 +42,4 @@ Copy `frontend/.env.example` to `frontend/.env.local`. `NEXT_PUBLIC_SITE_URL` mu
 | [DATABASE_SCHEMA](docs/DATABASE_SCHEMA.md) | Proposed tables (no database exists yet) |
 | [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) | The API that our server tools use, and the plan for the rest |
 | [SECURITY_CHECKLIST](docs/SECURITY_CHECKLIST.md) | Security work, done and outstanding |
+| [GO_LIVE](docs/GO_LIVE.md) | How to put the site on the internet, step by step |

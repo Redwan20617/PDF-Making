@@ -6,14 +6,14 @@ Twelve tools send files to a server: Compress PDF, Word, Excel and PowerPoint to
 
 | # | Item | State |
 |---|---|---|
-| 1 | HTTPS everywhere | At deployment |
+| 1 | HTTPS everywhere | **Ready.** The live setup in `docs/GO_LIVE.md` gets its own certificate, sends every visitor to HTTPS, and tells browsers to stay there |
 | 2 | Secure authentication | Phase 6 |
 | 3 | Role-based access control | Phase 6 |
 | 4 | File signature validation | **Done** in the browser and on the server |
 | 5 | Upload size limits | **Done.** 200 MB in the browser, 100 MB on the server, plus a file or page count for each tool |
 | 6 | File type restrictions | **Done** in the browser and on the server |
 | 7 | Malware scanning | Not done, and not needed while a file only goes back to the visitor who sent it. Needed before files can be shared or stored (Phase 6) |
-| 8 | Rate limiting | **Done,** for each address and for the whole server. Needs a trusted proxy at deployment, see `backend/README.md` |
+| 8 | Rate limiting | **Done,** for each address and for the whole server. The live setup passes on the real address: of 70 uploads that each claimed another address, 10 were refused, as they should be |
 | 9 | Secure temporary storage | **Done.** Private folders with random names. Disk encryption depends on the host |
 | 10 | Private file permissions | **Done.** Every job has its own secret key |
 | 11 | Short-lived signed download links | **Not used.** There are no links: a download needs the job's key, sent in a header, so it can't leak through an address |
@@ -73,7 +73,8 @@ Twelve tools send files to a server: Compress PDF, Word, Excel and PowerPoint to
 - [x] Test that one visitor can't read another's file or job
 - [x] Keep document contents and file names out of logs
 - [x] Delete files on a schedule, and test that it happens
-- [ ] Hosting with HTTPS, a trusted proxy and a private network, as described in `backend/README.md`
+- [x] A setup with HTTPS, a trusted proxy, and a server that can reach neither the internet nor the machine it runs on (`docs/GO_LIVE.md`)
+- [ ] A host that runs it, checked as that guide says
 - [ ] A privacy policy that a lawyer has read. The page on the site describes what happens, but isn't a policy
 
 ## Before Office conversion opens
