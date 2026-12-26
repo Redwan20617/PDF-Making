@@ -12,6 +12,7 @@ from pathlib import Path
 import pikepdf
 import pypdfium2
 
+from .sandbox import ran_short, watch_memory
 from .worker import Refused, main, say
 
 LIBREOFFICE = "/usr/lib/libreoffice/program/soffice.bin"
@@ -81,8 +82,8 @@ def convert(source, read_as, write_as, ending, seconds=None):
         if code != 81:  # it asks to be started again after it has made its profile
             break
     result = folder / "converted" / f"{source.stem}.{ending}"
-    if not result.exists():  # it also answers 0 when it couldn't read the file
-        raise Refused("document_damaged" if code == 0 else "too_complex")
+    if not result.exists():  # it also answers 0 when it couldn't read the file, and often when it had too little memory to
+        raise Refused("document_damaged" if code == 0 and not ran_short() else "too_complex")
     return result
 
 
@@ -148,4 +149,5 @@ def to_pdf(source, output, options, max_pages):
 
 
 if __name__ == "__main__":
+    watch_memory()
     main(to_pdf, sockets="/tmp")

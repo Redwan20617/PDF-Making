@@ -107,8 +107,9 @@ def test_unusable_files_are_explained(tmp_path, run):
         assert run(tmp_path / "bad", kind) == (None, code)
 
 
-def test_too_little_memory_is_explained(tmp_path, run):
-    assert run(samples.word(tmp_path / "in.docx"), "word", memory=300) == (None, "too_complex")
+@pytest.mark.parametrize("memory", [260, 300, 380, 420])  # LibreOffice crashes at some, and at others says it can't load the file
+def test_too_little_memory_is_explained(tmp_path, run, memory):
+    assert run(samples.word(tmp_path / "in.docx"), "word", memory=memory) == (None, "too_complex")
 
 
 def test_a_document_cannot_pull_in_other_files(tmp_path, run):

@@ -1,11 +1,17 @@
+import atexit
+import contextlib
 import ctypes
+import mmap
 import os
+import re
 import resource
+import select
 import struct
 import sys
 from pathlib import Path
 
 HERE = Path(__file__).parent
+MOST_MEMORY = mmap.mmap(-1, 8)  # in KB. watch_memory writes it from another process
 # What the programs that open files may read: programs, their settings, and fonts. Nothing that belongs to a visitor.
 READABLE = ["/usr", "/lib", "/lib64", "/bin", "/etc/fonts", "/etc/libreoffice", "/etc/ld.so.cache", "/var/cache/fontconfig", "/var/spool/libreoffice", sys.prefix, sys.base_prefix, HERE]
 
@@ -66,3 +72,29 @@ def fence(folder, sockets=None):
     libc.prctl(38, 1, 0, 0, 0)  # no new privileges, which the fence requires
     call(446, rules, 0)
     os.close(rules)
+
+
+def watch_memory():
+    """Starts a process that notes the most memory any program we start has taken. Call it before `restrict`: the fence
+    hides that from this process, and from whatever a hostile file could do to it."""
+    parent, (ended, running) = os.getpid(), os.pipe()
+    if watcher := os.fork():
+        atexit.register(lambda: (os.close(running), os.waitpid(watcher, 0)))
+        return
+    try:
+        os.close(running)
+        os.close(1)  # jobs.py reads this until everyone has closed it
+        most = 0
+        while not select.select([ended], [], [], 0.05)[0]:  # it closes when the parent ends, however that happens
+            for program in Path(f"/proc/{parent}/task/{parent}/children").read_text().split():
+                with contextlib.suppress(OSError):  # it has just ended
+                    taken = re.search(r"VmPeak:\s+(\d+)", Path(f"/proc/{program}/status").read_text())
+                    most = max(most, int(taken[1]) if taken and int(program) != os.getpid() else 0)
+            MOST_MEMORY[:] = most.to_bytes(8, "little")
+    finally:
+        os._exit(0)
+
+
+def ran_short():
+    """Whether a program we started came close to the memory limit. Only known after `watch_memory`."""
+    return int.from_bytes(MOST_MEMORY[:], "little") * 1024 > 0.9 * resource.getrlimit(resource.RLIMIT_AS)[0]

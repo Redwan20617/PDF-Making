@@ -146,7 +146,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 
 `npm test`: 240 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 80 passed. One of them (too little memory in Office to PDF) failed in 3 of 24 runs on a busy machine. See the limitations.
+Server tests (`pytest` in `backend/`): 83 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
 Checked separately, on a cloud machine:
 
@@ -212,7 +212,8 @@ Checked separately, on a cloud machine:
 - Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
-- When the server runs short of memory during Office to PDF, it sometimes says that the file is damaged instead of too complex.
+- **Office to PDF can lose pictures without saying so.** When a file's pictures need more memory than one job may use, LibreOffice leaves some out. A presentation with 45 phone photos (21 MB) lost 18. One with 20 photos was complete.
+- **The server's container fills up with ended programs.** Each Office conversion leaves 5, and `compose.yaml` allows 100 programs in all, so by that count it would stop working after about 20 conversions (measured outside Docker). Fix this before the server goes live.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.

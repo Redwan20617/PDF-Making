@@ -209,6 +209,8 @@ The addresses the browser uses don't change when that happens.
 4. Open the PDF, count its pages and draw the first one.
 5. Compare the fonts that the document names with the ones we have, and report the missing ones.
 
+**Damaged, or out of memory?** LibreOffice gives the same answer for both. So a small process outside the fence (`watch_memory` in `sandbox.py`) notes how much memory it took: a damaged file stops at about a third of the limit, and one that ran out reaches at least 98% of it. From 90% the visitor reads "too complex".
+
 **Fonts decide the quality.** Without `fonts.conf`, a space after a Bangla word came from an Arabic font with tall lines, and a 415-page document became 633 pages. With it, 424. LibreOffice's setting to disable "active content" also removes every chart, so it stays off; the file fence and the missing network do that job instead.
 
 ### How a PDF becomes an Office file
