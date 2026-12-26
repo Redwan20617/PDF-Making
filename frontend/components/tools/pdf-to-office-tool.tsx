@@ -41,7 +41,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   const { name, ending, unit } = TYPES[tool];
   const list = useFileList(PDFS);
   const runner = useJob();
-  const [options, setOptions] = useState<Omit<ToOfficeOptions, "pages">>({ text: false, sheets: "one" });
+  const [options, setOptions] = useState<SheetOptions>({ text: false, sheets: "one" });
   const [typed, setTyped] = useState<Record<number, string>>({});
   const [made, setMade] = useState<Made>();
   const { items, broken, ready } = list;
@@ -95,24 +95,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
     <FileList list={list} describe={({ pages }) => plural(pages, "page")}>
       {tool === "pdf-to-excel" && (
         <div className="grid gap-4 sm:grid-cols-2">
-          <Select
-            label="What to take"
-            hint={options.text ? "Everything that's written on the pages, in order." : "Text outside tables is left out."}
-            value={String(options.text)}
-            onChange={(event) => setOptions({ ...options, text: event.target.value === "true" })}
-          >
-            <option value="false">Only the tables</option>
-            <option value="true">Tables and text</option>
-          </Select>
-          <Select
-            label="Sheets"
-            hint={options.sheets === "one" ? "Tables from all pages under each other." : "Sheets are named after the pages."}
-            value={options.sheets}
-            onChange={(event) => setOptions({ ...options, sheets: event.target.value as "one" | "pages" })}
-          >
-            <option value="one">Everything on one sheet</option>
-            <option value="pages">A sheet for each page</option>
-          </Select>
+          <ExcelOptions options={options} onChange={setOptions} />
         </div>
       )}
       {one?.info && count > 1 && (
@@ -134,6 +117,32 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
     </FileList>
   );
   return items.length ? <Panel>{content}</Panel> : content;
+}
+
+type SheetOptions = Omit<ToOfficeOptions, "pages">;
+export function ExcelOptions({ options, onChange }: { options: SheetOptions; onChange: (options: SheetOptions) => void }) {
+  return (
+    <>
+      <Select
+        label="What to take"
+        hint={options.text ? "Everything that's written on the pages, in order." : "Text outside tables is left out."}
+        value={String(options.text)}
+        onChange={(event) => onChange({ ...options, text: event.target.value === "true" })}
+      >
+        <option value="false">Only the tables</option>
+        <option value="true">Tables and text</option>
+      </Select>
+      <Select
+        label="Sheets"
+        hint={options.sheets === "one" ? "Tables from all pages under each other." : "Sheets are named after the pages."}
+        value={options.sheets}
+        onChange={(event) => onChange({ ...options, sheets: event.target.value as "one" | "pages" })}
+      >
+        <option value="one">Everything on one sheet</option>
+        <option value="pages">A sheet for each page</option>
+      </Select>
+    </>
+  );
 }
 
 /** Everything the visitor should check, because it couldn't be carried over as it was. */

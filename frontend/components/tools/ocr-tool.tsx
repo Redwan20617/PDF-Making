@@ -1,104 +1,49 @@
 "use client";
 import { Download } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
-import { baseName, formatBytes, plural } from "@/lib/format";
-import { SERVER } from "@/lib/limits";
-import { readScan, type OcrOptions, type Reading } from "@/lib/ocr";
+import { plural } from "@/lib/format";
+import { readScan, type Reading } from "@/lib/ocr";
 import { formatRanges } from "@/lib/pages";
-import { PdfError } from "@/lib/pdf/error";
 import { Comparison } from "./comparison";
-import { FileList, useFileList, type Kind } from "./file-list";
-import { IMAGES } from "./images-to-pdf-tool";
-import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
-import { openLater, pageChoice, PageGrid, PagesField } from "./page-grid";
 import { CopyText, wholeText } from "./read-text";
+import { PICTURES, ScanForm } from "./scan-form";
 
-const MOST = SERVER.ocrPages;
-const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
-
-type Info = { pages: number; detail: string };
-const PICTURES: Kind<Info> = {
-  ...IMAGES,
-  name: "photos and screenshots (JPG, PNG)",
-  max: MOST,
-  place: "They're uploaded to our server when you press Read text, and deleted as soon as you have the result.",
-  async read(file) {
-    const { width, height } = await IMAGES.read(file);
-    return { pages: 1, detail: `${width} × ${height}` };
-  },
-  picture: (file) => IMAGES.picture!(file, { width: 0, height: 0 }),
-};
-const SCANS: Kind<Info> = {
-  ...PICTURES,
-  name: "scans and photos (PDF, JPG, PNG)",
-  accept: `.pdf,application/pdf,${IMAGES.accept}`,
-  matches: (file) => isPdf(file) || IMAGES.matches(file),
-  async read(file) {
-    if (!isPdf(file)) return PICTURES.read(file);
-    if (file.size > SERVER.uploadBytes) throw new PdfError(`This file is larger than ${formatBytes(SERVER.uploadBytes)}, the most this tool can handle.`);
-    const { pages } = await (await import("@/lib/pdf/document")).inspectPdf(file);
-    return { pages, detail: plural(pages, "page") };
-  },
-  picture: async (file, info) => (isPdf(file) ? (await import("@/lib/pdf/preview")).drawFirstPage(file) : PICTURES.picture!(file, info)),
-};
-
-const LANGUAGES: Record<OcrOptions["language"], { name: string; hint: string }> = {
-  both: { name: "Bangla and English", hint: "Also works for pages with only one of them." },
-  bangla: { name: "Only Bangla", hint: "Makes slightly fewer mistakes, but English words come out wrong." },
-  english: { name: "Only English", hint: "Bangla comes out wrong." },
-};
-
-type Made = Reading & { texts: string[]; pdf: Blob; pages: number };
+type Made = Reading & { texts: string[]; pdf: Blob; pages: number; name: string };
 
 /** `textOnly`: the visitor wants the words, not a new PDF. */
 export function OcrTool({ textOnly }: { textOnly?: boolean }) {
-  const list = useFileList(textOnly ? PICTURES : SCANS);
-  const runner = useJob();
-  const [language, setLanguage] = useState<OcrOptions["language"]>("both");
   const [again, setAgain] = useState(false);
-  const [typed, setTyped] = useState<Record<number, string>>({});
   const [made, setMade] = useState<Made>();
-  const { items, broken, ready } = list;
-
-  // Either one PDF, whose pages can be chosen, or pictures that become the pages of one new PDF.
-  const pdf = items.find(({ file }) => isPdf(file));
-  const mixed = !!pdf && items.length > 1;
-  const count = pdf?.info?.pages ?? 0;
-  const choice = pageChoice(count, (pdf && typed[pdf.id]) ?? (count === 1 ? "1" : `1-${Math.min(count, MOST)}`), (text) => pdf && setTyped({ ...typed, [pdf.id]: text }));
-  const pages = [...choice.pages].sort((a, b) => a - b);
-  const thumbnails = useMemo(() => pdf && openLater(pdf.file), [pdf?.file]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => thumbnails?.close(), [thumbnails]);
-  const name = items.length ? baseName(items[0].file.name) : "";
-
-  const read = () =>
-    runner.run(async (work) => {
-      setMade(undefined);
-      let file = pdf?.file;
-      if (!file) {
-        const { blob } = await (await import("@/lib/pdf/from-images")).imagesToPdf(items.map(({ file }) => file), { size: "a4", margin: 0 }, work);
-        if (blob.size > SERVER.uploadBytes) throw new PdfError(`These pictures are larger than ${formatBytes(SERVER.uploadBytes)} together, the most this tool can handle. Read fewer at a time.`);
-        file = new File([blob], "pictures.pdf", { type: blob.type });
-      }
-      const { blob, ...result } = await readScan(file, { language, again, pages: pdf ? formatRanges(pages).replaceAll(" ", "") : "" }, work);
-      const made = { ...result, pdf: blob, pages: pdf ? count : items.length };
-      setMade(made);
-      const detail = `${plural(made.read.length, pdf ? "page" : "picture")} read`;
-      return {
-        outputs: [textOnly ? { name: `${name}.txt`, blob: new Blob([wholeText(made)], { type: "text/plain" }), detail } : { name: `${name}-searchable.pdf`, blob, detail }],
-        note: <Notes made={made} />,
-      };
-    });
-
-  const view = (
-    <JobView
-      runner={runner}
+  return (
+    <ScanForm
+      kind={textOnly ? PICTURES : undefined}
       title={textOnly ? "Your text is ready" : "Your searchable PDF is ready"}
-      backLabel="Change file or options"
-      onStartOver={() => {
-        list.clear();
-        runner.reset();
+      action="Read text"
+      options={(hasPdf) =>
+        hasPdf && (
+      <Select
+        label="Scans that already have text"
+        hint={again ? "Replaces the text that a scanner stored." : "Choose to read them again if searching or copying gives wrong words."}
+        value={String(again)}
+        onChange={(event) => setAgain(event.target.value === "true")}
+      >
+        <option value="false">Leave them as they are</option>
+        <option value="true">Read them again</option>
+      </Select>
+        )
+      }
+      work={async ({ file, name, language, pages, count, unit }, options) => {
+        setMade(undefined);
+        const { blob, ...result } = await readScan(file, { language, again, pages }, options);
+        const made = { ...result, pdf: blob, pages: count, name };
+        setMade(made);
+        const detail = `${plural(made.read.length, unit)} read`;
+        return {
+          outputs: [textOnly ? { name: `${name}.txt`, blob: new Blob([wholeText(made)], { type: "text/plain" }), detail } : { name: `${name}-searchable.pdf`, blob, detail }],
+          note: <Notes made={made} />,
+        };
       }}
     >
       {made && (
@@ -107,7 +52,7 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
           <div className="flex flex-wrap justify-end gap-2">
             <CopyText made={made} />
             {!textOnly && (
-              <Button variant="secondary" onClick={() => save(`${name}.txt`, wholeText(made))}>
+              <Button variant="secondary" onClick={() => save(`${made.name}.txt`, wholeText(made))}>
                 <Download className="size-4" aria-hidden />
                 Download as text
               </Button>
@@ -115,57 +60,8 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
           </div>
         </>
       )}
-    </JobView>
+    </ScanForm>
   );
-  if (isBusyOrDone(runner)) return <Panel>{view}</Panel>;
-
-  const tooMany = pages.length > MOST;
-  const content = (
-    <FileList list={list} describe={({ detail }) => detail}>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Select label="Language" hint={LANGUAGES[language].hint} value={language} onChange={(event) => setLanguage(event.target.value as OcrOptions["language"])}>
-          {Object.entries(LANGUAGES).map(([key, { name }]) => (
-            <option key={key} value={key}>
-              {name}
-            </option>
-          ))}
-        </Select>
-        {pdf && (
-          <Select
-            label="Scans that already have text"
-            hint={again ? "Replaces the text that a scanner stored." : "Choose to read them again if searching or copying gives wrong words."}
-            value={String(again)}
-            onChange={(event) => setAgain(event.target.value === "true")}
-          >
-            <option value="false">Leave them as they are</option>
-            <option value="true">Read them again</option>
-          </Select>
-        )}
-      </div>
-      {!mixed && count > 1 && (
-        <>
-          <PagesField label="Pages" hint={count > MOST ? `Up to ${MOST} at a time. Type page numbers, or select pages below.` : "Type page numbers, or select pages below."} choice={choice} />
-          <PageGrid count={count} thumbnails={thumbnails} onToggle={choice.toggle} look={(page) => ({ tone: choice.has(page) ? "brand" : "plain" })} />
-        </>
-      )}
-      {view}
-      <ActionBar>
-        <p className="text-sm text-muted sm:self-center" aria-live="polite">
-          {mixed
-            ? "Choose one PDF, or only pictures."
-            : tooMany
-              ? `Choose up to ${MOST} pages at a time.`
-              : pdf?.info && !pages.length
-                ? "No pages selected."
-                : `Uploads ${items.length === 1 ? "your file" : "your files"} to our server, then deletes ${items.length === 1 ? "it" : "them"}.`}
-        </p>
-        <Button size="lg" onClick={read} disabled={!ready || mixed || (!!pdf && !pages.length) || tooMany}>
-          {!ready && !broken ? "Checking files" : "Read text"}
-        </Button>
-      </ActionBar>
-    </FileList>
-  );
-  return items.length ? <Panel>{content}</Panel> : content;
 }
 
 function save(name: string, text: string) {

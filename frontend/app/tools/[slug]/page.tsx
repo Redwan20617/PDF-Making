@@ -24,6 +24,7 @@ import { PdfToOfficeTool } from "@/components/tools/pdf-to-office-tool";
 import { PdfToTextTool } from "@/components/tools/pdf-to-text-tool";
 import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
 import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
+import { ScanToOfficeTool } from "@/components/tools/scan-to-office-tool";
 import { SplitTool } from "@/components/tools/split-tool";
 import { StampTool } from "@/components/tools/stamp-tool";
 import { WatermarkTool } from "@/components/tools/watermark-tool";
@@ -62,6 +63,8 @@ const WORKSPACES: Record<string, ReactNode> = {
   "ocr-pdf": <OcrTool />,
   "bangla-ocr": <OcrTool />,
   "image-to-text": <OcrTool textOnly />,
+  "scanned-pdf-to-word": <ScanToOfficeTool tool="scanned-pdf-to-word" />,
+  "scanned-pdf-to-excel": <ScanToOfficeTool tool="scanned-pdf-to-excel" />,
   "pdf-editor": <EditorTool />,
   "annotate-pdf": <EditorTool annotating />,
   "create-pdf-form": <CreateFormTool />,

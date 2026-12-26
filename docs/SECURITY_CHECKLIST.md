@@ -1,6 +1,6 @@
 # Security checklist
 
-Ten tools send files to a server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and OCR PDF, Bangla OCR and Image to Text. There are no accounts. Each item must be done before the feature that needs it opens.
+Twelve tools send files to a server: Compress PDF, Word, Excel and PowerPoint to PDF and back, OCR PDF, Bangla OCR and Image to Text, and Scanned PDF to Word and Excel. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 

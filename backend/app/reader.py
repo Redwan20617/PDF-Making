@@ -155,6 +155,8 @@ def color_of(call, thing):
 class Page:
     """Everything on one page."""
 
+    labels = 400  # the most letters that can belong to a drawing. More is text with a drawing behind it
+
     def __init__(self, document, index):
         self.document, self.index = document, index
         self.page = document[index]

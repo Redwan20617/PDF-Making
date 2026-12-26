@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
-import type { Page } from "@playwright/test";
 import { PDFDocument } from "@cantoo/pdf-lib";
-import { act, choose, deleted, download, expect, makePdf, pageTexts, test } from "./fixtures";
+import { act, choose, deleted, download, expect, makePdf, pageTexts, photo, test } from "./fixtures";
 
 test.use({ uploads: true });
 test.setTimeout(60_000);
@@ -9,27 +8,6 @@ test.setTimeout(60_000);
 const ENGLISH = ["The committee met on 14 March 2026", "to review the annual budget."];
 const BANGLA = ["স্থানীয় প্রশাসন শুকনো খাবার বিতরণ", "শুরু করেছে। মাসিক ভাড়া ১৫,৫০০ টাকা।"];
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
-
-/** A photo of printed lines, as a JPG. */
-async function photo(page: Page, name: string, lines: string[]) {
-  const font = await readFile("node_modules/@fontsource/noto-sans-bengali/files/noto-sans-bengali-bengali-400-normal.woff2", "base64");
-  const picture = await page.evaluate(
-    async ([font, ...lines]) => {
-      document.fonts.add(await new FontFace("Printed", `url(data:font/woff2;base64,${font})`).load());
-      const canvas = document.createElement("canvas");
-      [canvas.width, canvas.height] = [1240, 1754];
-      const context = canvas.getContext("2d")!;
-      context.fillStyle = "#eee";
-      context.fillRect(0, 0, 1240, 1754);
-      context.fillStyle = "#222";
-      context.font = "44px Printed, sans-serif";
-      lines.forEach((line, i) => context.fillText(line, 120, 200 + i * 80));
-      return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
-    },
-    [font, ...lines],
-  );
-  return { name, mimeType: "image/jpeg", buffer: Buffer.from(picture, "base64") };
-}
 
 test("a scan becomes searchable, and its text can be compared, copied and saved", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);

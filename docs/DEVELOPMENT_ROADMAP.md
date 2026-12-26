@@ -64,11 +64,13 @@ Then the smaller ones:
 
 **Done (part 2):** PDF to Text, in the browser.
 
-**Next:** scanned PDF to Word and Excel, PDF to Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
+**Done (part 3):** Scanned PDF to Word and Scanned PDF to Excel.
+
+**Next:** PDF to Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
 
-**Update.** PDF to Word reads such files correctly when the PDF says which letters it holds ("ActualText"), which LibreOffice and Chrome both write. Files without that, and files in old Bijoy fonts, need OCR PDF, which gives their text. PDF to Word refuses the first kind instead of handing over wrong letters.
+**Update.** PDF to Word reads such files correctly when the PDF says which letters it holds ("ActualText"), which LibreOffice and Chrome both write. Files without that, and files in old Bijoy fonts, need OCR PDF, which gives their text. PDF to Word refuses the first kind instead of handing over wrong letters. Scanned PDF to Word converts both, by reading how they look.
 
 **OCR engine.** Tesseract is in use. It was measured on pages we made ourselves, so collect real Bangla scans and phone photos, measure again, and compare with PaddleOCR, EasyOCR and Surya if the results are poor. No handwriting claims.
 

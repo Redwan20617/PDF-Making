@@ -58,13 +58,13 @@ def lay_out(pages, words, kind):
     return [Layout.picture(page) if page.scanned and not page.pieces else Layout(page, taken.get(n, ()), slides=kind == "powerpoint") for n, page in enumerate(pages)], running
 
 
-def from_pdf(source, output, options, max_pages):
+def from_pdf(source, output, options, max_pages, read=read, too_many="too_many_to_convert"):
     kind, started = options["kind"], time.monotonic()
     with open_pdf(source) as pdf:
         count = len(pdf.pages)
     chosen = choose(options["pages"], count)
     if len(chosen) > max_pages:
-        raise Refused("too_many_to_convert")
+        raise Refused(too_many)
     try:
         document = open_document(source)
         title = word.clean(document.get_metadata_value("Title"))

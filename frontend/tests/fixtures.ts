@@ -153,3 +153,30 @@ export async function wholePage(page: Page) {
   const seen = (await page.locator("[data-scroller]").boundingBox())!;
   for (let i = 0; i < 6 && (await sheet(page).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
 }
+
+/** A photo of printed lines, and of a table under them, as a JPG. */
+export async function photo(page: Page, name: string, lines: string[], rows: string[][] = []) {
+  const font = await readFile("node_modules/@fontsource/noto-sans-bengali/files/noto-sans-bengali-bengali-400-normal.woff2", "base64");
+  const picture = await page.evaluate(
+    async ({ font, lines, rows }) => {
+      document.fonts.add(await new FontFace("Printed", `url(data:font/woff2;base64,${font})`).load());
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [1240, 1754];
+      const context = canvas.getContext("2d")!;
+      context.fillStyle = "#eee";
+      context.fillRect(0, 0, 1240, 1754);
+      context.fillStyle = "#222";
+      context.font = "44px Printed, sans-serif";
+      lines.forEach((line, i) => context.fillText(line, 120, 200 + i * 80));
+      rows.forEach((row, r) =>
+        row.forEach((text, c) => {
+          context.strokeRect(120 + c * 330, 600 + r * 80, 330, 80);
+          context.fillText(text, 140 + c * 330, 655 + r * 80);
+        }),
+      );
+      return canvas.toDataURL("image/jpeg", 0.9).split(",")[1];
+    },
+    { font, lines, rows },
+  );
+  return { name, mimeType: "image/jpeg", buffer: Buffer.from(picture, "base64") };
+}

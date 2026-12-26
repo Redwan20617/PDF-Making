@@ -174,6 +174,9 @@ class Writer:
         made = self.sheet.cell(row, column)
         if texts:
             self.fill(made, self.text(cell), texts[0], wrap=len(texts) > 1 or len(texts[0].lines) > 1)
+        behind = [figure for figure in self.layout.figures if figure.kind == "behind" and figure.box.cut(cell.box) == figure.box]
+        for figure in [*(block for block in flat(cell.blocks) if isinstance(block, Figure) and block.kind != "behind"), *behind]:
+            self.figure(figure, row, column)
         lines = {side: Side(style="thin" if width < 1.3 else "medium" if width < 2.3 else "thick", color=color) for side, (color, width) in cell.edges.items()}
         for down in range(cell.rows):
             for across in range(cell.columns):

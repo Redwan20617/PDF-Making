@@ -1,8 +1,10 @@
+import io
 import os
 import secrets
 import subprocess
 import sys
 import time
+import zipfile
 import zlib
 
 import pikepdf
@@ -117,6 +119,26 @@ def test_scans_get_text(client, tmp_path):
     assert start(client, b"PK\x03\x04", expect=415, tool="ocr-pdf")["error"]["code"] == "unsupported_file"
     for query in ("?language=klingon", "?pages=a", "?again=maybe"):
         assert start(client, data, query, expect=400, tool="ocr-pdf")["error"]["code"] == "invalid_options"
+
+
+def test_scans_become_office_files(client, tmp_path):
+    page = Image.new("L", (1654, 2339), 230)
+    ImageDraw.Draw(page).text((200, 200), "Invoice 2026\nThank you for your order", 20, ImageFont.load_default(60))
+    page.save(tmp_path / "scan.pdf", resolution=200)
+    data = (tmp_path / "scan.pdf").read_bytes()
+    for tool, query, start_of_file in (("scan-to-word", "?language=english&pages=1", "word/"), ("scan-to-excel", "?text=true&sheets=pages", "xl/")):
+        url, headers = start(client, data, query, tool=tool)
+        job = finish(client, url, headers)
+        assert job["state"] == "done" and job["result"]["pages"] == 1, job
+        made = client.get(f"{url}/result", headers=headers).content
+        assert any(name.startswith(start_of_file) for name in zipfile.ZipFile(io.BytesIO(made)).namelist())
+        assert client.get(f"{url}/preview", headers=headers).content.startswith(b"%PDF-")
+        client.delete(url, headers=headers)
+    assert folders() == []
+    assert start(client, b"PK\x03\x04", expect=415, tool="scan-to-word")["error"]["code"] == "unsupported_file"
+    for query in ("?language=klingon", "?pages=a", "?sheets=many"):
+        assert start(client, data, query, expect=400, tool="scan-to-excel")["error"]["code"] == "invalid_options"
+    assert start(client, data, expect=400, tool="scan-to-powerpoint")["error"]["code"] == "invalid_options"
 
 
 def test_cancelling_stops_libreoffice_too(client, tmp_path):

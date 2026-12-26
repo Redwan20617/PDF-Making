@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 36 of the 46 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 36 of the 48 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 Ten tools use the server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and OCR PDF, Bangla OCR and Image to Text.
@@ -190,8 +190,8 @@ Browser → site → FastAPI: checks size and type → waits for a free place �
 | `jobs.py` | Queue, one secret key for each job, cancelling, deleting |
 | `sandbox.py` | Limits on time, memory and output, no network, and no other files, for the program that opens the file |
 | `worker.py` | What those programs share: limits first, then the work, then one line of JSON |
-| `compress.py`, `office.py`, `from_pdf.py`, `ocr.py` | The work itself. Each runs as its own program, once for each file |
-| `reader.py`, `layout.py` | What's on a PDF page: letters, lines and pictures, then paragraphs, columns and tables |
+| `compress.py`, `office.py`, `from_pdf.py`, `ocr.py`, `from_scan.py` | The work itself. Each runs as its own program, once for each file |
+| `reader.py`, `scan.py`, `layout.py` | What's on a typed or a scanned page: letters, lines and pictures, then paragraphs, columns and tables |
 | `word.py`, `excel.py`, `powerpoint.py` | Write each kind of file from that layout |
 | `fonts.py` | Which fonts people have, what to use for others, and how wide text gets |
 | `fonts.conf` | Which font stands in for one we don't have |
@@ -286,6 +286,24 @@ The worst results came from one font, Ani: 7 in one Bangla text, and 11 in the m
 | 50 and 80 as limits for how sure Tesseract is | Pages that were nonsense scored below 45, so below 50 a page counts as empty. Between 76 and 79 there were 4 to 9 wrong letters in 100. From 80 on, mostly fewer than 6. So below 80 the visitor is told that the page was hard to read |
 
 **These are clean, printed pages that we made ourselves.** Real scans and phone photos will do worse. A published study of 216 real Bangla documents found 11.5 wrong letters in 100 for Tesseract and 9.0 for EasyOCR ([paper](https://arxiv.org/pdf/2612.02779)). We couldn't try PaddleOCR, EasyOCR or Surya here, because their data can't be downloaded from our development machine. If real documents turn out badly, compare those next. Only `read` in `ocr.py` would change.
+
+### How a scan becomes a Word or Excel file
+
+Nearly everything is shared with the two sections above. `from_scan.py` lets `ocr.py` read the pages. `scan.py` then describes each page the way `reader.py` describes a typed one, so `layout.py` and the writers don't know the difference.
+
+What a typed PDF says and a scan doesn't, `scan.py` works out from the straightened picture:
+
+1. **Lines:** long straight strokes. Dark ones always count. Pale ones count if they're darker than what's around them and cross others, as in a table; alone, they're usually the edge of something else. Strokes that belong to letters don't count, such as the bar on top of Bangla words.
+2. **Font and size:** the letters are compared with four common fonts, and the size follows from how wide the words are. Sizes that are nearly the same become the same.
+3. **Bold:** how thick the strokes are, compared with the rest of the page.
+4. **Color:** the strongest color inside each word. One plain color behind words becomes the color of the cell.
+5. **Pictures:** everything that's left over, except the shadow of the scanner: gray strips along the edge of the page, or a frame around it. Colored strips are printed, so they stay.
+
+Tesseract often misses a digit that stands alone, such as a page number or a "1" in a narrow cell. So whatever is left over and has the size of a letter is read once more on its own, with the table lines wiped away. The answer counts only if it's a number.
+
+**Nothing may disappear without a word.** A word is taken out of a picture only if it's written as text. English words that Tesseract is less than 40% sure of are wrong nine times out of ten, so they stay pictures, in Word and in the cells of Excel. Bangla ones are right about half the time, so they become text, and the page is named as hard to read.
+
+Typed pages in the same file keep their own text, except when it's stored with wrong letters.
 
 ### Adding a tool that uses the server
 

@@ -1,3 +1,4 @@
+import type { OcrOptions } from "./ocr";
 import type { WorkOptions } from "./pdf/document";
 import { runOnServer } from "./server-job";
 
@@ -38,6 +39,17 @@ export const pdfToOffice = (tool: ToOfficeTool, file: File, { pages, text, sheet
     describe: ({ stage, step = 0, steps }) =>
       stage === "reading" ? { step, steps, label: `Working out page ${step + 1} of ${steps}` } : { label: stage === "checking" ? "Opening the new file to check it" : stage ? "Writing the new file" : "Reading the file" },
     wantsPreview: (result) => preview && result.preview > 0,
+  });
+
+export type FromScanTool = "scanned-pdf-to-word" | "scanned-pdf-to-excel";
+/** `unsure`: pages that were read, but probably with many mistakes. */
+export type MadeFromScan = Omit<MadeOffice, "recognized"> & { unsure: number[] };
+
+export const scanToOffice = (tool: FromScanTool, file: File, { language, pages, text, sheets }: ToOfficeOptions & Pick<OcrOptions, "language">, work: Required<WorkOptions>) =>
+  runOnServer<MadeFromScan>(`${tool.replace("scanned-pdf", "scan")}?${new URLSearchParams({ language, pages, text: String(text), sheets })}`, file, work, {
+    describe: ({ stage, step = 0, steps }) =>
+      stage === "reading" ? { step, steps, label: `Reading page ${step + 1} of ${steps}` } : { label: stage === "checking" ? "Opening the new file to check it" : stage ? "Writing the new file" : "Opening the file" },
+    wantsPreview: (result) => result.preview > 0,
   });
 
 /** Old Bangla fonts that draw Bangla in place of English letters. Without the font, only the English letters are left. */

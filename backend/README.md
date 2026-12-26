@@ -1,6 +1,6 @@
 # Server
 
-Does the work that a browser can't do well. Today that's Compress PDF, Word, Excel and PowerPoint to PDF and back, and reading scans and photos (OCR PDF, Bangla OCR, Image to Text).
+Does the work that a browser can't do well. Today that's Compress PDF, Word, Excel and PowerPoint to PDF and back, and reading scans and photos (OCR PDF, Bangla OCR, Image to Text, Scanned PDF to Word and Excel).
 
 A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.ts`).
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these ten tools stay marked "Soon".
+Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these twelve tools stay marked "Soon".
 
 ## Test it
 

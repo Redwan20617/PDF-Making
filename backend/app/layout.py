@@ -106,6 +106,8 @@ class Layout:
         tables, rules, art = self.find_tables(pieces, rules, fills, art, images)
         self.figures, dividers, pieces = self.find_figures(pieces, rules, art, images, tables)
         self.words = pieces
+        written = set(map(id, [*pieces, *without]))
+        page.pieces = [piece for piece in page.pieces if id(piece) in written]  # the others are part of a drawing now
         upright = [piece for piece in pieces if piece.angle == 0]
         self.turned = [piece for piece in pieces if piece.angle != 0]
         blocks = self.fill_tables(tables, upright, dividers)
@@ -153,6 +155,11 @@ class Layout:
                 continue
             near = [p for p in rows if -0.45 * p.style.size < box.y0 - p.base < 0.32 * p.style.size and p.box.x1 > box.x0 + 0.5 and p.box.x0 < box.x1 - 0.5]
             hit = [p for p in near if p.box.middle[0] > box.x0 - 1 and p.box.middle[0] < box.x1 + 1]
+            label = next((p for p in rows if -0.1 < (box.y0 - p.base) / p.style.size < 0.4 and -0.2 < (box.x0 - p.box.x1) / p.style.size < 1.5 and box.width > 2 * p.style.size), None)
+            if not hit and label and not self.slides and not any(other is not rule and other.box.touches(Box(box.x0, box.y0, box.x0, box.y1), 2) for other in rules):  # a line to write on, such as "Name: ____"
+                size = label.style.size
+                pieces.append(Piece("_" * int(box.width / (0.556 * size)), Box(box.x0, label.base - 0.8 * size, box.x1, label.base + 0.2 * size), label.base, label.style._replace(bold=False, italic=False), space=True))
+                continue
             # An underline is as long as its text. A line of a table goes further.
             if not hit:
                 left.append(rule)
@@ -324,7 +331,7 @@ class Layout:
                 objects += [thing for rule in self.page.rules if max(rule.box.width, rule.box.height) < 5 and box.holds(rule.box.middle) for thing in rule.objects]
                 figures.append(Figure(Box(box.x0 - 0.75, box.y0 - 0.75, box.x1 + 0.75, box.y1 + 0.75).cut(page), objects, "behind"))
                 continue
-            if not self.slides and (beside := self.next_to(box, pieces)) and not words and len(objects) + (kinds == {"image"}) > 1:  # an icon in a line of text
+            if not self.slides and (beside := self.next_to(box, pieces)) and not words and (len(objects) > 1 or kinds == {"image"}):  # an icon in a line of text
                 size = beside.style.size
                 pieces.append(Piece(PICTURE, Box(box.x0, beside.base - 0.8 * size, box.x1, beside.base + 0.2 * size), beside.base, beside.style, figure=Figure(box, objects, "image" if kinds == {"image"} else "art")))
                 continue
@@ -346,7 +353,7 @@ class Layout:
             framed = kinds == {"framed"}
             if kinds & {"diagram", "framed"}:
                 kinds.add("art")
-            elif letters > 400 or (words and box.width * box.height > 0.5 * page.width * page.height) or (words and kinds == {"image"}) or (words and any(table.box.touches(box) for table in tables)):
+            elif letters > self.page.labels or (words and box.width * box.height > 0.5 * page.width * page.height) or (words and kinds == {"image"}) or (words and any(table.box.touches(box) for table in tables)):
                 figures.append(Figure(box, objects, "behind"))  # words stay words
                 continue
             if "art" in kinds:  # the words on and around a drawing are part of it
@@ -484,13 +491,17 @@ class Layout:
     def beside(self, parts, box, frame):
         """Blocks next to each other, as a table without lines."""
         box = Box(box.x0, box.y0, max(box.x1, min(frame.x1, box.x1 + 20)), box.y1)
-        xs = [box.x0, *((a[0].x1 + b[0].x0) / 2 for a, b in zip(parts, parts[1:])), box.x1]
+        xs = [box.x0, *(place.x0 for place, _ in parts[1:]), box.x1]
         cells = []
         for number, (_, part) in enumerate(parts):
             area = Box(xs[number], box.y0, xs[number + 1], box.y1)
             place = around(item.box for item in part)
             end = parts[number + 1][0].x0 - 0.5 * self.size if number + 1 < len(parts) and not running(part) else place.x1
-            cells.append(Cell(0, number, box=area, blocks=blocks_of(self.flow(part, True, Box(place.x0, box.y0, max(end, place.x1), box.y1)))))
+            end = max(end, place.x1)
+            cells.append(Cell(0, number, box=area, blocks=blocks_of(self.flow(part, True, Box(place.x0, box.y0, end, box.y1)))))
+            for block in cells[-1].blocks:
+                if isinstance(block, Paragraph) and block.align in ("right", "center"):
+                    block.right += area.x1 - end
         return Table(box, xs, [box.y0, box.y1], cells, lines=False, beside=True)
 
     def blocks(self, items, frame):
@@ -1126,6 +1137,8 @@ def marker_of(line):
 
 def starts_new(open_, line, edge, middle, pitches, wide):
     last, first = open_[-1], open_[0]
+    if last.pieces[-1].text.endswith("__"):  # each line of a form is its own
+        return True
     size = max(last.size, line.size)
     if abs(last.size - line.size) > 0.12 * size or heavy(last) != heavy(line):
         return True
@@ -1167,7 +1180,7 @@ def paragraph(lines, frame, edge, middle, pitches):
     common = max(sum(abs(left - other) < 1 for other in lefts) for left in lefts)
     if all(middle(line) for line in lines) and (len(lines) == 1 or max(lefts) - min(lefts) > slack or len(lines) == 2):
         result.align = "center"
-    elif max(abs(gap) for gap in rights) < slack and common <= max(1, len(lines) // 3) and (max(lefts[1:]) - min(frame.x0, *lefts[1:]) > 2 * slack if len(lines) > 1 else lefts[0] - frame.x0 > 0.35 * frame.width):
+    elif max(rights) - min(rights) < slack and -slack < min(rights) < 2 * slack and common <= max(1, len(lines) // 3) and (max(lefts[1:]) - min(frame.x0, *lefts[1:]) > (slack if len(lines) > 2 else 2 * slack) if len(lines) > 1 else lefts[0] - frame.x0 > 0.35 * frame.width):
         result.align = "right"
     else:
         body = min(lefts[1:]) if len(lines) > 1 else lefts[0]

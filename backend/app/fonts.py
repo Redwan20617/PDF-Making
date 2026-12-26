@@ -35,7 +35,7 @@ def usable(name, flags):
 
 @lru_cache(1)
 def files():
-    return {path.name: str(path) for path in Path("/usr/share/fonts").rglob("*.ttf") if path.name.startswith(tuple(FILES.values()))}
+    return {path.name: str(path) for path in Path("/usr/share/fonts").rglob("*.ttf") if path.name.startswith((*FILES.values(), "NotoSerifBengali"))}
 
 
 @lru_cache(64)

@@ -232,6 +232,21 @@ def test_things_beside_each_other(tmp_path, run):
     assert [[cell.value for cell in row] for row in book.active.iter_rows()] == [[f"Item {n}", 100 + n] for n in range(5)]
 
 
+def test_blanks_and_a_block_on_the_right(tmp_path, run):
+    """The start of an invoice, with its number on the right, and blanks to write on. Lines of a table aren't blanks."""
+    left = "".join(put(72, 780 - 18 * n, text) for n, text in enumerate(("Meghna Traders", "12 Lake Road, Dhanmondi", "Dhaka 1209", "Phone 01711-000000")))
+    right = put(480, 786, "INVOICE", 14) + put(456, 768, "No. MT-2026-0148") + put(441, 750, "Date: 14 March 2026")
+    blanks = put(72, 600, "Name:") + "0.7 w 104 598 m 300 598 l S " + put(310, 600, "Date:") + "338 598 m 520 598 l S "
+    table = "".join(f"72 {y} m 272 {y} l S " for y in (500, 520, 540)) + "".join(f"{x} 500 m {x} 540 l S " for x in (72, 172, 272)) + put(76, 505, "Total") + put(180, 505, "12")
+    document, result = run(drawn(tmp_path / "invoice.pdf", left + right + blanks + table), "word")
+    text = result["preview"][0].get_textpage()
+    place = lambda words: text.get_charbox(text.search(words).get_next()[0])
+    assert abs(place("INVOICE")[0] - 480) < 8 and abs(place("No. MT")[0] - 456) < 8 and abs(place("Date: 14")[0] - 441) < 8
+    assert place("No. MT")[1] - place("Date: 14")[1] > 10  # not joined into one line
+    assert re.search("Name: _{20,}\s+Date: _{20,}", "\n".join(paragraph.text for paragraph in document.paragraphs))
+    assert [cell.text for cell in document.tables[-1].rows[-1].cells] == ["Total", "12"]
+
+
 def test_loose_letters_of_a_scanner(tmp_path, run):
     """Scanning programs often put their letters further apart than the letters of a font."""
     path = drawn(tmp_path / "loose.pdf", "q 595 0 0 842 0 0 cm /I Do Q 3 Tr 2 Tc " + "".join(put(72, 700 - 20 * n, "Every word stays in one piece", 9) for n in range(5)))

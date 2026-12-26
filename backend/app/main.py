@@ -24,10 +24,10 @@ PROBLEMS = {
     "too_many_pages": (422, f"This document has more than {settings.MAX_PAGES} pages, the most this tool can handle."),
     "too_many_to_convert": (422, f"This tool converts up to {settings.CONVERT_PAGES} pages at a time. Choose fewer pages and try again."),
     "too_many_to_read": (422, f"This tool reads up to {settings.OCR_PAGES} pages at a time. Choose fewer pages and try again."),
-    "no_text": (422, "There's no text on these pages that can be used. They're pictures, such as a scan or photos. Open the PDF in OCR PDF first, then use the new file here."),
+    "no_text": (422, "There's no text on these pages that can be used. They're pictures, such as a scan or photos. Scanned PDF to Word, Scanned PDF to Excel and OCR PDF can read those."),
     "has_text": (422, "These pages already have text that can be searched and copied, so there's nothing to add. If that text is wrong, choose to read the pages again."),
     "nothing_read": (422, "We couldn't read any words on these pages. They may be blank, too blurry or handwritten. A sharper scan can help."),
-    "unreadable_text": (422, "This PDF doesn't say which letters its text is made of, so we'd get the wrong ones. If you have the original document, use that. Or copy the text with OCR PDF, which reads how the page looks."),
+    "unreadable_text": (422, "This PDF doesn't say which letters its text is made of, so we'd get the wrong ones. If you have the original document, use that. Or use Scanned PDF to Word or OCR PDF, which read how the page looks."),
     "no_tables": (422, "We didn't find a table on these pages. Choose \"Tables and text\" to get everything that's written there."),
     "file_damaged": (422, "This PDF is damaged and can't be read."),
     "document_damaged": (422, "This file is damaged or locked with a password, so it can't be read."),
@@ -123,8 +123,25 @@ async def pdf_to_office(
     return await receive(request, "from_pdf", options, lambda start: b"%PDF-" in start, OFFICE[kind][0])
 
 
+Language = Literal["both", "bangla", "english"]
+
+
+@app.post("/v1/jobs/scan-to-{kind}", status_code=202)
+async def scan_to_office(
+    request: Request,
+    kind: Literal["word", "excel"],
+    language: Language = "both",
+    pages: Pages = "",
+    text: bool = False,
+    sheets: Literal["one", "pages"] = "one",
+):
+    """The request body is a PDF with scans or photos. `text` and `sheets` mean the same as in `pdf_to_office`."""
+    options = {"kind": kind, "language": language, "pages": pages, "tables_only": not text, "one_sheet": sheets == "one"}
+    return await receive(request, "from_scan", options, lambda start: b"%PDF-" in start, OFFICE[kind][0])
+
+
 @app.post("/v1/jobs/ocr-pdf", status_code=202)
-async def ocr_pdf(request: Request, language: Literal["both", "bangla", "english"] = "both", pages: Pages = "", again: bool = False):
+async def ocr_pdf(request: Request, language: Language = "both", pages: Pages = "", again: bool = False):
     """The request body is the PDF. `again` also reads scans that hold text from an earlier reading, and replaces it."""
     return await receive(request, "ocr", {"language": language, "pages": pages, "again": again}, lambda start: b"%PDF-" in start)
 

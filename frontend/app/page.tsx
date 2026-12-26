@@ -52,7 +52,7 @@ const FAQS = [
   { q: "Is my document private?", a: "Most tools never upload your file. A few jobs, such as compressing, reading scans or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
   { q: "How good will PDF to Word and Excel be?", a: toolBySlug("pdf-to-word")?.live
-      ? "Text, headings, lists, tables, links and pictures become real Word or Excel content, and you can compare each Word page with your PDF before you download it. A scan needs OCR PDF first, and complicated layouts need checking."
+      ? "Text, headings, lists, tables, links and pictures become real Word or Excel content, and you can compare each Word page with your PDF before you download it. Scans have their own two tools, and complicated layouts need checking."
       : "Those two need our server, which isn't switched on yet. Their pages will say what they keep and what they don't." },
   { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
   { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },

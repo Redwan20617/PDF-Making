@@ -47,7 +47,7 @@ class Job:
 
     @property
     def seconds(self):
-        return settings.OCR_SECONDS if self.program == "ocr" else settings.WORKER_SECONDS
+        return settings.OCR_SECONDS if self.program in ("ocr", "from_scan") else settings.WORKER_SECONDS
 
     @property
     def folder(self):
@@ -132,7 +132,7 @@ class Jobs:
         log.info("job %s: %s after %.1f s", job.id, job.error or "done", time.monotonic() - started)
 
     async def run(self, job):
-        most_pages = {"from_pdf": settings.CONVERT_PAGES, "ocr": settings.OCR_PAGES}.get(job.program, settings.MAX_PAGES)
+        most_pages = {"from_pdf": settings.CONVERT_PAGES, "ocr": settings.OCR_PAGES, "from_scan": settings.OCR_PAGES}.get(job.program, settings.MAX_PAGES)
         limits = [settings.WORKER_MB, job.seconds, settings.MAX_MB * 2, most_pages]
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-m", f"app.{job.program}", job.input, job.output, json.dumps(job.options), *map(str, limits),

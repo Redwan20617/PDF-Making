@@ -8,10 +8,10 @@ Last updated: 26 December 2026
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
-| 4. OCR and extraction | In progress. Parts 1 and 2 are done: OCR PDF, Bangla OCR, Image to Text and PDF to Text |
+| 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
 | 5 to 9 | Not started |
 
-46 tools are live. Ten of them need our server, and the server needs hosting before the public can use them.
+48 tools are live. Twelve of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -168,11 +168,27 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Files created:** `frontend/lib/pdf/to-text.ts`, `frontend/components/tools/pdf-to-text-tool.tsx`, `frontend/components/tools/read-text.tsx`, `frontend/tests/pdf-to-text.spec.ts`.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 4, part 3: Scanned PDF to Word and Scanned PDF to Excel
+
+- **Turns scans and photos into files you can edit.** Printed Bangla and English become real text, with headings, bold, sizes, colors, underlines, tables and columns. The page looks close to the scan, but straight and on white.
+- **Tables become real tables.** In Excel, numbers and dates are real numbers and dates, also when they're printed in Bangla.
+- **Logos, stamps, signatures and photos** stay pictures, in their places. So does a word that couldn't be read well enough, unless it's Bangla.
+- **Crooked and sideways pages** are straightened, and the dark edges that copiers leave are removed. 50 pages or photos at a time, about four seconds for each.
+- **Mixed files work:** pages that were typed keep their exact text.
+- **PDFs with old Bangla fonts** (Bijoy), which PDF to Word refuses, can be converted here, because the letters are read by how they look.
+- You can compare each page with the scan before downloading. Pages that were hard to read are named.
+- **Also better in PDF to Word, Excel and PowerPoint:** blanks to write on ("Name: ____") stay lines of text instead of turning into drawings, and blocks on the right, such as the number and date of an invoice, keep their place and their lines.
+- **Also better in OCR PDF:** numbers in English tables whose lines touch them, and Bangla numbers that were taken for English letters.
+- **Lone digits are read a second time,** such as page numbers and single digits in narrow table cells. What still can't be read shows as a small picture in its cell, so a cell isn't empty without a sign.
+- **Also fixed:** Bangla OCR, OCR PDF and Image to Text said that 200 MB fits, but the server takes 100 MB. Now they say so before the upload.
+- **Files created:** `backend/app/from_scan.py`, `backend/app/scan.py`, `backend/tests/test_from_scan.py`, `frontend/components/tools/scan-form.tsx`, `frontend/components/tools/scan-to-office-tool.tsx`, `frontend/tests/scan-to-office.spec.ts`.
+- **Database changes:** none. **APIs created:** `POST /v1/jobs/scan-to-word` and `POST /v1/jobs/scan-to-excel`. **APIs changed:** none.
+
 ## Test results
 
-`npm test`: 256 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 262 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 104 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
+Server tests (`pytest` in `backend/`): 116 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
 Checked separately, on a cloud machine:
 
@@ -232,6 +248,12 @@ Checked separately, on a cloud machine:
 | OCR: read doubtful words a second time as Bangla, on the same pages | Each word that changed was wrong before, and no page got worse. With every word of three English pages doubted on purpose, one changed ("a") |
 | OCR in the container: two files of 50 full pages (30 MB each) at the same time | 156 s for both. Less than 0.5 GB of memory in total, no way to the internet, and another visitor's key gets nothing |
 | OCR: blank pages, dust, noise and patterns | No invented words |
+| Scanned PDF to Word: 74 PDFs from the test folders of open-source projects, made to look scanned (gray, slightly turned, with noise) | 63 became Word files, 56 of them with the same number of pages. The other 11 have nothing on them that can be read, such as blank pages, and the tool says so. On average 83 of 100 words are right; most of the rest is in languages it can't read, handwriting, drawings and stress tests. Every page was compared with its scan by eye |
+| Scanned PDF to Word: seven scans of our own (Bangla notice, exam results, form and newspaper page, English invoice, letter and bank statement) | All tables, logos, signatures and photos are in place, and all amounts are right. Wrong in the bank statement: one date (24 for 21 February) and two references with an O for a zero ("INTO226"). Also "Acheque" for "A cheque" and a point after a 7 |
+| Scanned PDF to Excel: every cell of a table with 32 rows and 11 columns of numbers | 350 of 352 right. One digit is wrong, and one shows as a small picture |
+| Scanned PDF to Excel: Bangla number tables, 132 cells in each of six fonts | 3 to 13 cells wrong, and 32 in the font Ani. Mostly missing points and commas |
+| Scans with the dark frame or corner that a copier adds, and pages with a colored bar up to the edge | The frame is gone, the text is straight, and the bars stay |
+| Scanned PDF to Word and to Excel at the same time, 50 full pages each | 160 s and 107 s, less than 0.9 GB of memory each |
 | Copy text from pages turned by 11 angles, from -7° to 272° | Right words in the right order in PDFium and PDF.js |
 | Attach a 100 MB video | 3.6 s, with a 2.3 s freeze |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
@@ -258,8 +280,8 @@ Checked separately, on a cloud machine:
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
-- Scans stay pictures in Word, Excel and PowerPoint, unless they go through OCR PDF first. Even then, spaces, tables and columns often need repair. A tool made for scans comes later in Phase 4.
-- Bangla PDFs that hold only shapes are refused. Text in Bijoy fonts keeps its font and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
+- In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. There's no such tool for PowerPoint.
+- PDF to Word refuses Bangla PDFs that hold only shapes, and points to Scanned PDF to Word. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and scripts such as Arabic and Hindi are added as pictures, which can't be searched.
@@ -288,12 +310,16 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. The ten server tools need a host that runs containers, which costs money each month.
+- Not deployed anywhere. The twelve server tools need a host that runs containers, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.
-- A PDF in an old Bangla font keeps its old letters next to the new ones. Searching works, but copying from the PDF can still give the old letters. The text on the result page and in the text file is right. PDF to Word still refuses a PDF whose letters have no meaning, also after OCR PDF, so paste the text into Word instead.
+- A PDF in an old Bangla font keeps its old letters next to the new ones. Searching works, but copying from the PDF can still give the old letters. The text on the result page and in the text file is right. For a Word file, use Scanned PDF to Word.
 - OCR reads Bangla and English only.
+- **A scan turned into Word or Excel must be checked.** Every reading mistake of OCR is in it too. In some Bangla fonts, points and commas inside numbers go missing (৭.৮৫ became ৭৮৫), so compare every amount with the scan.
+- Scanned PDF to Word uses four common fonts for English and one for Bangla, chosen by how the letters look. Italics are lost, table lines are always black, and bold is missed where a whole page is bold. Highlighting and other pale colors behind text are kept only in tables, and technical drawings can lose parts of lines.
+- Text that runs up or down the page stays a picture or comes out wrong, and boxes to tick can become letters such as "[1".
+- Other languages come out as wrong letters or stay pictures.
 - **PDF to Text follows the order of the file.** Charts, some forms and some tables come out in another order than you'd read them. Cells with several lines are taken apart.
 - In PDF to Text, two paragraphs without a gap or an indent between them are joined when the first one happens to fill its last line. A word with its own hyphen, such as "well-known", loses it when it breaks across two lines there.
 - Ticks in forms are often drawings, so PDF to Text can't show which box was ticked.

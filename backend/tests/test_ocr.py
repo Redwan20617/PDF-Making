@@ -191,13 +191,25 @@ def test_limits(typed, run):
 def test_bangla_that_was_taken_for_english(typed, tmp_path):
     """Doubtful English words are read again as Bangla. Real ones stay, also when Tesseract wasn't sure of them."""
     picture = pypdfium2.PdfDocument(typed)[0].render(scale=200 / 72).to_pil().convert("L")
-    words, sure, _ = ocr.read(picture, tmp_path / "page.pgm", "ben")
+    words, *_ = ocr.read(picture, tmp_path / "page.pgm", "ben")
     spoiled = [word._replace(text="AAS!", sure=60) if word.text == "প্রশাসন" else word for word in words]
     assert spoiled != words and [word.text for word in ocr.look_again(picture, spoiled, tmp_path / "again.pgm")] == [word.text for word in words]
     picture = pypdfium2.PdfDocument(typed)[1].render(scale=200 / 72).to_pil().convert("L")
     words = [word._replace(sure=40) for word in ocr.read(picture, tmp_path / "page.pgm", "ben+eng")[0]]
-    assert ocr.look_again(picture, words, tmp_path / "english.pgm") == words
+    assert [word.text for word in ocr.look_again(picture, words, tmp_path / "english.pgm")] == [word.text for word in words]
     assert [word.text for word in ocr.full_stops([word._replace(text=text) for word, text in zip(words, ("ঢাকা", "|", "Home", "|", "About"))])] == ["ঢাকা", "।", "Home", "|", "About"]
+
+
+def test_numbers_that_look_like_letters(tmp_path, monkeypatch):
+    """Where Bangla has Bangla numbers, "be" is ৮৫ if it stands alone. In a line of English it's a word."""
+    monkeypatch.setattr(ocr, "look", lambda *_: [])  # reading it again doesn't help
+    lines = ["রহিম উদ্দিন ৭৮", "be", "to be sure", "80", "সালমা খাতুন ৭২", "ফাতেমা বেগম"]
+    words = [ocr.Word(text, 60, (1, 1, 1, line), 40 * n, 40 * line, 30, 20) for line, texts in enumerate(lines) for n, text in enumerate(texts.split())]
+    again = ocr.look_again(Image.new("L", (400, 400), 255), words, tmp_path / "page.pgm")
+    assert " ".join(word.text for word in again) == " ".join(lines).replace("be", "৮৫", 1)
+    mixed = [ocr.Word(text, 80, (1, 1, 1, n), 0, 40 * n, 30, 20) for n, text in enumerate(["ফলাফল", "Result", "GPA", "Year", "¢.00"])]
+    monkeypatch.setattr(ocr, "look_at", lambda parts, *_: [[ocr.Word("৫.০০", 39, (1, 1), 0, 0, 30, 20)]])
+    assert ocr.look_again(Image.new("L", (400, 400), 255), mixed, tmp_path / "mixed.pgm")[-1].text == "৫.০০"
 
 
 def test_lines_become_paragraphs():

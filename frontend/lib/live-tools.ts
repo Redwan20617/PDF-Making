@@ -76,11 +76,14 @@ const toOffice = (name: string, title: string, step: string, faqs: LiveContent["
     ...faqs,
     {
       q: "Can it convert a scan?",
-      a: "Not directly. A scan is a picture of a page, with no text in it. Open it in OCR PDF first and use the new file here. Then check the result closely: spaces, tables and columns of a scan often need repair.",
+      a:
+        name === "PowerPoint"
+          ? "Not directly. A scan is a picture of a page, with no text in it. Open it in OCR PDF first and use the new file here. Then check the result closely: spaces, tables and columns of a scan often need repair."
+          : `Use Scanned PDF to ${name} for that. A scan is a picture of a page, with no text in it, so the words have to be read first.`,
     },
     {
       q: "Does Bangla text come out right?",
-      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode.`,
+      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, ${name === "PowerPoint" ? "Bangla OCR" : `Scanned PDF to ${name}`} can give you the text as Unicode, because it reads how the page looks.`,
     },
     {
       q: "What happens to my file on the server?",
@@ -176,7 +179,7 @@ const ocr = (title: string, formats: string, first: string, last: string, faqs: 
     ...faqs,
     {
       q: "How exact is it?",
-      a: "Clear print is read well, in Bangla and in English, also when the page is a bit crooked, sideways or in a shadow. No reader is perfect: blurry pictures, decorative letters, stamps over words and tables cause mistakes. The result shows each page next to its text, and says which pages were hard to read.",
+      a: "Clear print is read well, in Bangla and in English, also when the page is a bit crooked, sideways or in a shadow. No reader is perfect: blurry pictures, decorative letters, stamps over words and tables cause mistakes. The tool says which pages were hard to read, so that you can check those first.",
     },
     { q: "Can it read handwriting?", a: "No. It reads printed text only. Handwriting comes out as nonsense or not at all." },
     { q: "What if a page has both Bangla and English?", a: "Keep the language on Bangla and English. If a document has only Bangla, choosing Only Bangla makes slightly fewer mistakes." },
@@ -187,6 +190,10 @@ const ocr = (title: string, formats: string, first: string, last: string, faqs: 
   ],
   related,
 });
+const scanTo = (name: string, title: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => {
+  const content = ocr(title, "PDF, JPG, PNG", "Drop your scan on the page, or choose photos of the pages from your phone.", last, faqs, related);
+  return { ...content, steps: [content.steps[0], `Choose the language and the pages. A page takes a few seconds to turn into ${name}.`, last] };
+};
 const SAME_LOOK = {
   q: "Does the PDF look different afterwards?",
   a: "No. The words are added invisibly over the picture of the page, so you can search, select and copy them. The pages themselves aren't changed. Existing digital signatures won't be valid after any change.",
@@ -205,7 +212,7 @@ const OCR: Record<string, LiveContent> = {
       },
       LOCKED,
     ],
-    ["bangla-ocr", "image-to-text", "compress-pdf"],
+    ["scanned-pdf-to-word", "bangla-ocr", "compress-pdf"],
   ),
   "bangla-ocr": ocr(
     "Read printed Bangla from a scan or photo",
@@ -229,6 +236,32 @@ const OCR: Record<string, LiveContent> = {
     "Compare the text with the picture. Then copy it or download it as a text file.",
     [{ q: "How do I take a good photo of a page?", a: "Lay it flat, in even light, and hold the phone straight above it so that the page fills the picture. Tap the page to focus before you take the photo." }],
     ["bangla-ocr", "ocr-pdf", "jpg-to-pdf"],
+  ),
+  "scanned-pdf-to-word": scanTo(
+    "Word",
+    "Turn a scan or photos into a Word file that you can edit",
+    "Select Convert to Word, compare the pages with your scan, then download the file.",
+    [
+      {
+        q: "Will it look like my scan?",
+        a: "Usually close. The tool looks for paragraphs, headings, columns, tables, bold words, colors and pictures. The font is the nearest common one, and slanted letters become upright. Forms with many small boxes need the most checking.",
+      },
+      { q: "What happens to stamps, signatures and logos?", a: "They're pictures in the Word file. So are words that the tool can't make sense of, because a picture is better than a wrong word." },
+    ],
+    ["ocr-pdf", "scanned-pdf-to-excel", "pdf-to-word"],
+  ),
+  "scanned-pdf-to-excel": scanTo(
+    "Excel",
+    "Turn scanned tables into Excel, in Bangla and English",
+    "Choose whether you want only the tables or all the text too. Then select Convert to Excel, check the numbers and download the file.",
+    [
+      {
+        q: "Can I calculate with the numbers?",
+        a: "Yes. Amounts, percentages and dates become real values, also in Bangla digits. But a digit can be read wrong, so compare the totals with your scan before you rely on them.",
+      },
+      { q: "Does it find tables without lines?", a: "Usually, when the columns line up and the page is flat. Tables with lines come out best." },
+    ],
+    ["ocr-pdf", "scanned-pdf-to-word", "pdf-to-excel"],
   ),
 };
 const COMPRESS: LiveContent = {

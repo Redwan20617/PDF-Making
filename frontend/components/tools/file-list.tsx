@@ -19,6 +19,8 @@ export type Kind<Info> = {
   accept: string;
   matches: (file: File) => boolean;
   max: number;
+  /** The most that all files together can be, if less than the browser can handle. */
+  maxBytes?: number;
   /** Checks one file. Throw a PdfError to reject it with a message. */
   read: (file: File) => Promise<Info>;
   picture?: (file: File, info: Info) => Promise<string>;
@@ -62,12 +64,12 @@ export function useFileList<Info>(kind: Kind<Info>) {
     let total = items.reduce((sum, item) => sum + item.file.size, 0);
     const added: Item<Info>[] = [];
     for (const file of right) {
-      if (items.length + added.length >= kind.max || total + file.size > LIMITS.totalBytes) continue;
+      if (items.length + added.length >= kind.max || total + file.size > (kind.maxBytes ?? LIMITS.totalBytes)) continue;
       total += file.size;
       added.push({ id: nextId++, file });
     }
     if (added.length < right.length) {
-      toast(`${plural(right.length - added.length, "file")} not added. The limit is ${kind.max} files and ${formatBytes(LIMITS.totalBytes)} in total.`, "warning");
+      toast(`${plural(right.length - added.length, "file")} not added. The limit is ${kind.max} files and ${formatBytes(kind.maxBytes ?? LIMITS.totalBytes)} in total.`, "warning");
     }
     setItems((all) => [...all, ...added]);
     // One at a time, so a large batch doesn't fill the device's memory.
@@ -113,7 +115,7 @@ export function FileList<Info>({ list, summary, describe, children }: Props<Info
         buttonLabel="Choose files"
         accept={kind.accept}
         onFiles={add}
-        hint={`Up to ${kind.max} files, ${formatBytes(LIMITS.totalBytes)} in total. ${kind.place ?? "They stay on your device."}`}
+        hint={`Up to ${kind.max} files, ${formatBytes(kind.maxBytes ?? LIMITS.totalBytes)} in total. ${kind.place ?? "They stay on your device."}`}
       />
     );
   }
