@@ -18,7 +18,7 @@ type Job =
   | { state: "failed"; message: string }
   | { state: "done"; files: Link[]; archive?: Link; picture?: string; note?: ReactNode };
 
-const KINDS: Record<string, string> = { pdf: "PDF", docx: "Word file", xlsx: "Excel file", pptx: "PowerPoint file" };
+const KINDS: Record<string, string> = { pdf: "PDF", docx: "Word file", xlsx: "Excel file", pptx: "PowerPoint file", txt: "text file" };
 const kindOf = (name: string) => KINDS[name.split(".").pop()!] ?? "image";
 const opensInBrowser = (name: string) => ["PDF", "image"].includes(kindOf(name));
 

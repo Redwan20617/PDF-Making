@@ -9,7 +9,7 @@ import type { ImagePageOptions } from "@/lib/pdf/from-images";
 import { FileList, useFileList, type Kind } from "./file-list";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 
-const IMAGES: Kind<{ width: number; height: number }> = {
+export const IMAGES: Kind<{ width: number; height: number }> = {
   name: "JPG and PNG images",
   accept: ".jpg,.jpeg,.png,image/jpeg,image/png",
   matches: (file) => /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name),

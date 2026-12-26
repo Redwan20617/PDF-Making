@@ -8,9 +8,10 @@ Last updated: 26 December 2026
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
-| 4 to 9 | Not started |
+| 4. OCR and extraction | In progress. Part 1 is done: OCR PDF, Bangla OCR and Image to Text |
+| 5 to 9 | Not started |
 
-42 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
+45 tools are live. Ten of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -142,11 +143,25 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Also fixed:** after merging, splitting or taking out pages, answers typed into a form were invisible in Chrome, although our own preview showed them. Now they become part of the page, and the warning says so.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 4, part 1: OCR PDF, Bangla OCR and Image to Text
+
+- **Reads printed Bangla and English** from scanned PDFs, photos and screenshots. Several photos become one PDF.
+- **OCR PDF and Bangla OCR** give back the same pages with invisible words over them, so they can be searched and copied. The pages look exactly as before. The text can also be copied or downloaded as a file.
+- **Image to Text** gives the text only.
+- **Copes with real pages:** crooked, sideways, upside down, in a shadow, on gray paper, in columns. Lines are joined into paragraphs, so the text can be pasted into Word.
+- **Shows each page next to its text,** and says which pages were hard to read, had no words, or had text already.
+- **Old Bangla fonts:** a PDF in SutonnyMJ or a similar font is read by how it looks, so its text comes out as Unicode.
+- Scans that hold text from an earlier reading can be read again. The old words are replaced.
+- 50 pages at a time. A full page takes about three seconds.
+- **Also fixed:** two editor tests sometimes failed on a busy machine, because the page was still scrolling when they took their picture. The editor itself was right.
+- **Files created:** `backend/app/ocr.py`, `backend/tests/test_ocr.py`, `frontend/lib/ocr.ts`, `frontend/components/tools/ocr-tool.tsx`, `frontend/tests/ocr.spec.ts`.
+- **Database changes:** none. **APIs created:** `POST /v1/jobs/ocr-pdf` and `GET /v1/jobs/{id}/text`. **APIs changed:** none.
+
 ## Test results
 
-`npm test`: 240 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 246 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 86 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
+Server tests (`pytest` in `backend/`): 103 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
 Checked separately, on a cloud machine:
 
@@ -199,6 +214,11 @@ Checked separately, on a cloud machine:
 | Cover every word on the first page of 75 sample PDFs, 3 Bangla PDFs and 3 turned and cropped pages | The 19 pages where the most ink touched the edge of a box, and all six others, were looked at by eye. It was table lines, colored backgrounds and logos. Letters stick out only on a scan, where the stored words don't stand exactly over the picture. The tool warns about such pages |
 | 600-page PDF in Redact | Opens in 0.9 s. Search takes 7 s, and results show as they come. Ten covered pages are saved in 5 s |
 | Merge 14 forms with another PDF: six from open-source projects, two of our own, and six that our tool filled in | Every answer still shows in PDFium. The only differences are arrows of dropdowns, lists without an answer, and borders that PDFium draws itself |
+| OCR: 26 printed pages that we made to look scanned, in six Bangla fonts and two English ones | Wrong letters in 100: Bangla 0.8, Bangla with English 3.3, English 0. Worst: 11, in the font Ani |
+| OCR: read doubtful words a second time as Bangla, on the same pages | Each word that changed was wrong before, and no page got worse. With every word of three English pages doubted on purpose, one changed ("a") |
+| OCR in the container: two files of 50 full pages (30 MB each) at the same time | 156 s for both. Less than 0.5 GB of memory in total, no way to the internet, and another visitor's key gets nothing |
+| OCR: blank pages, dust, noise and patterns | No invented words |
+| Copy text from pages turned by 11 angles, from -7° to 272° | Right words in the right order in PDFium and PDF.js |
 | Attach a 100 MB video | 3.6 s, with a 2.3 s freeze |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
@@ -223,7 +243,7 @@ Checked separately, on a cloud machine:
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
-- Scans need OCR (Phase 4). Until then they stay pictures, or use the text a scanner stored.
+- Scans stay pictures in Word, Excel and PowerPoint, unless they go through OCR PDF first. Even then, spaces, tables and columns often need repair. A tool made for scans comes later in Phase 4.
 - Bangla PDFs that hold only shapes are refused. Text in Bijoy fonts keeps its font and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
@@ -254,6 +274,11 @@ Checked separately, on a cloud machine:
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
 - Not deployed anywhere. The seven server tools need a host that runs containers, which costs money each month.
+
+- **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
+- **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.
+- A PDF in an old Bangla font keeps its old letters next to the new ones. Searching works, but copying from the PDF can still give the old letters. The text on the result page and in the text file is right. PDF to Word still refuses a PDF whose letters have no meaning, also after OCR PDF, so paste the text into Word instead.
+- OCR reads Bangla and English only.
 
 ## Decisions made
 

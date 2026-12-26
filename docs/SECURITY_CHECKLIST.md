@@ -1,6 +1,6 @@
 # Security checklist
 
-Seven tools send files to a server: Compress PDF, and Word, Excel and PowerPoint to PDF and back. There are no accounts. Each item must be done before the feature that needs it opens.
+Ten tools send files to a server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and OCR PDF, Bangla OCR and Image to Text. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 
@@ -17,7 +17,7 @@ Seven tools send files to a server: Compress PDF, and Word, Excel and PowerPoint
 | 9 | Secure temporary storage | **Done.** Private folders with random names. Disk encryption depends on the host |
 | 10 | Private file permissions | **Done.** Every job has its own secret key |
 | 11 | Short-lived signed download links | **Not used.** There are no links: a download needs the job's key, sent in a header, so it can't leak through an address |
-| 12 | Processing timeouts | **Done.** Three minutes for a file, five for an upload |
+| 12 | Processing timeouts | **Done.** Three minutes for a file, eight for reading a scan, five for an upload |
 | 13 | Resource isolation | **Done.** Each file gets its own program with limits on time, memory and output, no network, and access to its own folder only. See the remaining risk below |
 | 14 | Secret management | No secrets exist. `.env*` files are ignored by Git |
 | 15 | CSRF protection | Phase 6 |
@@ -57,13 +57,14 @@ Seven tools send files to a server: Compress PDF, and Word, Excel and PowerPoint
 - **The program that opens a file can't read any other.** Linux closes off every folder except its own, the installed programs and the fonts (Landlock, in `sandbox.py`). Other visitors' files, the server's settings and passwords, and even the list of folders are refused. This holds for every program it starts, and in the containers.
 - **Office files can't fetch anything.** Macros are off and links to other files and websites are blocked. Test files try to pull in a text, a picture and a spreadsheet from the server in seven ways, and get nothing.
 - An Office file that unpacks to more than 500 MB is refused before LibreOffice sees it. So is a file whose contents don't match the tool.
-- Cancelling also stops LibreOffice.
+- Cancelling also stops LibreOffice and Tesseract.
+- **Tesseract never opens a visitor's file.** It gets pictures of the pages that we drew, inside the same fence as every other program. The text that was read needs the job's key, and is deleted with the job.
 - **Text from a PDF can't become a formula.** A cell that starts with `=`, `+`, `-` or `@` stays text in the Excel file, so a hostile PDF can't make a spreadsheet run something. Links are only kept if they start with http, https, mailto or tel.
 - The preview of a new Office file needs the same key as the file, and is deleted with it.
 - When a program fails in an unexpected way, the log gets the kind of error and the line of our code, never words from the document.
 - If compression would change a page's colors, the pictures are left alone.
 
-**Remaining risk.** A hostile file that found a security hole in LibreOffice, qpdf, PDFium or Pillow would be stuck in its own folder, with no network. To go further it would also need a hole in Linux itself. LibreOffice is by far the largest of these programs. Rebuild the container at least once a month, and at once when one of the four publishes a security fix. The file fence needs Linux 5.13 or newer; the server warns at start if it's missing, and must not be open to the public without it.
+**Remaining risk.** A hostile file that found a security hole in LibreOffice, qpdf, PDFium, Pillow or Tesseract would be stuck in its own folder, with no network. To go further it would also need a hole in Linux itself. LibreOffice is by far the largest of these programs. Rebuild the container at least once a month, and at once when one of them publishes a security fix. The file fence needs Linux 5.13 or newer; the server warns at start if it's missing, and must not be open to the public without it.
 
 ## Before the first upload is accepted from the public
 

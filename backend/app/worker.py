@@ -1,5 +1,5 @@
 """What the programs that open visitors' files have in common. jobs.py starts one for each file: `python -m app.compress`,
-`app.office` or `app.from_pdf`, with the input, the output, the options as JSON, and the limits.
+`app.office`, `app.from_pdf` or `app.ocr`, with the input, the output, the options as JSON, and the limits.
 
 Progress and the result are printed as one line of JSON each.
 """
@@ -19,6 +19,20 @@ class Refused(Exception):
 
 def say(**line):
     print(json.dumps(line), flush=True)
+
+
+def choose(pages, count):
+    """The page numbers, counted from 0, that a text such as "1-3,7" stands for. All of them when it's empty."""
+    if not pages:
+        return list(range(count))
+    chosen = set()
+    for part in pages.split(","):
+        first, _, last = part.partition("-")
+        first, last = int(first), int(last or first)
+        if not 1 <= first <= last <= count:
+            raise Refused("invalid_options")
+        chosen.update(range(first - 1, last))
+    return sorted(chosen)
 
 
 def main(work, sockets=None):

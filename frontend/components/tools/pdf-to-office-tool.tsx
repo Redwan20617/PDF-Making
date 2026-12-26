@@ -144,7 +144,7 @@ function Notes({ tool, results, failed }: { tool: ToOfficeTool; results: Made[];
     texts: [
       pictures.length > 0 && `${list(pictures)} ${pictures.length === 1 ? "is a picture" : "are pictures"}, such as a scan, so the words there can't be edited.`,
       recognized.length > 0 && `${list(recognized)} ${recognized.length === 1 ? "is a scan" : "are scans"}. We used the text that a scanner stored in the file, so check it for reading mistakes.`,
-      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere, and in our preview, it shows the wrong letters.`,
+      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere, and in our preview, it shows the wrong letters. Bangla OCR can give you the text as Unicode.`,
       !fonts.every(isBijoy) && `The PDF uses ${fonts.filter((font) => !isBijoy(font)).join(", ")}, which most computers don't have. We used similar fonts.`,
       !preview && "The new file is too large for us to draw, so there's no preview. Open it and look through the pages.",
       tool === "pdf-to-word" && preview > pages && `Some lines take more room in Word, so the file has ${plural(preview - pages, "more page")} than your PDF.`,

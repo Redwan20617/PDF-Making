@@ -3,6 +3,7 @@ WORKDIR /srv
 # Fonts: ones that take as much room as Microsoft's, then Bangla and most other languages.
 RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv tini fontconfig \
     libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
+    tesseract-ocr tesseract-ocr-ben \
     fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core fonts-noto-cjk fonts-noto-color-emoji \
     && rm -rf /var/lib/apt/lists/* && fc-cache -f
 COPY requirements.txt .

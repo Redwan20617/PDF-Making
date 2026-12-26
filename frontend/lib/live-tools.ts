@@ -76,11 +76,11 @@ const toOffice = (name: string, title: string, step: string, faqs: LiveContent["
     ...faqs,
     {
       q: "Can it convert a scan?",
-      a: "Not yet. A scan is a picture of a page, with no text in it. If your scanner stored text in the file, we use that. Otherwise the page is placed as a picture, and the result says which pages those are.",
+      a: "Not directly. A scan is a picture of a page, with no text in it. Open it in OCR PDF first and use the new file here. Then check the result closely: spaces, tables and columns of a scan often need repair.",
     },
     {
       q: "Does Bangla text come out right?",
-      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font.`,
+      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode.`,
     },
     {
       q: "What happens to my file on the server?",
@@ -164,6 +164,71 @@ const FROM_OFFICE: Record<string, LiveContent> = {
     "Add more files if you like. Each one becomes its own PDF.",
     [{ q: "What happens to animations, videos and notes?", a: "Each slide becomes one still page, with everything on it visible. Videos show a picture at most, and speaker notes are left out." }],
     ["merge-pdf", "compress-pdf", "add-page-numbers"],
+  ),
+};
+const ocr = (title: string, formats: string, first: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
+  title,
+  formats,
+  limit: `Up to ${SERVER.ocrPages} pages or pictures at a time, ${formatBytes(SERVER.uploadBytes)} in total`,
+  privacy: "This tool uploads your file to our server. It's deleted as soon as you have the result.",
+  steps: [first, "Choose the language, then select Read text. A full page takes a few seconds.", last],
+  faqs: [
+    ...faqs,
+    {
+      q: "How exact is it?",
+      a: "Clear print is read well, in Bangla and in English, also when the page is a bit crooked, sideways or in a shadow. No reader is perfect: blurry pictures, decorative letters, stamps over words and tables cause mistakes. The result shows each page next to its text, and says which pages were hard to read.",
+    },
+    { q: "Can it read handwriting?", a: "No. It reads printed text only. Handwriting comes out as nonsense or not at all." },
+    { q: "What if a page has both Bangla and English?", a: "Keep the language on Bangla and English. If a document has only Bangla, choosing Only Bangla makes slightly fewer mistakes." },
+    {
+      q: "What happens to my file on the server?",
+      a: `A program reads the pages. No AI service sees your document, and it isn't used to train anything. The upload is deleted when the work ends, and the result as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. The file name is never sent.`,
+    },
+  ],
+  related,
+});
+const SAME_LOOK = {
+  q: "Does the PDF look different afterwards?",
+  a: "No. The words are added invisibly over the picture of the page, so you can search, select and copy them. The pages themselves aren't changed. Existing digital signatures won't be valid after any change.",
+};
+const OCR: Record<string, LiveContent> = {
+  "ocr-pdf": ocr(
+    "Make a scanned PDF searchable, in Bangla and English",
+    "PDF, JPG, PNG",
+    "Drop your scan on the page or choose it from your device. Several photos become one PDF.",
+    "Compare the text with the page. Then download the searchable PDF, or copy the text.",
+    [
+      SAME_LOOK,
+      {
+        q: "My scan already has text, but it's wrong. What can I do?",
+        a: "Set Scans that already have text to Read them again. The text that your scanner stored is taken out and replaced. Pages that were typed, not scanned, always keep their own text.",
+      },
+      LOCKED,
+    ],
+    ["bangla-ocr", "image-to-text", "compress-pdf"],
+  ),
+  "bangla-ocr": ocr(
+    "Read printed Bangla from a scan or photo",
+    "PDF, JPG, PNG",
+    "Drop your scan on the page, or choose photos of the pages from your phone.",
+    "Compare the text with the page. Then copy it, or download it as a text file or a searchable PDF.",
+    [
+      { q: "Is the text Unicode?", a: "Yes. You can paste it into Word, Facebook or an email, search it, and edit it with Avro or any other Bangla keyboard." },
+      {
+        q: "Can it turn Bijoy or SutonnyMJ text into Unicode?",
+        a: "Yes, from a PDF that shows it correctly. The tool reads how the page looks, not the letters stored behind it, so the old font doesn't matter. Copy the text from the result, because the PDF itself still holds the old letters too.",
+      },
+      SAME_LOOK,
+    ],
+    ["ocr-pdf", "image-to-text", "jpg-to-pdf"],
+  ),
+  "image-to-text": ocr(
+    "Copy the text out of a photo or screenshot, in Bangla and English",
+    "JPG, PNG",
+    "Drop your pictures on the page or choose them from your device. Their order is the order of the text.",
+    "Compare the text with the picture. Then copy it or download it as a text file.",
+    [{ q: "How do I take a good photo of a page?", a: "Lay it flat, in even light, and hold the phone straight above it so that the page fills the picture. Tap the page to focus before you take the photo." }],
+    ["bangla-ocr", "ocr-pdf", "jpg-to-pdf"],
   ),
 };
 const COMPRESS: LiveContent = {
@@ -353,7 +418,7 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
-  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...TO_OFFICE, ...FROM_OFFICE } : {}),
+  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...OCR, ...TO_OFFICE, ...FROM_OFFICE } : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",
@@ -426,7 +491,7 @@ export const LIVE: Record<string, LiveContent> = {
     faqs: [
       { q: "Are my files uploaded anywhere?", a: "No. Finding the blanks happens in your browser too, without AI and without a server." },
       { q: "Does it find every blank?", a: "Not always. It can miss one, or take an empty box for a blank. That's why you see every field before you save, and can add or delete some. Forms with clear lines and boxes work best." },
-      { q: "Does it work with scans?", a: "Yes, if the page is straight and the lines are clear. A scan has no words that we can read yet, so the fields get plain names such as Text 1. You can rename them." },
+      { q: "Does it work with scans?", a: "Yes, if the page is straight and the lines are clear. A scan has no text of its own, so the fields get plain names such as Text 1. You can rename them." },
       { q: "How do the fields get their names?", a: "From the words beside or above them, in English or Bangla. Blanks for a date or a signature become date and signature fields." },
       LOCKED,
     ],

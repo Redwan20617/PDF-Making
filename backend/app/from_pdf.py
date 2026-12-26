@@ -21,7 +21,7 @@ from .layout import Layout
 from .office import convert
 from .reader import Page, open_document, readable
 from .sandbox import watch_memory
-from .worker import Refused, main, say
+from .worker import Refused, choose, main, say
 
 # What LibreOffice calls each kind, to read it and to draw it.
 KINDS = {
@@ -31,20 +31,6 @@ KINDS = {
 }
 READ = {"word": docx.Document, "excel": openpyxl.load_workbook, "powerpoint": pptx.Presentation}
 PREVIEW_SECONDS = 40
-
-
-def choose(pages, count):
-    """The page numbers, counted from 0, that a text such as "1-3,7" stands for. All of them when it's empty."""
-    if not pages:
-        return list(range(count))
-    chosen = set()
-    for part in pages.split(","):
-        first, _, last = part.partition("-")
-        first, last = int(first), int(last or first)
-        if not 1 <= first <= last <= count:
-            raise Refused("invalid_options")
-        chosen.update(range(first - 1, last))
-    return sorted(chosen)
 
 
 def read(document, chosen):

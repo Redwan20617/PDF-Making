@@ -72,6 +72,7 @@ async function difference(page: Page, before: Buffer) {
 test("changes words that are already in the PDF, and takes the old ones out", async ({ page }) => {
   const original = await letter();
   await open(page, original);
+  await wholePage(page);
   await pick(page, "Edit text");
   await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
   await field(page).fill("The brown fox jumps over quick hoops");
@@ -92,6 +93,7 @@ test("changes words that are already in the PDF, and takes the old ones out", as
   expect(fonts(doc)).toEqual(fonts(await PDFDocument.load(original.buffer)));
 
   await open(page, file);
+  await wholePage(page);
   await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
 });
 
@@ -107,6 +109,7 @@ test("says when the PDF's own font lacks a letter, and uses a similar one", asyn
 
 test("adds English and Bangla text that can be searched and copied", async ({ page }) => {
   await open(page, await letter());
+  await wholePage(page);
   await pick(page, "Add text");
   await on(page, [[0.15, 0.5]]);
   await page.keyboard.type("Total: 45");
@@ -122,6 +125,7 @@ test("adds English and Bangla text that can be searched and copied", async ({ pa
   expect(await copied(bytes)).toContain("Total: 45কৃষ্ণ, ক্ষমতা ও শিক্ষা মন্ত্রণালয়");
   expect(bytes.length).toBeLessThan(60_000); // only the letters that are used are stored
   await open(page, file);
+  await wholePage(page);
   await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
 });
 

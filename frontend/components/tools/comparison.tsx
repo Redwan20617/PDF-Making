@@ -1,6 +1,6 @@
 "use client";
 import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -15,10 +15,12 @@ type Props = {
   /** What the new version is called: under the slider, and to people who can't see it. */
   name?: string;
   alt?: string;
+  /** Text to read next to each page. */
+  beside?: (page: number) => ReactNode;
 };
 
 /** The same page from two versions of a document, with a slider that moves the border between them. */
-export function Comparison({ title = "Compare the quality", before, after, pages, start = 0, match = (page) => page, name = "Compressed", alt = "the new PDF" }: Props) {
+export function Comparison({ title = "Compare the quality", before, after, pages, start = 0, match = (page) => page, name = "Compressed", alt = "the new PDF", beside }: Props) {
   const [page, setPage] = useState(start);
   const [drawn, setDrawn] = useState<{ page: number; pictures?: string[] }>();
   const [split, setSplit] = useState(50);
@@ -66,17 +68,24 @@ export function Comparison({ title = "Compare the quality", before, after, pages
           </Button>
         </div>
       </div>
-      <div ref={view} tabIndex={0} role="group" aria-label={before ? "Page, before and after" : "Page"} className="h-[28rem] overflow-auto rounded-control border border-line bg-canvas">
-        {pictures && (
-          <div className={`relative mx-auto ${zoomed ? "w-[250%]" : "w-full"} ${drawn.page === page ? "" : "opacity-50"}`}>
-            {before && <img src={pictures[0]} alt={`Page ${match(drawn.page) + 1} of your original`} className="w-full" />}
-            <img
-              src={pictures.at(-1)}
-              alt={`Page ${drawn.page + 1} of ${alt}`}
-              className={before ? "absolute inset-0 size-full object-contain" : "w-full"}
-              style={before && { clipPath: `inset(0 0 0 ${split}%)` }}
-            />
-            {before && <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-brand-600" style={{ left: `${split}%` }} />}
+      <div className={beside && "grid gap-3 md:grid-cols-2"}>
+        <div ref={view} tabIndex={0} role="group" aria-label={before ? "Page, before and after" : "Page"} className="h-[28rem] overflow-auto rounded-control border border-line bg-canvas">
+          {pictures && (
+            <div className={`relative mx-auto ${zoomed ? "w-[250%]" : "w-full"} ${drawn.page === page ? "" : "opacity-50"}`}>
+              {before && <img src={pictures[0]} alt={`Page ${match(drawn.page) + 1} of your original`} className="w-full" />}
+              <img
+                src={pictures.at(-1)}
+                alt={`Page ${drawn.page + 1} of ${alt}`}
+                className={before ? "absolute inset-0 size-full object-contain" : "w-full"}
+                style={before && { clipPath: `inset(0 0 0 ${split}%)` }}
+              />
+              {before && <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-brand-600" style={{ left: `${split}%` }} />}
+            </div>
+          )}
+        </div>
+        {beside && (
+          <div tabIndex={0} role="group" aria-label={`Text of page ${page + 1}`} className="max-h-[28rem] min-h-32 overflow-auto rounded-control border border-line p-4 text-base leading-relaxed break-words whitespace-pre-wrap text-ink">
+            {beside(page)}
           </div>
         )}
       </div>

@@ -10,7 +10,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: { default: `${BRAND}: ${TAGLINE}`, template: `%s | ${BRAND}` },
-  description: "Edit, merge, split and convert PDFs in your browser, without uploading them. OCR and AI tools are on the way.",
+  description: "Edit, merge, split and convert PDFs in your browser, without uploading them. AI tools are on the way.",
   openGraph: { siteName: BRAND, type: "website" },
 };
 

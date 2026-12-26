@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 34 of the 41 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 35 of the 45 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
-Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF and back.
+Ten tools use the server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and OCR PDF, Bangla OCR and Image to Text.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -26,6 +26,7 @@ Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF 
 | Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
 | PDF to Office | Our own layout engine on pypdfium2, with python-docx, openpyxl and python-pptx (MIT) to write the files | The ready-made choices are under the AGPL, cost money, or did much worse on our samples. See below |
 | Office files | LibreOffice 24.2 (MPL-2.0) | Free, reads all six Office formats, and Ubuntu supplies it with security updates |
+| Reading scans | Tesseract 5.3 with its Bangla and English data (Apache-2.0) | Free, reads Bangla well, needs no graphics card, and Ubuntu supplies it. See below |
 | Fonts on the server | Liberation, Carlito, Noto (OFL-1.1), Caladea (Apache-2.0) | Liberation, Carlito and Caladea stand in for Arial, Times New Roman, Courier New, Calibri and Cambria at exactly the same size. Noto covers Bangla and most other scripts |
 | Color check | pypdfium2 (BSD-3-Clause / Apache-2.0) | Draws pages before and after, the way Chrome does |
 | Tests | Playwright, pytest | Run real files through the production build and the server |
@@ -155,7 +156,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, Office files to PDF and PDF to Office. OCR and AI later |
+| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, Office files to PDF, PDF to Office, and OCR. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
@@ -176,7 +177,7 @@ Browser → site → FastAPI: checks size and type → waits for a free place �
 | `jobs.py` | Queue, one secret key for each job, cancelling, deleting |
 | `sandbox.py` | Limits on time, memory and output, no network, and no other files, for the program that opens the file |
 | `worker.py` | What those programs share: limits first, then the work, then one line of JSON |
-| `compress.py`, `office.py`, `from_pdf.py` | The work itself. Each runs as its own program, once for each file |
+| `compress.py`, `office.py`, `from_pdf.py`, `ocr.py` | The work itself. Each runs as its own program, once for each file |
 | `reader.py`, `layout.py` | What's on a PDF page: letters, lines and pictures, then paragraphs, columns and tables |
 | `word.py`, `excel.py`, `powerpoint.py` | Write each kind of file from that layout |
 | `fonts.py` | Which fonts people have, what to use for others, and how wide text gets |
@@ -240,6 +241,39 @@ A PDF holds letters and lines at fixed places. It doesn't say what's a paragraph
 
 The missing 6% are mostly words inside drawings, which are kept as pictures.
 
+### How scans are read
+
+`ocr.py` does this for OCR PDF, Bangla OCR and Image to Text. Photos become one A4 PDF in the browser first, so the server only ever gets a PDF.
+
+1. Look at each page. One that has usable text already is left alone, except a scan when the visitor asks to read it again. Text that's stored with wrong letters, or in an old Bijoy font, counts as unreadable: such a page is read by how it looks.
+2. Draw the page at 200 dots per inch, in shades of gray, without its typed text.
+3. Even out the light, so that shadows and gray paper don't hide the words.
+4. Straighten the page, and turn it the right way up.
+5. Tesseract reads it. It gets only our picture, never the visitor's file. Two pages are read at a time.
+6. Words that look English but that Tesseract doubts are read once more as Bangla. The second reading counts only if it's surer and holds nothing but Bangla.
+7. The words go over the original page, invisible, each on its place. The page itself isn't touched. On a crooked page the words stand upright at their crooked places, because Chrome otherwise mixes up the lines when you copy them.
+8. For the text, lines are joined into paragraphs by where they lie: the gap to the next line, and whether the next word would still have fitted.
+9. Open the new PDF and check that the words are in it.
+
+**What we measured.** We printed four Bangla and mixed texts in six Bangla fonts, and one English text in two, then made them look scanned. The table shows how many of 100 letters came out wrong.
+
+| | Bangla | Bangla with English | English |
+|---|---|---|---|
+| Bangla and English together (the default) | 0.8 | 3.3 | 0.0 |
+| Only Bangla | 0.5 | 42 | 90 |
+
+The worst results came from one font, Ani: 7 in one Bangla text, and 11 in the mixed one.
+
+| Choice | Why |
+|---|---|
+| 200 dots per inch, not 300 | 0.2 to 1.1 wrong letters in 100 instead of 0.4 to 1.8, and faster |
+| Evening out the light | Without it, one page in our set came back empty |
+| Straightening | A page tilted by 2° had 27 wrong letters in 100, by 4° 78. Straightened: 0 to 3, up to 8° |
+| Tesseract's normal data, not the larger set | The larger one was no better here (1.1 to 1.6) |
+| 50 and 80 as limits for how sure Tesseract is | Pages that were nonsense scored below 45, so below 50 a page counts as empty. Between 76 and 79 there were 4 to 9 wrong letters in 100. From 80 on, mostly fewer than 6. So below 80 the visitor is told that the page was hard to read |
+
+**These are clean, printed pages that we made ourselves.** Real scans and phone photos will do worse. A published study of 216 real Bangla documents found 11.5 wrong letters in 100 for Tesseract and 9.0 for EasyOCR ([paper](https://arxiv.org/pdf/2612.02779)). We couldn't try PaddleOCR, EasyOCR or Surya here, because their data can't be downloaded from our development machine. If real documents turn out badly, compare those next. Only `read` in `ocr.py` would change.
+
 ### Adding a tool that uses the server
 
 1. Write the work in `backend/app/`, as a function that takes the input, output, options and page limit and returns a result. Hand it to `main` in `worker.py`.
@@ -261,7 +295,7 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 | pypdfium2 | BSD-3-Clause / Apache-2.0 | Yes |
 | pikepdf (qpdf) | MPL-2.0 | Yes; share changes made to its own files |
 | pdfplumber, python-docx, pdf2docx | MIT | Yes. pdf2docx is built on PyMuPDF, so **the AGPL question applies to it too** |
-| PaddleOCR, pytesseract | Apache-2.0 | Yes |
+| Tesseract (from Ubuntu, not PyPI), PaddleOCR | Apache-2.0 | Yes |
 | OCRmyPDF | MPL-2.0 | Yes, but check whether the setup calls Ghostscript |
 
-In use: pypdfium2 for reading and rendering, pikepdf for structure and compression, python-docx, openpyxl and python-pptx (all MIT) for writing Office files, and LibreOffice, which runs as a separate program and isn't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.
+In use: pypdfium2 for reading and rendering, pikepdf for structure and compression, python-docx, openpyxl and python-pptx (all MIT) for writing Office files, and LibreOffice and Tesseract, which run as separate programs and aren't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.

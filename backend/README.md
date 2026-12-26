@@ -1,6 +1,6 @@
 # Server
 
-Does the work that a browser can't do well. Today that's Compress PDF, and Word, Excel and PowerPoint to PDF and back.
+Does the work that a browser can't do well. Today that's Compress PDF, Word, Excel and PowerPoint to PDF and back, and reading scans and photos (OCR PDF, Bangla OCR, Image to Text).
 
 A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.ts`).
 
@@ -8,10 +8,10 @@ A visitor's browser never talks to this server. It talks to the site, which pass
 
 You need Python 3.12 or newer, on Linux or macOS. On Windows, use the container below or WSL.
 
-The Office tools also need LibreOffice and fonts, on Ubuntu or Debian. Elsewhere, use the container.
+The Office tools also need LibreOffice and fonts, and the tools that read scans need Tesseract. On Ubuntu or Debian, install them like this. Elsewhere, use the container.
 
 ```bash
-sudo apt-get install libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core
+sudo apt-get install libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui fonts-liberation fonts-crosextra-carlito fonts-crosextra-caladea fonts-noto-core tesseract-ocr tesseract-ocr-ben
 ```
 
 ```bash
@@ -27,7 +27,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these seven tools stay marked "Soon".
+Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these ten tools stay marked "Soon".
 
 ## Test it
 
@@ -55,7 +55,7 @@ Then open http://localhost:3000.
 
 All limits are environment variables with defaults in `app/settings.py`: file size, pages, time, memory, how many files at once, how many for each visitor, and how long files are kept.
 
-`MAX_MB`, `CONVERT_PAGES` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
+`MAX_MB`, `CONVERT_PAGES`, `OCR_PAGES` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
 
 ## Before it's open to the public
 
@@ -63,7 +63,7 @@ All limits are environment variables with defaults in `app/settings.py`: file si
 - **Put one trusted proxy in front of the site,** such as your host's load balancer, that adds the visitor's address to `X-Forwarded-For`. Without it, visitors can invent an address and avoid the limits for each visitor. The limit on all visitors together still holds.
 - **Set `FORWARDED_ALLOW_IPS`** to the site's address if anything other than the site can reach this server. The container trusts everyone, because only the site can reach it there.
 - **Check the log when it starts.** It must not say that this machine can't keep a hostile file away from other visitors' files. The host needs Linux 5.13 or newer with Landlock.
-- **Rebuild the container every month,** with `docker compose build --pull --no-cache api`, to get security fixes for LibreOffice.
+- **Rebuild the container every month,** with `docker compose build --pull --no-cache api`, to get security fixes for LibreOffice and Tesseract.
 - **Run one process.** Jobs live in its memory, so with two processes a visitor's second request can reach the wrong one.
 - **Memory:** `WORKERS` × `WORKER_MB`, plus 300 MB. That's about 3.4 GB with the defaults.
 - **Disk:** up to `MAX_JOBS` × `MAX_MB` × 3, which is 12 GB with the defaults. Use an encrypted disk if your host offers one.

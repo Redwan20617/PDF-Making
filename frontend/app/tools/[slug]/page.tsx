@@ -15,6 +15,7 @@ import { RedactTool } from "@/components/tools/redact-tool";
 import { LinksTool } from "@/components/tools/links-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
 import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
+import { OcrTool } from "@/components/tools/ocr-tool";
 import { OfficeToPdfTool } from "@/components/tools/office-to-pdf-tool";
 import { OrganizeTool } from "@/components/tools/organize-tool";
 import { PageNumbersTool } from "@/components/tools/page-numbers-tool";
@@ -56,6 +57,9 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,
   "pdf-to-excel": <PdfToOfficeTool tool="pdf-to-excel" />,
   "pdf-to-powerpoint": <PdfToOfficeTool tool="pdf-to-powerpoint" />,
+  "ocr-pdf": <OcrTool />,
+  "bangla-ocr": <OcrTool />,
+  "image-to-text": <OcrTool textOnly />,
   "pdf-editor": <EditorTool />,
   "annotate-pdf": <EditorTool annotating />,
   "create-pdf-form": <CreateFormTool />,

@@ -46,6 +46,10 @@ class Job:
     task: asyncio.Task | None = None
 
     @property
+    def seconds(self):
+        return settings.OCR_SECONDS if self.program == "ocr" else settings.WORKER_SECONDS
+
+    @property
     def folder(self):
         return settings.DATA_DIR / f"job-{self.id}"
 
@@ -56,6 +60,11 @@ class Job:
     @property
     def output(self):
         return self.folder / f"output.{self.ending}"
+
+    @property
+    def text(self):
+        """What OCR read, as plain text."""
+        return self.folder / "text.txt"
 
     @property
     def preview(self):
@@ -107,7 +116,7 @@ class Jobs:
             async with self.slots:
                 job.state, started = "running", time.monotonic()
                 try:
-                    async with asyncio.timeout(settings.WORKER_SECONDS):
+                    async with asyncio.timeout(job.seconds):
                         await self.run(job)
                 except TimeoutError:
                     job.error = "too_complex"
@@ -117,13 +126,14 @@ class Jobs:
         for left in job.folder.iterdir():  # the upload, and whatever the program made on the way
             if left.is_dir():
                 shutil.rmtree(left, ignore_errors=True)
-            elif left not in (job.output, job.preview):
+            elif left not in (job.output, job.preview, job.text):
                 left.unlink()
         job.state = "failed" if job.error else "done"
         log.info("job %s: %s after %.1f s", job.id, job.error or "done", time.monotonic() - started)
 
     async def run(self, job):
-        limits = [settings.WORKER_MB, settings.WORKER_SECONDS, settings.MAX_MB * 2, settings.CONVERT_PAGES if job.program == "from_pdf" else settings.MAX_PAGES]
+        most_pages = {"from_pdf": settings.CONVERT_PAGES, "ocr": settings.OCR_PAGES}.get(job.program, settings.MAX_PAGES)
+        limits = [settings.WORKER_MB, job.seconds, settings.MAX_MB * 2, most_pages]
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-m", f"app.{job.program}", job.input, job.output, json.dumps(job.options), *map(str, limits),
             cwd=ROOT, env={"PATH": os.environ.get("PATH", "")}, start_new_session=True,

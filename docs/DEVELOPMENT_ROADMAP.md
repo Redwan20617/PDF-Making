@@ -60,13 +60,15 @@ Then the smaller ones:
 
 ## Phase 4: OCR and extraction
 
-OCR PDF, Bangla OCR, Image to Text, scanned PDF to Word and Excel, PDF to Text, Markdown, CSV and JSON, and extraction of tables, images and links.
+**Done (part 1):** OCR PDF, Bangla OCR and Image to Text. How they work and what we measured is in TECHNICAL_ARCHITECTURE.md.
+
+**Next:** scanned PDF to Word and Excel, PDF to Text, Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
 
-**Update.** PDF to Word reads such files correctly when the PDF says which letters it holds ("ActualText"), which LibreOffice and Chrome both write. Files without that, and files in old Bijoy fonts, still need OCR. PDF to Word refuses the first kind instead of handing over wrong letters.
+**Update.** PDF to Word reads such files correctly when the PDF says which letters it holds ("ActualText"), which LibreOffice and Chrome both write. Files without that, and files in old Bijoy fonts, need OCR PDF, which gives their text. PDF to Word refuses the first kind instead of handing over wrong letters.
 
-**OCR engine.** Compare Tesseract and PaddleOCR on real Bangla documents and measure character error rate. Reports say PaddleOCR added Bengali in January 2026; this hasn't been confirmed in its official documentation. No handwriting claims.
+**OCR engine.** Tesseract is in use. It was measured on pages we made ourselves, so collect real Bangla scans and phone photos, measure again, and compare with PaddleOCR, EasyOCR and Surya if the results are poor. No handwriting claims.
 
 ## Phase 5: AI document intelligence
 

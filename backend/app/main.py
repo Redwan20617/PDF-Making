@@ -23,8 +23,11 @@ PROBLEMS = {
     # These come up after the upload, so they arrive with the job.
     "too_many_pages": (422, f"This document has more than {settings.MAX_PAGES} pages, the most this tool can handle."),
     "too_many_to_convert": (422, f"This tool converts up to {settings.CONVERT_PAGES} pages at a time. Choose fewer pages and try again."),
-    "no_text": (422, "There's no text on these pages that can be read. They're pictures, such as a scan or photos, and we can't turn those into text yet."),
-    "unreadable_text": (422, "This PDF doesn't say which letters its text is made of, so we'd get the wrong ones. If you have the original document, use that."),
+    "too_many_to_read": (422, f"This tool reads up to {settings.OCR_PAGES} pages at a time. Choose fewer pages and try again."),
+    "no_text": (422, "There's no text on these pages that can be used. They're pictures, such as a scan or photos. Open the PDF in OCR PDF first, then use the new file here."),
+    "has_text": (422, "These pages already have text that can be searched and copied, so there's nothing to add. If that text is wrong, choose to read the pages again."),
+    "nothing_read": (422, "We couldn't read any words on these pages. They may be blank, too blurry or handwritten. A sharper scan can help."),
+    "unreadable_text": (422, "This PDF doesn't say which letters its text is made of, so we'd get the wrong ones. If you have the original document, use that. Or copy the text with OCR PDF, which reads how the page looks."),
     "no_tables": (422, "We didn't find a table on these pages. Choose \"Tables and text\" to get everything that's written there."),
     "file_damaged": (422, "This PDF is damaged and can't be read."),
     "document_damaged": (422, "This file is damaged or locked with a password, so it can't be read."),
@@ -100,21 +103,30 @@ OFFICE = {
     "excel": ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
     "powerpoint": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
 }
-TYPES = {"pdf": "application/pdf"} | dict(OFFICE.values())
+TYPES = {"pdf": "application/pdf", "txt": "text/plain; charset=utf-8"} | dict(OFFICE.values())
+
+
+Pages = Annotated[str, Query(max_length=2000, pattern=r"^(\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*)?$")]  # such as "1-3,7". Empty for all
 
 
 @app.post("/v1/jobs/pdf-to-{kind}", status_code=202)
 async def pdf_to_office(
     request: Request,
     kind: Literal["word", "excel", "powerpoint"],
-    pages: Annotated[str, Query(max_length=2000, pattern=r"^(\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*)?$")] = "",
+    pages: Pages = "",
     text: bool = False,
     sheets: Literal["one", "pages"] = "one",
 ):
-    """The request body is the PDF. `pages` is a list such as "1-3,7", or empty for all. Only for Excel: `text` also
-    takes what isn't in a table, and `sheets` says whether each page gets a sheet of its own."""
+    """The request body is the PDF. Only for Excel: `text` also takes what isn't in a table, and `sheets` says whether
+    each page gets a sheet of its own."""
     options = {"kind": kind, "pages": pages, "tables_only": not text, "one_sheet": sheets == "one"}
     return await receive(request, "from_pdf", options, lambda start: b"%PDF-" in start, OFFICE[kind][0])
+
+
+@app.post("/v1/jobs/ocr-pdf", status_code=202)
+async def ocr_pdf(request: Request, language: Literal["both", "bangla", "english"] = "both", pages: Pages = "", again: bool = False):
+    """The request body is the PDF. `again` also reads scans that hold text from an earlier reading, and replaces it."""
+    return await receive(request, "ocr", {"language": language, "pages": pages, "again": again}, lambda start: b"%PDF-" in start)
 
 
 @app.post("/v1/jobs/{tool}", status_code=202)
@@ -173,6 +185,12 @@ async def result(job: Owned):
 async def preview(job: Owned):
     """How the new Office file looks, as a PDF."""
     return send(job, job.preview)
+
+
+@app.get("/v1/jobs/{id}/text")
+async def text(job: Owned):
+    """What OCR read."""
+    return send(job, job.text)
 
 
 def send(job: Job, file):

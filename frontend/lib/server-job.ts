@@ -17,13 +17,15 @@ type Settings<Result> = {
   check?: (result: Result) => void;
   /** Whether to also bring back a PDF that shows how the new file looks. */
   wantsPreview?: (result: Result) => boolean;
+  /** Whether to also bring back the text that was read. */
+  wantsText?: boolean;
 };
 
 const UNREACHABLE = "We couldn't reach our server. Check your connection and try again.";
 const problem = (body: unknown) => new PdfError((body as { error?: { message?: string } } | null)?.error?.message ?? UNREACHABLE);
 
 /** Uploads a file to our server, waits while the work is done there, brings back the new file and has both deleted. */
-export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check, wantsPreview }: Settings<Result>) {
+export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check, wantsPreview, wantsText }: Settings<Result>) {
   const { id, token } = await upload(`/api/v1/jobs/${tool}`, file, signal, (sent) =>
     onProgress(sent < file.size ? { step: sent, steps: file.size, label: `Uploading: ${formatBytes(sent)} of ${formatBytes(file.size)}` } : { label: "Uploaded. Waiting for the server" }),
   );
@@ -47,8 +49,9 @@ export async function runOnServer<Result extends { size: number }>(tool: string,
         const blob = await (await ask(`${url}/result`)).blob();
         if (blob.size !== result.size) throw new PdfError("The new file didn't arrive complete. Please try again.");
         const drawing = wantsPreview?.(result) ? await ask(`${url}/preview`).then((answer) => answer.blob(), () => undefined) : undefined; // never blocks the download
+        const text = wantsText ? await (await ask(`${url}/text`)).blob() : undefined;
         signal.throwIfAborted();
-        return { ...result, blob, drawing };
+        return { ...result, blob, drawing, text };
       }
       onProgress(state === "running" ? describe(progress) : { label: ahead ? `Waiting. Files ahead of yours: ${ahead}` : "Waiting for the server" });
       await new Promise((resolve) => setTimeout(resolve, 500));

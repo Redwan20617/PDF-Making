@@ -8,6 +8,7 @@ import zlib
 import pikepdf
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image, ImageDraw, ImageFont
 
 from app import settings
 from app.main import app
@@ -93,6 +94,29 @@ def test_pdfs_become_office_files(client, tmp_path):
     assert start(client, b"PK\x03\x04", expect=415, tool="pdf-to-word")["error"]["code"] == "unsupported_file"
     for query in ("?pages=a", "?pages=1;2", "?pages=-2", "?sheets=many", f"?pages={'1,' * 2000}1"):
         assert start(client, data, query, expect=400, tool="pdf-to-word")["error"]["code"] == "invalid_options"
+
+
+def test_scans_get_text(client, tmp_path):
+    page = Image.new("L", (1654, 2339), 230)
+    ImageDraw.Draw(page).text((200, 200), "Invoice 2026\nThank you for your order", 20, ImageFont.load_default(60))
+    page.save(tmp_path / "scan.pdf", resolution=200)
+    data = (tmp_path / "scan.pdf").read_bytes()
+    url, headers = start(client, data, "?language=english&pages=1&again=true", tool="ocr-pdf")
+    job = finish(client, url, headers)
+    assert job["state"] == "done" and job["result"]["read"] == [1], job
+    assert sorted(path.name for path in folders()[0].iterdir()) == ["output.pdf", "text.txt"]
+    text = client.get(f"{url}/text", headers=headers)
+    assert text.text == "Invoice 2026\nThank you for your order\n" and text.headers["content-type"] == "text/plain; charset=utf-8" and text.headers["cache-control"] == "no-store"
+    assert client.get(f"{url}/text").status_code == client.get(f"{url}/preview", headers=headers).status_code == 404
+    again = client.get(f"{url}/result", headers=headers).content
+    client.delete(url, headers=headers)
+    assert folders() == []
+    url, headers = start(client, again, tool="ocr-pdf")
+    job = finish(client, url, headers)
+    assert job["error"]["code"] == "has_text" and client.get(f"{url}/text", headers=headers).status_code == 404
+    assert start(client, b"PK\x03\x04", expect=415, tool="ocr-pdf")["error"]["code"] == "unsupported_file"
+    for query in ("?language=klingon", "?pages=a", "?again=maybe"):
+        assert start(client, data, query, expect=400, tool="ocr-pdf")["error"]["code"] == "invalid_options"
 
 
 def test_cancelling_stops_libreoffice_too(client, tmp_path):
