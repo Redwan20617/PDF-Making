@@ -4,6 +4,23 @@ A tool counts as done only when it works on real files, its output is checked, e
 
 `B` = can run in the browser. `S` = needs a server.
 
+## What the reference products do
+
+Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smallpdf](https://smallpdf.com/pricing) were read directly. Adobe's site refuses automated visits, so its row comes from search extracts of [Adobe's help pages](https://helpx.adobe.com/document-cloud/faq/try-acrobat-online-services.html) and may be out of date.
+
+| | How it's organized | Free plan | Paid plan |
+|---|---|---|---|
+| iLovePDF | Seven tool groups, reusable workflows, desktop and mobile apps | Most tools, small batches (25 files per merge, 1 to 2 for most others) | US$5 a month billed yearly, US$9 monthly. Larger batches, AI credits, no ads |
+| Smallpdf | Six shortcuts in the menu, then a full list | Daily download limit, limited AI | 7-day trial, then unlimited use, OCR and text editing |
+| Adobe Acrobat | One page per task, leading to sign-in | One free task without an account, then one per 30 days for premium tools | Subscription, with AI sold separately |
+
+**What this means for us**
+
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. Ours never leave the device. Do as much as possible in the browser, and say so on each page.
+- **Our second opening is Bangla.** iLovePDF's menu offers 27 languages, and Bangla isn't one of them.
+- **Merge is behind in two ways.** Smallpdf shows every page while merging, so pages can be moved, rotated or removed, and it accepts images. The Phase 2 thumbnail grid should be added to Merge as well.
+- **They limit server work and batch size,** which supports charging for server tools and leaving browser tools free.
+
 ## Phase 1: design and foundation (done)
 
 ## Phase 2: core PDF tools (next)
@@ -54,8 +71,6 @@ Order of work: backend permission checks, then usage tracking, then payments, th
 - Launch with **Free** and **Premium**. Business and Enterprise come later as rows in the same plan tables.
 - Stripe doesn't list every country for merchants, so confirm which gateways the business can use. For Bangladesh, SSLCommerz is the first to investigate.
 - Premium starts only after a verified payment webhook, never because the browser reports success.
-
-Reference point, read on 26 December 2026: iLovePDF Premium is US$5 a month billed yearly or US$9 billed monthly, and includes 2,000 AI credits. Its free plan limits batch size, for example 25 files per merge against 500.
 
 ## Phase 8: advanced platform
 

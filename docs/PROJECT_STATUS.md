@@ -55,3 +55,4 @@ Checked by hand:
 1. **Limits on browser tools.** Tools that run in the browser can't have a daily limit that holds, because no server sees them. Recommended: keep them free and unlimited, and charge for tools that need a server.
 2. **Brand name.** A quick web search found no PDF product called Potro. That isn't a trademark or domain check.
 3. **Repository visibility.** Public today.
+4. **Homepage headline.** "Everything You Need to Work Smarter with PDFs" is close to iLovePDF's "Every tool you need to work with PDFs in one place" and Smallpdf's "work smarter with documents". A headline about privacy or Bangla would be more distinctive.
