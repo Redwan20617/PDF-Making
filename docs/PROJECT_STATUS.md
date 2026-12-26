@@ -178,6 +178,7 @@ Checked separately, on a cloud machine:
 | Five Bangla PDFs made by LibreOffice and Chrome, to all three formats | Correct Unicode text. The same files without their letter table are refused, not turned into wrong letters |
 | A 200-page PDF to Word, Excel and PowerPoint, all at the same time | 83, 21 and 67 s. The PowerPoint file came without a preview, and the page says so |
 | The three new tools in the container | Same results. Another visitor's key gets nothing, there's no way to the internet, and no file is left |
+| 30 conversions in the container, two at a time, half Word to PDF and half PDF to Word | All 30 worked, and no ended programs were left behind. Before the fix, 91 piled up and conversions failed from about the 20th |
 | Editor: on 86 sample PDFs, 11 of them Bangla, change one line and change it back, and delete another | 69 have lines that can be changed. In 63 the page looks exactly as before, except for the deleted line. In the other 6 the difference can't be seen (68 pixels at most). 17 are refused with a reason: scans, unusual fonts and wrong letters |
 | The same 69 files in a strict checker (qpdf) | One has the harmless warning described below. The rest are as clean as they were |
 | Search the five Bangla PDFs made by LibreOffice and Chrome | All 53 words are found in each |
@@ -213,7 +214,6 @@ Checked separately, on a cloud machine:
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
 - **Office to PDF can lose pictures without saying so.** When a file's pictures need more memory than one job may use, LibreOffice leaves some out. A presentation with 45 phone photos (21 MB) lost 18. One with 20 photos was complete.
-- **The server's container fills up with ended programs.** Each Office conversion leaves 5, and `compose.yaml` allows 100 programs in all, so by that count it would stop working after about 20 conversions (measured outside Docker). Fix this before the server goes live.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
