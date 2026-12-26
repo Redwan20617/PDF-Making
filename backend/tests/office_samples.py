@@ -1,7 +1,9 @@
 """Builds real Office files for the tests."""
 
 import io
+import struct
 import subprocess
+import zlib
 
 import docx
 import openpyxl
@@ -21,6 +23,12 @@ def picture(color, size=(300, 200)):
     data = io.BytesIO()
     Image.new("RGB", size, color).save(data, "PNG")
     return data
+
+
+def picture_start(width, height):
+    """The first 33 bytes of a PNG, which hold its size."""
+    size = b"IHDR" + struct.pack(">II5B", width, height, 8, 2, 0, 0, 0)
+    return b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + size + struct.pack(">I", zlib.crc32(size))
 
 
 def word(path, pages=2):
@@ -67,6 +75,20 @@ def powerpoint(path):
     fill.solid()
     fill.fore_color.rgb = pptx.dml.color.RGBColor(255, 0, 0)
     show.save(path)
+    return path
+
+
+def photos(path, count, size):
+    """One large picture on each slide or page."""
+    show, document = pptx.Presentation(), docx.Document()
+    for index in range(count):
+        photo = picture((200, 20 * index, 0), size)
+        if path.suffix == ".pptx":
+            show.slides.add_slide(show.slide_layouts[6]).shapes.add_picture(photo, 0, 0, show.slide_width)
+        else:
+            document.add_picture(photo, Inches(6))
+            document.add_page_break()
+    (show if path.suffix == ".pptx" else document).save(path)
     return path
 
 

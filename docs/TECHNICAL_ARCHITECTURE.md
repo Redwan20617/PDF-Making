@@ -211,6 +211,8 @@ The addresses the browser uses don't change when that happens.
 
 **Damaged, or out of memory?** LibreOffice gives the same answer for both. So a small process outside the fence (`watch_memory` in `sandbox.py`) notes how much memory it took: a damaged file stops at about a third of the limit, and one that ran out reaches at least 98% of it. From 90% the visitor reads "too complex".
 
+**No picture is left out in silence.** When LibreOffice has no memory for a picture, it leaves it out and answers "done". The memory it took doesn't show this: complete files reached 98% of the limit, and one that lost its picture only 68%. So it runs with `libmemusage.so`, a part of Ubuntu's C library that counts how often a program asked for memory and got none. Anything but 0 means "too complex", and so does a missing count. LibreOffice also leaves out any picture of 1 GB or more unpacked (about 358 million pixels in color), without asking for memory, so `left_out` in `office.py` looks for those first. Word files keep few pictures in memory at a time. Presentations keep all of them: 25 phone photos fit in 1536 MB, and 30 don't.
+
 **Fonts decide the quality.** Without `fonts.conf`, a space after a Bangla word came from an Arabic font with tall lines, and a 415-page document became 633 pages. With it, 424. LibreOffice's setting to disable "active content" also removes every chart, so it stays off; the file fence and the missing network do that job instead.
 
 ### How a PDF becomes an Office file

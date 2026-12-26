@@ -146,7 +146,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 
 `npm test`: 240 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 83 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
+Server tests (`pytest` in `backend/`): 89 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
 Checked separately, on a cloud machine:
 
@@ -168,6 +168,8 @@ Checked separately, on a cloud machine:
 | 22 kinds of picture (gray, CMYK, masks, inverted and others) before and after, in PDFium and PDF.js | Colors match on every page |
 | Whole site in containers: compress the 82 MB book, then try to reach the internet from the server | Same result. The server can't get out, can't be reached from outside, and its folder is empty afterwards |
 | Convert 98 real Office files from the test folders of open-source projects | 95 became PDFs, and 364 of the 371 words checked are in them. Six of the missing words are on hidden sheets, and one is an error code in a cell. The other three files are empty or locked, and the tool says so |
+| Office files whose pictures need more memory than one job may use: presentations with 30 and 45 phone photos, 12 pictures of 9000x7000, one picture of 400 megapixels, and 49 runs with less memory than usual | Every PDF is complete, and every other file is refused with "too complex". A Word file with 16 pictures of 9000x7000, which lost 11 before, is now complete |
+| Convert 532 of LibreOffice's own test files before and after that change | 531 give the same pages or the same refusal. The other one shows random numbers |
 | Convert the same document from DOCX and DOC, XLSX and XLS, PPTX and PPT | Same text, tables, pictures and number of pages |
 | A document in ten scripts, among them Bangla, Hindi, Arabic, Tamil, Chinese and Japanese | Every letter is drawn, in the container too |
 | Convert a 415-page Word file, a 20,000-row Excel sheet and 12 slides with large photos (54 MB), sent together to the container | Each took between 4 and 16 s |
@@ -212,7 +214,6 @@ Checked separately, on a cloud machine:
 - Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
-- **Office to PDF can lose pictures without saying so.** When a file's pictures need more memory than one job may use, LibreOffice leaves some out. A presentation with 45 phone photos (21 MB) lost 18. One with 20 photos was complete.
 - **The server's container fills up with ended programs.** Each Office conversion leaves 5, and `compose.yaml` allows 100 programs in all, so by that count it would stop working after about 20 conversions (measured outside Docker). Fix this before the server goes live.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.

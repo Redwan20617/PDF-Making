@@ -4,6 +4,7 @@ LibreOffice is far larger than our other libraries, and Office files can point a
 no macros, no links to follow, no network and no other files (sandbox.py).
 """
 
+import io
 import re
 import subprocess
 import zipfile
@@ -11,6 +12,7 @@ from pathlib import Path
 
 import pikepdf
 import pypdfium2
+from PIL import Image
 
 from .sandbox import ran_short, watch_memory
 from .worker import Refused, main, say
@@ -26,7 +28,8 @@ KINDS = {
     "powerpoint-to-pdf": (b"presentationml.presentation.main+xml", ["PowerPoint Document"], "Impress MS PowerPoint 2007 XML", "MS PowerPoint 97", "impress"),
 }
 
-# Not DisableActiveContent: it also removes charts.
+# Not DisableActiveContent: it also removes charts. The last one lets pictures leave memory at once, not after 10 seconds:
+# Word files with many large ones then need far less. PowerPoint files don't.
 SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <oor:items xmlns:oor="http://openoffice.org/2001/registry">
 <item oor:path="/org.openoffice.Office.Common/Security/Scripting">
@@ -34,10 +37,24 @@ SETTINGS = """<?xml version="1.0" encoding="UTF-8"?>
 <prop oor:name="MacroSecurityLevel" oor:op="fuse"><value>3</value></prop>
 <prop oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value></prop>
 </item>
+<item oor:path="/org.openoffice.Office.Common/Cache/GraphicManager">
+<prop oor:name="GraphicAllowedIdleTime" oor:op="fuse"><value>0</value></prop>
+</item>
 </oor:items>"""
 
 # Fonts that take exactly as much room as the Microsoft ones they stand in for.
 SAME_SIZE = {"calibri", "cambria", "arial", "helvetica", "times new roman", "times", "courier new", "courier"}
+
+
+def left_out(picture):
+    """Whether LibreOffice will leave out this picture without a word, however much memory it has: it does from 1 GB."""
+    Image.MAX_IMAGE_PIXELS = None  # only the size is read here
+    try:
+        with Image.open(picture, formats=["PNG", "JPEG", "TIFF", "GIF", "BMP"]) as image:
+            bytes_each = 4 if image.format == "TIFF" else 1 if image.format == "GIF" or image.mode in ("1", "L") else 3
+            return image.width * image.height * bytes_each >= 1024**3
+    except Exception:  # not a picture, or a damaged one
+        return False
 
 
 def import_filter(source, kind):
@@ -47,6 +64,9 @@ def import_filter(source, kind):
     if data.startswith(OLD_FORMAT):
         if "EncryptedPackage".encode("utf-16le") in data:
             raise Refused("document_locked")
+        starts = [found.start() for found in re.finditer(rb"\x89PNG\r\n\x1a\n|\xff\xd8\xff", data)]  # of each PNG and JPEG
+        if any(left_out(io.BytesIO(data[start : start + 1024**2])) for start in starts):
+            raise Refused("too_complex")
         if any(part.encode("utf-16le") in data for part in old_parts):
             return old
         raise Refused("unsupported_file")
@@ -58,6 +78,8 @@ def import_filter(source, kind):
                 raise Refused("unsupported_file")
             if package.testzip():  # reads every part, so none can be larger than it says
                 raise Refused("document_damaged")
+            if any(left_out(package.open(part)) for part in package.infolist() if not part.filename.endswith((".xml", ".rels"))):
+                raise Refused("too_complex")
     except KeyError:
         raise Refused("unsupported_file") from None
     except (zipfile.BadZipFile, EOFError, NotImplementedError, RuntimeError, OSError):
@@ -77,14 +99,18 @@ def convert(source, read_as, write_as, ending, seconds=None):
         f"--infilter={read_as}", "--convert-to", f"{ending}:{write_as}", "--outdir", folder / "converted", source,
     ]  # fmt: skip
     environment = {"PATH": "/usr/bin", "HOME": folder, "TMPDIR": folder, "LANG": "C.UTF-8", "FONTCONFIG_FILE": Path(__file__).parent / "fonts.conf"}
+    environment["LD_PRELOAD"] = "libmemusage.so"  # part of Linux's C library: at the end it prints how often no memory could be had
     for _ in range(2):
-        code = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=seconds).returncode
-        if code != 81:  # it asks to be started again after it has made its profile
+        ran = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=seconds)
+        if ran.returncode != 81:  # it asks to be started again after it has made its profile
             break
     result = folder / "converted" / f"{source.stem}.{ending}"
-    if not result.exists():  # it also answers 0 when it couldn't read the file, and often when it had too little memory to
-        raise Refused("document_damaged" if code == 0 and not ran_short() else "too_complex")
-    return result
+    # It leaves out each picture it has no memory for, and still answers 0. One line each for malloc, realloc and calloc.
+    enough = re.findall(rb"alloc\|.*?(\d+)\x1b\[00;00m", ran.stderr) == [b"0"] * 3
+    if result.exists() and enough:
+        return result
+    # It also answers 0 when it couldn't read the file, and often when it had too little memory to.
+    raise Refused("document_damaged" if ran.returncode == 0 and enough and not ran_short() else "too_complex")
 
 
 def fit_columns(sheets, output):

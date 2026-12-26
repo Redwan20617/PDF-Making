@@ -1,3 +1,4 @@
+import io
 import json
 import subprocess
 import sys
@@ -7,6 +8,7 @@ import docx
 import openpyxl
 import pikepdf
 import pypdfium2
+import pypdfium2.raw as pdfium
 import pytest
 
 from app import sandbox
@@ -110,6 +112,40 @@ def test_unusable_files_are_explained(tmp_path, run):
 @pytest.mark.parametrize("memory", [260, 300, 380, 420])  # LibreOffice crashes at some, and at others says it can't load the file
 def test_too_little_memory_is_explained(tmp_path, run, memory):
     assert run(samples.word(tmp_path / "in.docx"), "word", memory=memory) == (None, "too_complex")
+
+
+def pictures(document):
+    return sum(item.type == pdfium.FPDF_PAGEOBJ_IMAGE for page in document for item in page.get_objects())
+
+
+# At each of these limits, LibreOffice leaves some out, answers 0 and still makes a PDF.
+@pytest.mark.parametrize(("name", "kind", "count", "size", "memory"), [
+    ("in.pptx", None, 3, (10000, 8000), 950),
+    ("in.pptx", "ppt:MS PowerPoint 97", 3, (10000, 8000), 850),
+    ("in.docx", None, 1, (12000, 9000), 800),  # takes only 70% of the limit: the picture is refused in one piece
+])  # fmt: skip
+def test_pictures_that_do_not_fit_are_never_left_out(tmp_path, run, name, kind, count, size, memory):
+    source, tool = samples.photos(tmp_path / name, count, size), "word" if name == "in.docx" else "powerpoint"
+    source = samples.old(source, kind) if kind else source
+    assert run(source, tool, memory=memory) == (None, "too_complex")
+    assert pictures(run(source, tool)[0]) == count
+
+
+@pytest.mark.parametrize("kind", [None, "doc:MS Word 97"])
+def test_a_picture_that_libreoffice_always_leaves_out_is_refused(tmp_path, run, kind):
+    source = samples.word(tmp_path / "in.docx")
+    if kind:
+        source = samples.old(source, kind)
+        source.write_bytes(source.read_bytes().replace(samples.picture_start(300, 200), samples.picture_start(20000, 20000)))
+    else:
+        document = docx.Document(source)
+        document.add_picture(io.BytesIO(samples.picture_start(20000, 20000) + samples.picture("red").getvalue()[33:]))
+        document.save(source)
+    assert run(source, "word") == (None, "too_complex")
+
+
+def test_word_keeps_few_pictures_in_memory(tmp_path, run):
+    assert pictures(run(samples.photos(tmp_path / "in.docx", 8, (6000, 5000)), "word", memory=1100)[0]) == 8
 
 
 def test_a_document_cannot_pull_in_other_files(tmp_path, run):
