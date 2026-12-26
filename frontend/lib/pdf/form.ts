@@ -432,6 +432,18 @@ function flatten(doc: PDFDocument) {
   form.set(key("Fields"), context.obj(fields.asArray().filter((ref) => stays.has(context.lookup(ref)!))));
 }
 
+/**
+ * Makes the answers in a form part of the pages, also those that aren't drawn yet. Call it before copying pages into a new
+ * document: the form itself doesn't come along, and without it Chrome shows nothing where the answers were.
+ */
+export async function keepAnswers(doc: PDFDocument) {
+  if (!doc.catalog.has(key("AcroForm"))) return;
+  const { form } = formOf(doc);
+  const undrawn = ({ dict }: Widget) => !get(dict, "AP", PDFDict)?.lookup(key("N"));
+  if (form.lookup(key("NeedAppearances"))?.toString() === "true" || widgetsOf(doc).some(undrawn)) await redraw(doc, form, new Set());
+  flatten(doc);
+}
+
 /** Draws the places in `changed` again, and all those that other readers would show empty. Then drops the settings that were only true for the old file. */
 export async function redraw(doc: PDFDocument, form: PDFDict, changed: Set<PDFDict>, /** Names for the ticked look of new boxes. */ states = new Map<PDFDict, string>()) {
   const stale = form.lookup(key("NeedAppearances"))?.toString() === "true"; // what's drawn in this file isn't what its fields say

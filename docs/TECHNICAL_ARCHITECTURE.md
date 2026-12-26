@@ -134,6 +134,21 @@ Fill PDF Form, Create Fillable PDF and Detect Form Fields work in the browser. T
 - **What wasn't changed isn't written again.** A link or bookmark that nobody touched keeps its exact settings, also when it does something we don't offer. A changed one keeps its color, notes and place in the reading order.
 - **Attached files are listed in name order,** because PDF readers search that list by halves. They're also looked for on the pages, where a paperclip can hold one.
 
+## Redact PDF
+
+| File | What it does |
+|---|---|
+| `lib/pdf/redact.ts` | Makes the new file, and checks it before it's offered |
+| `lib/covers.ts` | Boxes for words, and which words are covered here but not there |
+| `components/tools/redact/` | The workspace. It uses the editor's window, steps, search and page view |
+
+- **It keeps what's known to be safe, and nothing else.** A PDF can hold the same words in many places, so a list of what to delete is never complete. Instead, a covered page starts empty. It gets the size and direction of the old one, and a picture of what can be seen, at 300 dots per inch, with the black already drawn into it. No text layer goes along, because stored words can also stand under old black boxes.
+- **The rest goes into a new document.** `copyPages` takes only what the other pages use. If it can't tell what they use, every page becomes a picture.
+- **The result is opened again before it's offered.** A covered page with any text or annotation left on it is an error, not a download.
+- **Search reads more here than in the editor.** `openForEditing` with `everything` adds form fields, comments, their authors and link addresses. `unclear` marks pages where words may be missed: no text, stored words of a scan, letters without a meaning, or a Bijoy font.
+- **Answers in forms are drawn into the page first.** `keepAnswers` does this before any page is copied, for merging and splitting too. A field without its form is invisible in Chrome.
+- **Hidden layers stay hidden.** `copyPages` takes the list of layers along, because without it readers show all of them.
+
 ## Browser or server?
 
 The brief describes sending every file to a server. It also says to use that design only where appropriate, so work is split:

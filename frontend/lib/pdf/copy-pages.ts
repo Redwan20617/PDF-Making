@@ -1,9 +1,10 @@
 import {
-  decodePDFRawStream, degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString, type PDFObject,
+  decodePDFRawStream, degrees, PDFArray, PDFContentStream, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNull, PDFPage, PDFPageLeaf, PDFRawStream, PDFRef, PDFStream, PDFString, type PDFObject,
 } from "@cantoo/pdf-lib";
 import type { PageRef } from "@/lib/pages";
 
 const name = PDFName.of;
+const SHAPE = ["Type", "MediaBox", "CropBox", "Rotate", "UserUnit"].map(name);
 const isName = (value: unknown): value is PDFName | PDFString | PDFHexString => value instanceof PDFName || value instanceof PDFString || value instanceof PDFHexString;
 const nameText = (value: PDFName | PDFString | PDFHexString) => value.decodeText();
 
@@ -19,12 +20,13 @@ function namesUsed(contents: PDFObject[], resources: PDFDict) {
   const used = new Set<PDFName>();
   const drawings = resources.lookup(name("XObject"));
   const fonts = resources.lookup(name("Font"));
-  const queue = [...contents]; // grows: a drawing without resources of its own uses its page's
+  const queue = [...contents]; // grows: a drawing or a letter without resources of its own uses its page's
   for (const stream of queue) {
-    if (!(stream instanceof PDFRawStream) || stream.dict.has(name("DecodeParms"))) return undefined;
+    const written = stream instanceof PDFContentStream; // by our own code, and not saved yet
+    if (!written && (!(stream instanceof PDFRawStream) || stream.dict.has(name("DecodeParms")))) return undefined;
     let text = "";
     try {
-      for (const byte of chunksOf(decodePDFRawStream(stream).decode())) text += String.fromCharCode(...byte);
+      for (const byte of chunksOf(written ? stream.getUnencodedContents() : decodePDFRawStream(stream).decode())) text += String.fromCharCode(...byte);
     } catch {
       return undefined;
     }
@@ -35,7 +37,8 @@ function namesUsed(contents: PDFObject[], resources: PDFDict) {
       const drawing = drawings instanceof PDFDict ? drawings.lookup(key) : undefined;
       if (isForm(drawing) && !drawing.dict.has(name("Resources"))) queue.push(drawing);
       const font = fonts instanceof PDFDict ? fonts.lookup(key) : undefined;
-      if (font instanceof PDFDict && font.get(name("Subtype")) === name("Type3") && !font.has(name("Resources"))) return undefined;
+      const shapes = font instanceof PDFDict && font.get(name("Subtype")) === name("Type3") && !font.has(name("Resources")) ? font.lookup(name("CharProcs")) : undefined;
+      if (shapes instanceof PDFDict) queue.push(...shapes.keys().map((shape) => shapes.lookup(shape)!));
     }
   }
   return used;
@@ -53,20 +56,22 @@ function* chunksOf(bytes: Uint8Array) {
  * drops whatever belongs only to pages that aren't included: their links, form fields, pictures and fonts.
  *
  * Returns true if it couldn't tell which pictures and fonts a page uses. It then keeps them all, so the new file may
- * still hold some that belong to pages left out. Tell the visitor.
+ * still hold some that belong to pages left out or kept bare. Tell the visitor.
  */
 export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRef[]) {
   const from = source.context;
   const to = target.context;
   const pages = source.getPages();
   const wanted = new Set(refs.map(({ page }) => page));
+  const bare = new Set(refs.filter((ref) => ref.bare).map(({ page }) => page));
+  const trims = bare.size > 0 || pages.some((_, index) => !wanted.has(index));
 
   const copied = new Map<PDFRef, PDFRef>();
   const dropped = new Set<PDFRef>();
   pages.forEach((page, index) => {
     if (wanted.has(index)) copied.set(page.ref, to.nextRef());
-    else {
-      dropped.add(page.ref);
+    else dropped.add(page.ref);
+    if (!wanted.has(index) || bare.has(index)) {
       for (const annotation of page.node.Annots()?.asArray() ?? []) if (annotation instanceof PDFRef) dropped.add(annotation);
     }
   });
@@ -77,9 +82,9 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
   /** Documents often share one list of pictures and fonts between all pages. Take only what these contents use. */
   function copyResources(value: PDFObject, contents: PDFObject[]) {
     const resources = from.lookup(value);
-    const used = dropped.size && resources instanceof PDFDict ? namesUsed(contents, resources) : undefined;
+    const used = trims && resources instanceof PDFDict ? namesUsed(contents, resources) : undefined;
     if (!used || !(resources instanceof PDFDict)) {
-      leftovers ||= dropped.size > 0 && resources instanceof PDFDict;
+      leftovers ||= trims && resources instanceof PDFDict;
       return copy(value);
     }
     const result = to.obj({}) as PDFDict;
@@ -109,11 +114,13 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
     if (object instanceof PDFDict) {
       const result = object.clone(to);
       const goTo = object.get(name("S")) === name("GoTo");
+      const shapes = object.get(name("Subtype")) === name("Type3") ? object.lookup(name("CharProcs")) : undefined; // letters drawn like small pages
       result.delete(name("Kids")); // leads from a form field to its siblings on other pages
       for (const [key, value] of object.entries()) {
         if (key === name("Kids")) continue;
         const named = isName(from.lookup(value)) && (key === name("Dest") || (goTo && key === name("D")));
-        result.set(key, copy((named && destination(value)) || value));
+        if (shapes instanceof PDFDict && key === name("Resources")) result.set(key, copyResources(value, shapes.values().map((shape) => from.lookup(shape)!)));
+        else result.set(key, copy((named && destination(value)) || value));
       }
       return result;
     }
@@ -125,7 +132,7 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
     if (object instanceof PDFStream) {
       const result = object.clone(to);
       for (const [key, value] of object.dict.entries()) {
-        result.dict.set(key, isForm(object) && key === name("Resources") ? copyResources(value, [object]) : copy(value));
+        result.dict.set(key, key === name("Resources") ? copyResources(value, [object]) : copy(value)); // of an embedded drawing or a pattern
       }
       return result;
     }
@@ -135,7 +142,7 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
   const used = new Set<number>();
   let last = { size: [595, 842] as [number, number], turn: 0 }; // a blank page copies the page before it
   if (pages[0]) last = { size: [pages[0].getWidth(), pages[0].getHeight()], turn: pages[0].getRotation().angle };
-  for (const { page: index, turn = 0, size } of refs) {
+  for (const { page: index, turn = 0, size, bare: empty } of refs) {
     if (index === null) {
       target.addPage(size ?? last.size).setRotation(degrees(size ? turn : last.turn));
       continue;
@@ -149,14 +156,15 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
     const content = page.node.Contents();
     const contents = content instanceof PDFArray ? content.asArray().map((part) => from.lookup(part)!) : content ? [content] : [];
     for (const [key, value] of [...inherited(page.node), ...page.node.entries()]) {
-      if (key === name("Parent") || key === name("Annots") || !value) continue;
+      if (key === name("Parent") || key === name("Annots") || !value || (empty && !SHAPE.includes(key))) continue;
       leaf.set(key, key === name("Resources") ? copyResources(value, contents) : copy(value));
     }
     leaf.delete(name("Parent"));
     leaf.delete(name("Annots"));
+    if (empty) for (const key of leaf.keys()) if (!SHAPE.includes(key)) leaf.delete(key);
 
     const annotations = to.obj([]) as PDFArray;
-    for (const entry of page.node.Annots()?.asArray() ?? []) {
+    for (const entry of empty ? [] : (page.node.Annots()?.asArray() ?? [])) {
       const dict = from.lookup(entry);
       if (!(dict instanceof PDFDict)) continue;
       const goal = dict.get(name("Subtype")) === name("Link") ? targetOf(dict)?.get(0) : undefined;
@@ -171,7 +179,40 @@ export function copyPages(target: PDFDocument, source: PDFDocument, refs: PageRe
     const added = target.addPage(PDFPage.of(leaf, ref, target));
     if (turn) added.setRotation(degrees(last.turn));
   }
+  copyLayers();
   return leftovers;
+
+  /** What was hidden in the source stays hidden. Only layers that the copied pages use come along. */
+  function copyLayers() {
+    const layers = from.lookup(source.catalog.get(name("OCProperties")));
+    const settings = layers instanceof PDFDict ? layers.lookup(name("D")) : undefined;
+    if (!(layers instanceof PDFDict) || !(settings instanceof PDFDict)) return;
+    const refsIn = (dict: PDFDict, key: string) => {
+      const list = dict.lookup(name(key));
+      return list instanceof PDFArray ? list.asArray().flatMap((entry) => (entry instanceof PDFRef && copied.has(entry) ? [entry] : [])) : [];
+    };
+    const all = refsIn(layers, "OCGs");
+    if (!all.length) return;
+    const shown = refsIn(settings, "ON");
+    const hidden = settings.get(name("BaseState")) === name("OFF") ? all.filter((ref) => !shown.includes(ref)) : refsIn(settings, "OFF");
+    const events = settings.lookup(name("AS")); // layers that show only on screen, or only in print
+    const auto = (events instanceof PDFArray ? events.asArray() : []).flatMap((entry) => {
+      const event = from.lookup(entry);
+      const groups = event instanceof PDFDict ? refsIn(event, "OCGs") : [];
+      return event instanceof PDFDict && groups.length ? [to.obj({ Event: copy(event.get(name("Event")) ?? name("View")), Category: copy(event.get(name("Category")) ?? to.obj([])), OCGs: groups.map(copy) })] : [];
+    });
+
+    // Merging adds the layers of each document to those before it.
+    const known = target.catalog.lookup(name("OCProperties"));
+    const list = known instanceof PDFDict ? known : (to.obj({ OCGs: [], D: { ON: [], OFF: [], Order: [], AS: [] } }) as PDFDict);
+    target.catalog.set(name("OCProperties"), list);
+    const add = (dict: PDFDict, key: string, values: PDFObject[]) => values.forEach((value) => dict.lookup(name(key), PDFArray).push(value));
+    const state = list.lookup(name("D"), PDFDict);
+    add(list, "OCGs", all.map(copy));
+    add(state, "Order", all.map(copy));
+    add(state, "OFF", hidden.map(copy));
+    add(state, "AS", auto);
+  }
 }
 
 /** Finds out where links and bookmarks lead. */

@@ -60,7 +60,7 @@ export function drawOver(page: PDFPage, draw: (width: number, height: number) =>
   node.set(PDFName.of("Contents"), context.obj([context.getPushGraphicsStateContentStream(), ...own, context.getPopGraphicsStateContentStream(), over]));
 }
 
-const drawPicture = (name: PDFName, matrix: Matrix) => [
+export const drawPicture = (name: PDFName, matrix: Matrix) => [
   pushGraphicsState(),
   concatTransformationMatrix(...matrix),
   drawObject(name),

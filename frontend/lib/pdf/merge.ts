@@ -3,6 +3,7 @@ import type { PageRef } from "@/lib/pages";
 import { arrangePages, orderPages } from "./arrange";
 import { copyPages } from "./copy-pages";
 import { openPdf, savePdf, type WorkOptions } from "./document";
+import { keepAnswers } from "./form";
 
 /** One page of the new file. `file` counts from 0, and isn't needed for a blank page. */
 export type MergePage = PageRef & { file?: number };
@@ -24,6 +25,7 @@ export async function mergePdfs(files: File[], { signal, onProgress }: WorkOptio
     signal?.throwIfAborted();
     onProgress?.({ step: index, steps, label: `Adding file ${index + 1} of ${used.length}: ${file.name}` });
     const source = await openPdf(file);
+    await keepAnswers(source);
     const before = merged.getPageCount();
     // All of a file's pages are copied together, so that links between them keep working.
     leftovers = copyPages(merged, source, refs ?? source.getPageIndices().map((page) => ({ page }))) || leftovers;

@@ -1,6 +1,9 @@
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
 import type { DocumentInitParameters } from "pdfjs-dist/types/src/display/api";
 
+/** Phones can't make a larger canvas, and some return an empty picture instead of an error. */
+export const MOST_PIXELS = 16_000_000;
+
 let worker: PDFWorker | undefined; // shared, because starting one per file makes long lists slow
 
 /** Opens a PDF for drawing. Browser only. Call close() when done, or its memory is kept. */

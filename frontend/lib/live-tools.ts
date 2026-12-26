@@ -21,7 +21,7 @@ const LOCKED = { q: "Can I use a password-protected PDF?", a: "Not directly. Ope
 const FREE = { q: "Is it free?", a: "Yes, with no daily limit and no account. The work uses your device rather than our servers." };
 const LOST = {
   q: "What isn't carried into the new file?",
-  a: "Bookmarks, fillable form fields and attached files aren't kept. Pages and links are, except links to pages you left out. Existing digital signatures won't be valid, because the new file is a different document.",
+  a: "Bookmarks, fillable form fields and attached files aren't kept. What was filled in stays, as plain text. Pages and links are kept, except links to pages you left out. Existing digital signatures won't be valid, because the new file is a different document.",
 };
 const KEPT = {
   q: "Are bookmarks and form fields kept?",
@@ -247,7 +247,7 @@ export const LIVE: Record<string, LiveContent> = {
       UPLOADED,
       {
         q: "What isn't carried into the merged file?",
-        a: "Bookmarks, fillable form fields and attached files aren't kept. Pages and links are. Existing digital signatures won't be valid in the new file, because it is a different document.",
+        a: "Bookmarks, fillable form fields and attached files aren't kept. What was filled in stays, as plain text. Pages and links are kept. Existing digital signatures won't be valid in the new file, because it is a different document.",
       },
       { q: "Can I use only some pages of a file?", a: "Yes. Select Arrange pages to see every page of every file. You can mix, rotate, copy and delete them before merging." },
       { q: "How do images look in the merged file?", a: "Each one gets an A4 page of its own at full resolution, turned sideways if the image is wide. For other page sizes, use JPG to PDF first." },
@@ -273,7 +273,7 @@ export const LIVE: Record<string, LiveContent> = {
       UPLOADED,
       { q: "Can I add only some pages of the other file?", a: "Yes. All its pages come in, already selected. Delete the ones you don't want before you save." },
       GONE,
-      { q: "Are bookmarks and form fields kept?", a: "No. A file made from two others keeps pages and links, but not bookmarks, fillable form fields or attached files. Existing digital signatures won't be valid either." },
+      { q: "Are bookmarks and form fields kept?", a: "No. A file made from two others keeps pages and links, but not bookmarks, fillable form fields or attached files. What was filled in stays, as plain text. Existing digital signatures won't be valid either." },
       QUALITY,
       LOCKED,
     ],
@@ -470,14 +470,14 @@ export const LIVE: Record<string, LiveContent> = {
     steps: [CHOOSE, "Drag the frame around what should stay, or type how many millimeters to cut off. Trim empty margins finds the frame for you.", "Select Crop PDF, then download the new file."],
     faqs: [
       UPLOADED,
-      { q: "Is the part I cut off deleted?", a: "No. It's hidden, and someone with a PDF editor can bring it back. Don't use cropping to hide private information. For that, the content itself has to be removed." },
+      { q: "Is the part I cut off deleted?", a: "No. It's hidden, and someone with a PDF editor can bring it back. Don't use cropping to hide private information. For that, use Redact PDF." },
       { q: "Can I crop some pages differently?", a: "Yes, in rounds. Choose the first pages, crop them, then open the new file and crop the others. Pages that you don't choose stay as they are." },
       { q: "Does the text get larger?", a: "Not in the file. The page gets smaller, so apps that fit it to the screen show the text larger." },
       { q: "Does this lower the quality?", a: "No. Only the visible area of each page changes." },
       SAME,
       LOCKED,
     ],
-    related: ["organize-pdf-pages", "rotate-pdf", "compress-pdf"],
+    related: ["organize-pdf-pages", "redact-pdf", "compress-pdf"],
   },
   "pdf-links-and-bookmarks": {
     ...onePdf,
@@ -614,11 +614,30 @@ export const LIVE: Record<string, LiveContent> = {
     faqs: [
       UPLOADED,
       { q: "What is removed?", a: "Title, author, dates and app names, in both places a PDF keeps them, data left by editing apps, and details that cameras write in JPG photos, such as date and place. Unused leftovers in the file go too." },
-      { q: "What stays?", a: "Everything you can see, plus comments with their authors' names, form entries, attached files and links. Check those yourself. Remove Attachments takes out attached files. To hide words on a page, you need redaction, which this tool doesn't do." },
+      { q: "What stays?", a: "Everything you can see, plus comments with their authors' names, form entries, attached files and links. Check those yourself. Remove Attachments takes out attached files. To delete words from a page, use Redact PDF." },
       { q: "Will the pages look different?", a: "No. Pages and photos keep their full quality. Existing digital signatures won't be valid after the change." },
       LOCKED,
     ],
-    related: ["pdf-metadata-viewer", "protect-pdf", "watermark-pdf"],
+    related: ["pdf-metadata-viewer", "redact-pdf", "protect-pdf"],
+  },
+  "redact-pdf": {
+    ...onePdf,
+    title: "Black out private words in a PDF, and delete what's under the black",
+    privacy,
+    steps: [CHOOSE, "Select Find words to cover a name or number everywhere. Or drag over words, pictures and signatures yourself.", "Select Redact PDF, check the new file, then share it."],
+    faqs: [
+      UPLOADED,
+      { q: "Can someone remove the black boxes?", a: "There's nothing under them. Each page you cover is made anew as a sharp picture with the black already in it. Its old text, pictures, links, comments and form entries don't go into the new file." },
+      { q: "Why do those pages become pictures?", a: "A PDF can hold the same words several times: as text you see, as hidden text and inside a scan. A picture has only what you can see. The price is that you can't select or search words on those pages. Other pages keep their text." },
+      { q: "What else is left out?", a: "Bookmarks, attached files, scripts, and details such as title and author, because they can repeat what you covered. Answers in form fields on other pages stay, as plain text." },
+      { q: "What stays?", a: "Everything on pages where you covered nothing, including comments and links. Before saving, the tool tells you if words that you covered are also in other places." },
+      { q: "Does Find words find everything?", a: "It finds typed words, also in filled form fields, comments and link addresses. It can't read scans, words inside pictures, or Bangla typed in old fonts such as SutonnyMJ. It names those pages, so that you can look at them yourself." },
+      { q: "Can people guess what was there?", a: "Sometimes. A black box shows how long a word was, and the words around it can give it away. Cover a bit more than the word itself if that matters." },
+      { q: "Can I use it for Bangla?", a: "Yes. You can search in Bangla, and covering works with any language." },
+      { q: "Does this make a document safe to publish?", a: "It deletes what you cover, but only you can judge what has to be covered. For legal or official papers, let a second person check the new file." },
+      LOCKED,
+    ],
+    related: ["remove-pdf-metadata", "protect-pdf", "pdf-editor"],
   },
   "pdf-permissions": {
     ...onePdf,

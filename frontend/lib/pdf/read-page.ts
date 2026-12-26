@@ -1,4 +1,4 @@
-import { PDFArray, PDFDict, PDFName, PDFNumber, type PDFDocument } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream, type PDFDocument, type PDFObject } from "@cantoo/pdf-lib";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { around, type Box, type Letter, type Line, type Placed } from "@/lib/editor";
 import { isBijoy } from "@/lib/office";
@@ -25,7 +25,7 @@ type Piece = {
 };
 /** A letter, or letters that can't be told apart, where it stands on the page. `piece` is missing for a gap between words. */
 export type Cell = { text: string; box: Box; piece?: number; /** Runs up or down the page. */ turned?: boolean };
-export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[] };
+export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Search can't find all of its words: it has none, or they're stored as other letters than the ones that show. */ unclear?: boolean };
 /** The letters each font has shown so far, on any page. */
 export type Fonts = Map<string, Map<string, Letter>>;
 
@@ -42,12 +42,13 @@ function boxOf([a, b, c, d, e, f]: Matrix, from: number, to: number): Box {
 }
 
 /** Follows the drawing commands, as a reader does, to learn where each letter ends up. */
-async function readPieces(page: PDFPageProxy) {
+async function readPieces(page: PDFPageProxy, everything?: boolean) {
   const { OPS, AnnotationMode } = await import("pdfjs-dist");
-  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: AnnotationMode.DISABLE });
+  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: everything ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
   const view = page.getViewport({ scale: 1 / page.userUnit });
   let now = { matrix: view.transform as Matrix, font: "", size: 0, letter: 0, word: 0, wide: 1, leading: 0, rise: 0, mode: 0, color: "#000000" as string | undefined, edge: "#000000" as string | undefined, line: 1, clear: false };
   const saved: (typeof now)[] = [];
+  const fresh = now;
   let [text, line]: Matrix[] = [[], []];
   let [forms, shows] = [0, 0];
   const pieces: Piece[] = [];
@@ -60,6 +61,10 @@ async function readPieces(page: PDFPageProxy) {
     if (command === OPS.save || command === OPS.beginGroup) saved.push({ ...now });
     else if (command === OPS.restore || command === OPS.endGroup) restore();
     else if (command === OPS.transform) now.matrix = times(now.matrix, args);
+    else if (command === OPS.beginAnnotation) {
+      forms++;
+      now = { ...fresh, matrix: times(times(view.transform, args[2]), args[3]) };
+    } else if (command === OPS.endAnnotation) forms--;
     else if (command === OPS.paintFormXObjectBegin) {
       forms++;
       saved.push({ ...now });
@@ -94,14 +99,15 @@ async function readPieces(page: PDFPageProxy) {
       }
     } else if (command === OPS.showText) {
       const { size } = now;
+      const unit = (page.commonObjs.has(now.font) && page.commonObjs.get(now.font)?.fontMatrix?.[0]) || 0.001; // some fonts count in units of their own
       const show = forms ? undefined : shows++;
       let x = 0;
       const letters: Drawn[] = [];
       for (const part of args[0]) {
         if (typeof part === "number") x -= (part * size) / 1000;
         else {
-          letters.push({ char: part.fontChar, code: 0, x: x / size, width: part.width / 1000, text: part.unicode, space: part.isSpace, from: 0, to: 0 });
-          x += (part.width * size) / 1000 + now.letter + (part.isSpace ? now.word : 0);
+          letters.push({ char: part.fontChar, code: 0, x: x / size, width: part.width * unit, text: part.unicode, space: part.isSpace, from: 0, to: 0 });
+          x += part.width * unit * size + now.letter + (part.isSpace ? now.word : 0);
         }
       }
       const matrix = times(now.matrix, times(text, [size * now.wide, 0, 0, size, 0, now.rise]));
@@ -118,11 +124,42 @@ async function readPieces(page: PDFPageProxy) {
   return { pieces, gaps, shows };
 }
 
+/** What comments say, who wrote them, and where links lead. Readers show these on request, not on the page. */
+async function readRemarks(page: PDFPageProxy) {
+  const view = page.getViewport({ scale: 1 / page.userUnit });
+  const drawn = ["FreeText", "Widget", "Popup"]; // their words are on the page, or belong to another comment
+  return (await page.getAnnotations()).flatMap(({ subtype, rect: [left, bottom, right, top], titleObj, contentsObj, url }) => {
+    const text = drawn.includes(subtype) ? "" : [titleObj?.str, contentsObj?.str, url].filter(Boolean).join(" ");
+    const [[a, b], [c, d]] = [view.convertToViewportPoint(left, bottom), view.convertToViewportPoint(right, top)];
+    return text ? [{ text, box: { x: Math.min(a, c), y: Math.min(b, d), w: Math.abs(c - a), h: Math.abs(d - b) } }] : [];
+  });
+}
+
 type Style = Pick<Line, "family" | "bold" | "italic"> & { usable: boolean };
+
+const nameOf = (font: PDFDict) => {
+  const name = font.lookup(PDFName.of("BaseFont"));
+  return name instanceof PDFName ? name.decodeText().replace(/^[A-Z]{6}\+/, "") : "";
+};
+const withoutStyle = (name: string) => name.replace(/[-,].*$/, "");
+
+/** Whether an old Bangla font is among a page's fonts, or those of the drawings on it. */
+function hasBijoy(resources: PDFObject | undefined, seen = new Set<PDFObject>()): boolean {
+  if (!(resources instanceof PDFDict) || seen.has(resources)) return false;
+  seen.add(resources);
+  const listed = (key: string) => {
+    const list = resources.lookup(PDFName.of(key));
+    return list instanceof PDFDict ? list.keys().map((name) => list.lookup(name)) : [];
+  };
+  return (
+    listed("Font").some((font) => font instanceof PDFDict && isBijoy(withoutStyle(nameOf(font)))) ||
+    listed("XObject").some((drawing) => drawing instanceof PDFStream && hasBijoy(drawing.dict.lookup(PDFName.of("Resources")), seen))
+  );
+}
 
 /** What kind of font it is, from its name and what the file says about it. */
 export function styleOf(font: PDFDict): Style {
-  const name = (font.lookupMaybe(PDFName.of("BaseFont"), PDFName)?.decodeText() ?? "").replace(/^[A-Z]{6}\+/, "");
+  const name = nameOf(font);
   const child = font.lookupMaybe(PDFName.of("DescendantFonts"), PDFArray)?.lookupMaybe(0, PDFDict) ?? font;
   const about = child.lookupMaybe(PDFName.of("FontDescriptor"), PDFDict);
   const flags = about?.lookupMaybe(PDFName.of("Flags"), PDFNumber)?.asNumber() ?? 0;
@@ -136,13 +173,16 @@ export function styleOf(font: PDFDict): Style {
     family,
     bold: /bold|black|heavy|medi(?!um)|demi|cmbx|sfbx/i.test(name) || !!(flags & 0x40000),
     italic: /ital|oblique|slant|cm(ti|sl|mi)|sfti/i.test(name) || !!(flags & 0x40),
-    usable: font.lookup(PDFName.of("Subtype")) !== PDFName.of("Type3") && !isBijoy(name.replace(/[-,].*$/, "")),
+    usable: font.lookup(PDFName.of("Subtype")) !== PDFName.of("Type3") && !isBijoy(withoutStyle(name)),
   };
 }
 
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
-export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts): Promise<PageText> {
-  const { pieces, gaps, shows: count } = await readPieces(page);
+export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, everything?: boolean): Promise<PageText> {
+  const { pieces, gaps, shows: count } = await readPieces(page, everything);
+  // The hidden words of a scan were guessed from its picture, and stand only roughly over the words that show.
+  const guessed = everything && pieces.some(({ hidden }) => hidden);
+  const remarks = everything ? await readRemarks(page) : [];
   page.cleanup();
   const sheet = doc.getPage(index);
   let shows: Show[] = [];
@@ -152,6 +192,9 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
     // Contents we can't follow can still be searched and marked, just not changed.
   }
   if (shows.length !== count) shows = [];
+  const lengthOf = (list: Piece[]) => list.reduce((sum, { letters }) => sum + letters.length, 0);
+  // Only when nothing in it has a meaning: a letter of Bangla can be several shapes, with its text on the first.
+  const meaningless = lengthOf(pieces.filter(({ show, letters }) => !shows[show ?? -1]?.actual && letters.every(({ text }) => !text.replace(NOTHING, ""))));
 
   const list = sheet.node.Resources()?.lookupMaybe(PDFName.of("Font"), PDFDict);
   const styles = new Map<string, Style | undefined>();
@@ -193,7 +236,8 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   };
   const space = () => !/(^|\s)$/.test(cells.at(-1)?.text ?? "") && cells.push({ text: " ", box: { x: 0, y: 0, w: 0, h: 0 } });
   for (let i = 0; i < pieces.length; i++) {
-    const { show, matrix, letters } = pieces[i];
+    const { show, matrix, letters, hidden } = pieces[i];
+    const extra = everything && hidden ? 0.6 : 0;
     const [a, b, c, d, x, y] = matrix;
     const [size, wide] = [Math.hypot(c, d), Math.hypot(a, b)];
     const along = after(matrix) + letters[0].x * wide;
@@ -207,7 +251,7 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
       const first = cells.length;
       letters.forEach(({ text, x, width }, n) => {
         const clean = text.replace(NOTHING, "");
-        const box = boxOf(matrix, x, x + width);
+        const box = boxOf(matrix, x - extra, x + width + extra);
         const before = letters[n - 1];
         if (before && x - before.x - before.width > GAP && !/^\s/.test(clean)) space();
         if (clean || cells.length === first) cells.push({ text: clean, box, piece: i, turned });
@@ -221,8 +265,8 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
     // Several commands can share one stored text. It's spread evenly over all of them.
     let last = i;
     while (shows[pieces[last + 1]?.show ?? -1]?.actual?.start === actual.start) last++;
-    const box = around(pieces.slice(i, last + 1).map((piece) => boxOf(piece.matrix, 0, piece.length)));
-    const parts = [...new Intl.Segmenter("bn").segment(actual.text)].map(({ segment }) => segment);
+    const box = around(pieces.slice(i, last + 1).map((piece) => boxOf(piece.matrix, -extra, piece.length + extra)));
+    const parts = everything ? [actual.text] : [...new Intl.Segmenter("bn").segment(actual.text)].map(({ segment }) => segment);
     parts.forEach((text, n) => cells.push({ text, piece: i, turned, box: turned ? { ...box, y: box.y + (box.h * n) / parts.length, h: box.h / parts.length } : { ...box, x: box.x + (box.w * n) / parts.length, w: box.w / parts.length } }));
     texts[i] = actual.text;
     for (const letter of letters) [letter.from, letter.to] = [0, actual.text.length];
@@ -236,9 +280,16 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   cells = spoken(cells);
   // Shapes with the wrong letters behind them would come out as wrong words, so nothing in their fonts is offered.
   const hasBangla = (chars: Map<string, Letter>) => [...chars.keys()].some((char) => /[\u0980-\u09ff]/.test(char));
-  const wrong = new Set(makesSense(cells.map(({ text }) => text).join("")) ? [] : [...fonts].flatMap(([font, chars]) => (hasBangla(chars) ? [font] : [])));
+  const words = cells.map(({ text }) => text).join("");
+  const sense = makesSense(words);
+  const unclear = !words.trim() || !sense || hasBijoy(sheet.node.Resources()) || guessed || meaningless > lengthOf(pieces) * 0.02 || /[\ue000-\uf8ff\ufffd]/.test(words);
+  for (const { text, box } of remarks) {
+    space();
+    cells.push({ text, box, piece: -1 });
+  }
+  const wrong = new Set(sense ? [] : [...fonts].flatMap(([font, chars]) => (hasBangla(chars) ? [font] : [])));
 
-  return { cells, gaps, shows: pieces.map(({ show }) => show), lines: findLines() };
+  return { cells, gaps, shows: pieces.map(({ show }) => show), unclear, lines: findLines() };
 
   /** Letters side by side in one font, size and color become a line that can be changed. */
   function findLines() {

@@ -1,12 +1,9 @@
 import type { WorkOptions } from "./document";
 import { PdfError } from "./error";
-import { drawPage, openForDrawing } from "./preview";
+import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
 
 export const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png" };
 export type ImageFormat = keyof typeof IMAGE_TYPES;
-
-// iPhones refuse larger canvases and return an empty picture instead of an error.
-const MAX_PIXELS = 16_000_000;
 
 /** Draws the given pages (counted from 0) as pictures. `reduced` counts pages too big for the chosen detail. */
 export async function pdfToImages(file: File, pages: number[], format: ImageFormat, dpi: number, { signal, onProgress }: WorkOptions = {}) {
@@ -19,7 +16,7 @@ export async function pdfToImages(file: File, pages: number[], format: ImageForm
       onProgress?.({ step: index, steps: pages.length, label: `Drawing page ${index + 1} of ${pages.length}` });
       const canvas = await drawPage(doc, page, (width, height) => {
         const wanted = dpi / 72;
-        const most = Math.sqrt(MAX_PIXELS / (width * height));
+        const most = Math.sqrt(MOST_PIXELS / (width * height));
         if (wanted > most) reduced++;
         return Math.min(wanted, most);
       });

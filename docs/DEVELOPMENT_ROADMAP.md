@@ -51,10 +51,10 @@ In this order:
 Then the smaller ones:
 
 - **Other conversions:** HTML, Text and Markdown to PDF. PDF to HTML, EPUB and PDF/A.
-- **Page tools, later:** finding web addresses in the text and linking them, stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off (comes with Redact).
+- **Page tools, later:** finding web addresses in the text and linking them, stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
-- **Redact (S):** must delete the content, then prove it can't be extracted.
+- **Redact, later:** finding phone numbers, email addresses and ID numbers by itself, the same box on every page, keeping bookmarks, and searchable text on redacted pages, read from the finished picture (needs OCR, Phase 4).
 - **Optimize (S):** smaller fonts and black-and-white scans in Compress PDF, repair, flatten, grayscale, optimize for web.
 - **Inspect:** page size, orientation, fonts, PDF/A check.
 

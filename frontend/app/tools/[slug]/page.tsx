@@ -11,6 +11,7 @@ import { EditorTool } from "@/components/tools/editor-tool";
 import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
 import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
+import { RedactTool } from "@/components/tools/redact-tool";
 import { LinksTool } from "@/components/tools/links-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
 import { MetadataTool, PermissionsTool, RemoveMetadataTool } from "@/components/tools/metadata-tools";
@@ -66,6 +67,7 @@ const WORKSPACES: Record<string, ReactNode> = {
   "add-page-numbers": <PageNumbersTool />,
   "crop-pdf": <CropTool />,
   "pdf-links-and-bookmarks": <LinksTool />,
+  "redact-pdf": <RedactTool />,
   "attach-files-to-pdf": <AttachTool />,
   "remove-pdf-attachments": <RemoveAttachmentsTool />,
   "pdf-attachment-viewer": <AttachmentViewer />,

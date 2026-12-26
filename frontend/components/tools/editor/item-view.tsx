@@ -12,9 +12,9 @@ export function placeOf(item: { turn: number }, sheet: Sheet) {
 }
 
 /** Draws one item. The saved PDF is drawn from the same numbers, by lib/pdf/edit.ts. */
-export const ItemView = memo(function ItemView({ item, sheet, hideText }: { item: Item; sheet: Sheet; /** Changes when a font has loaded, to draw it again. */ fonts?: number; /** While its words are being typed in a field on top. */ hideText?: boolean }) {
+export const ItemView = memo(function ItemView({ item, sheet, hideText, clear }: { item: Item; sheet: Sheet; /** Changes when a font has loaded, to draw it again. */ fonts?: number; /** While its words are being typed in a field on top. */ hideText?: boolean; /** Shows what's under it. */ clear?: boolean }) {
   const { matrix, width } = placeOf(item, sheet);
-  return <g transform={`matrix(${matrix})`}>{hideText ? null : draw(item, width)}</g>;
+  return <g transform={`matrix(${matrix})`} opacity={clear ? 0.6 : undefined}>{hideText ? null : draw(item, width)}</g>;
 });
 
 function draw(item: Item, edge: number) {

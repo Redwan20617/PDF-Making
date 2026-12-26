@@ -4,7 +4,7 @@ import { expect, test } from "@playwright/test";
 import { chunk, formatRanges, parseRanges } from "@/lib/pages";
 import { arrangePages, splitBySize, splitPdf } from "@/lib/pdf/arrange";
 import { mergePdfs } from "@/lib/pdf/merge";
-import { contains } from "./fixtures";
+import { contains, pageTexts } from "./fixtures";
 
 const n = PDFName.of;
 const SECRET = "TOPSECRET";
@@ -75,9 +75,9 @@ test("removed pages leave nothing behind in the file", async () => {
     const doc = await open(result);
     expect(contains(doc, SECRET)).toBe(false);
     expect(pageObjects(doc)).toBe(doc.getPageCount());
-    // What page 1 does use is still there, including a drawing used only by another drawing.
+    // What page 1 does use is still there, including a drawing used only by another drawing, and what its field looks like.
     const drawings = doc.getPage(0).node.Resources()!.lookup(n("XObject"), PDFDict);
-    expect(drawings.keys().map((key) => key.decodeText()).sort()).toEqual(["Inner", "Open"]);
+    expect(drawings.keys().map((key) => key.decodeText().replace(/-\d+$/, "")).sort()).toEqual(["Inner", "Mark", "Open"]);
   }
 });
 
@@ -161,3 +161,52 @@ test("a blank page matches the page before it", async () => {
   expect(widths(doc)).toEqual([202, 202]);
   expect(doc.getPage(1).getRotation().angle).toBe(90);
 });
+
+test("layers that are hidden stay hidden when pages are taken out or merged", async () => {
+  const make = async (off: "OFF" | "ON") => {
+    const doc = await PDFDocument.create();
+    const { context, catalog } = doc;
+    const [draft, plan, unused] = ["Draft", "Plan", "Unused"].map((title) => context.register(context.obj({ Type: "OCG", Name: PDFString.of(title) })));
+    for (const layers of [{ Draft: draft, Plan: plan }, { Unused: unused }]) {
+      const page = doc.addPage([300, 300]);
+      page.node.set(n("Resources"), context.obj({ Properties: layers }));
+      page.node.addContentStream(context.register(context.flateStream(Object.keys(layers).map((title) => `/OC /${title} BDC 0 0 9 9 re f EMC`).join(" "))));
+    }
+    // "Draft" is hidden: by name, or because everything is that isn't named.
+    catalog.set(n("OCProperties"), context.obj({ OCGs: [draft, plan, unused], D: off === "OFF" ? { OFF: [draft] } : { BaseState: "OFF", ON: [plan] } }));
+    return new File([(await doc.save()) as Uint8Array<ArrayBuffer>], "layers.pdf");
+  };
+  const layers = async (blob: Blob) => {
+    const doc = await PDFDocument.load(await blob.arrayBuffer());
+    const all = doc.catalog.lookup(n("OCProperties"), PDFDict);
+    const namesIn = (list: PDFArray) => list.asArray().map((ref) => doc.context.lookup(ref, PDFDict).lookup(n("Name"), PDFString).decodeText());
+    return { all: namesIn(all.lookup(n("OCGs"), PDFArray)), hidden: namesIn(all.lookup(n("D"), PDFDict).lookup(n("OFF"), PDFArray)) };
+  };
+  for (const off of ["OFF", "ON"] as const) expect(await layers((await arrangePages(await make(off), [{ page: 0 }])).blob)).toEqual({ all: ["Draft", "Plan"], hidden: ["Draft"] });
+  const both = await mergePdfs([await make("OFF"), await make("ON")]);
+  expect(await layers(both.blob)).toEqual({ all: ["Draft", "Plan", "Unused", "Draft", "Plan", "Unused"], hidden: ["Draft", "Draft", "Unused"] });
+});
+
+test("answers in a form stay readable when pages are taken out, split or merged", async () => {
+  const doc = await PDFDocument.create();
+  const form = doc.getForm();
+  for (const [i, answer] of ["Rahim", "Karim", "Fatema"].entries()) {
+    const field = form.createTextField(`person ${i}`);
+    field.setText(answer);
+    field.addToPage(doc.addPage([300, 300]), { x: 20, y: 200, width: 150, height: 20 });
+  }
+  const box = form.createCheckBox("agreed");
+  box.addToPage(doc.getPage(1), { x: 20, y: 100, width: 20, height: 20 });
+  box.check();
+  const file = new File([(await doc.save()) as Uint8Array<ArrayBuffer>], "form.pdf");
+  const [first, second] = await splitPdf(file, [[0], [1, 2]]);
+  const results = { [await words((await arrangePages(file, [{ page: 1 }])).blob)]: ["Karim"], [await words(first.blob)]: ["Rahim"], [await words(second.blob)]: ["Karim", "Fatema"], [await words((await mergePdfs([file, file])).blob)]: ["Rahim", "Karim", "Fatema", "Rahim", "Karim", "Fatema"] };
+  for (const [found, expected] of Object.entries(results)) expect(found.split(",")).toEqual(expected);
+  // They're part of the page now. Fields without their form are invisible in Chrome.
+  const part = await PDFDocument.load(await second.blob.arrayBuffer());
+  expect(part.catalog.has(n("AcroForm"))).toBe(false);
+  for (const page of part.getPages()) expect(page.node.Annots()?.size() ?? 0).toBe(0);
+  expect(contains(part, "Rahim")).toBe(false);
+});
+
+const words = async (blob: Blob) => (await pageTexts(new Uint8Array(await blob.arrayBuffer()))).flat().join();

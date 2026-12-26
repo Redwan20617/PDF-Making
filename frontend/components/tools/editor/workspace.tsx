@@ -1,6 +1,6 @@
 "use client";
 import { PanelLeft, Redo2, Search, Undo2 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
@@ -16,7 +16,7 @@ import { layOut, registerFonts } from "@/lib/type";
 import { isBusyOrDone, JobView, Panel, useJob } from "../job";
 import { LEFTOVERS, LossNotice } from "../loss-notice";
 import type { OnePdf } from "../single-pdf";
-import { FindBar, type Found } from "./find-bar";
+import { FindBar, useFind } from "./find-bar";
 import { Opening } from "./opening";
 import { PagesPanel } from "./pages-panel";
 import { SheetView, type Looks, type Tool } from "./sheet-view";
@@ -45,9 +45,6 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
   const [looks, setLooks] = useState(LOOKS);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [commenting, setCommenting] = useState(false);
-  const [finding, setFinding] = useState(false);
-  const [found, setFound] = useState<Found[]>([]);
-  const [hit, setHit] = useState(0);
   const [unchangeable, setUnchangeable] = useState<string>();
   const { state, setState, selected, on, nextId, duplicate, remove } = useDraft({
     first: () => ({ sheets: reader.sizes.map((size, page): Sheet => ({ id: page + 1, page, turn: 0, size })), items: [], removed: {} }),
@@ -67,6 +64,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
   const changed = past.length > 0;
   const stage = useStage({ sheets, runner, changed, onClose: close });
   const { at, sheet, scroller, zoom, working, goTo, setCurrent, show, comeCloser } = stage;
+  const { finding, setFinding, hitsOn, bar: search } = useFind(show);
 
   // Comments come last, because that's where other readers draw them: over the page.
   const itemsOn = useMemo(() => {
@@ -94,34 +92,6 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
     requestAnimationFrame(() => requestAnimationFrame(() => goTo(open))); // once it's there
   };
   const complete = keepsEveryPage(sheets, info.pages);
-
-  // ---- Search ----
-
-  const showHit = useCallback((all: Found[], index: number) => {
-    const one = all[index];
-    if (!one) return;
-    show(one, [one.boxes[0].x, one.boxes[0].y]);
-    setHit(index);
-  }, [show]);
-  const lastFound = useRef(0);
-  const onFound = useCallback((all: Found[]) => {
-    setFound(all);
-    // Starts at the page that's open, but stays put when only the page changed.
-    if (all.length && !lastFound.current) showHit(all, 0);
-    else setHit((now) => Math.min(now, Math.max(0, all.length - 1)));
-    lastFound.current = all.length;
-  }, [showHit]);
-  const closeFind = () => {
-    setFinding(false);
-    setFound([]);
-    lastFound.current = 0;
-  };
-  const hitsOn = useMemo(() => {
-    const lists = new Map<number, (Found & { current: boolean })[]>();
-    found.forEach((one, i) => lists.set(one.sheet, [...(lists.get(one.sheet) ?? []), { ...one, current: i === hit }]));
-    const none: (Found & { current: boolean })[] = [];
-    return ({ id }: Sheet) => lists.get(id) ?? none;
-  }, [found, hit]);
 
   // ---- Changing words of the PDF ----
 
@@ -227,7 +197,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
         <>
           <IconButton name="Undo" icon={Undo2} disabled={!past.length} onClick={() => setState(undo)} />
           <IconButton name="Redo" icon={Redo2} disabled={!future.length} onClick={() => setState(redo)} />
-          <IconButton name="Search" icon={Search} aria-pressed={finding} onClick={() => (finding ? closeFind() : setFinding(true))} />
+          <IconButton name="Search" icon={Search} aria-pressed={finding} onClick={() => (finding ? search.onClose() : setFinding(true))} />
           <IconButton name="Pages" icon={PanelLeft} aria-pressed={pagesOpen} className="lg:hidden" onClick={() => setPagesOpen(!pagesOpen)} />
           <Button onClick={save} disabled={!changed}>
             Save PDF
@@ -304,7 +274,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
               </div>
             )}
           </div>
-          {finding && <FindBar reader={reader} sheets={sheets} items={present.items} removed={present.removed} found={found} at={hit} onFound={onFound} onMove={(to) => showHit(found, (to + found.length) % found.length)} onClose={closeFind} />}
+          {finding && <FindBar reader={reader} sheets={sheets} items={present.items} removed={present.removed} {...search} />}
         </>
       }
     >

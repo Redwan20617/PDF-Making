@@ -7,10 +7,10 @@ Last updated: 26 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
-| 3. Conversion and editing | In progress. Parts 1 to 5 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, and page tools |
+| 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
 | 4 to 9 | Not started |
 
-41 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
+42 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -130,11 +130,23 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Also fixed:** merging and splitting drop the files attached to a PDF, but didn't say so. Now they warn first, as they do for bookmarks and form fields.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 3, part 6: Redact PDF
+
+- **Cover** words by dragging over them, or any area: a picture, a signature, a stamp. Boxes can be moved, resized, deleted and undone before anything is saved.
+- **Find words** covers a name or number everywhere at once. It also looks in form fields, comments, their authors and link addresses.
+- **Before saving, the tool looks again.** It says where covered words also stand elsewhere, and covers them on request. It names the pages that search can't read: scans, and old Bangla fonts such as SutonnyMJ.
+- **What's covered is deleted, not hidden.** Each covered page is built again from a picture of what can be seen, with the boxes already in it. Nothing else of the old page goes into the new file. Bookmarks, fillable fields, attached files, document details and scripts are left out too.
+- Pages without a box keep their text, links and quality. Answers in form fields there stay, as plain text.
+- It runs fully in the browser and is free.
+- **Also fixed:** layers that were hidden in a PDF became visible when its pages were merged, split or extracted. Now they stay hidden.
+- **Also fixed:** after merging, splitting or taking out pages, answers typed into a form were invisible in Chrome, although our own preview showed them. Now they become part of the page, and the warning says so.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 224 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 240 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 80 passed.
+Server tests (`pytest` in `backend/`): 80 passed. One of them (too little memory in Office to PDF) failed in 3 of 24 runs on a busy machine. See the limitations.
 
 Checked separately, on a cloud machine:
 
@@ -177,12 +189,17 @@ Checked separately, on a cloud machine:
 | A 100-page form | Finds its 1,275 blanks in 26 s, with progress and a Stop button. Saves in 1.7 s and opens for filling in 1.7 s. Longest freeze 0.5 s |
 | Links, bookmarks, attachments and cropping on 75 sample PDFs: save without a change, add, change and remove | All other links and bookmarks are the same as before, attached files come out whole, and no page looks different in PDFium, except for what was cut off and a paperclip that went with its file. One file has the harmless warning described below |
 | 600-page PDF: Bangla footer, stamp, crop, add a bookmark | 1.0 s, 0.9 s, 0.8 s, 0.4 s. Longest freeze 0.2 s. Finding the empty margins of all 600 pages takes 13 s, with progress and a Stop button |
+| Redact: a PDF that repeats one secret in 16 of its parts, among them hidden text, a shared picture, bookmarks, a comment, a form field, a script and an attachment | Nothing is left of it, in any object or stream (searched with a second program, pikepdf) |
+| Redact 75 sample PDFs, each with a box on its first page | All 75 were made. The covered page has no text in PDFium, the box is black, the other pages look exactly as before, and qpdf finds no problems, apart from one file with the harmless warning described below |
+| Cover every word on the first page of 75 sample PDFs, 3 Bangla PDFs and 3 turned and cropped pages | The 19 pages where the most ink touched the edge of a box, and all six others, were looked at by eye. It was table lines, colored backgrounds and logos. Letters stick out only on a scan, where the stored words don't stand exactly over the picture. The tool warns about such pages |
+| 600-page PDF in Redact | Opens in 0.9 s. Search takes 7 s, and results show as they come. Ten covered pages are saved in 5 s |
+| Merge 14 forms with another PDF: six from open-source projects, two of our own, and six that our tool filled in | Every answer still shows in PDFium. The only differences are arrows of dropdowns, lists without an answer, and borders that PDFium draws itself |
 | Attach a 100 MB video | 3.6 s, with a 2.3 s freeze |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
 
-- Merging, splitting, and removing, copying or adding pages drop **bookmarks, fillable form fields and attached files**. The tools warn first. Moving and rotating pages keep them.
+- Merging, splitting, and removing, copying or adding pages drop **bookmarks, fillable form fields and attached files**. The tools warn first. Answers in the fields stay as plain text, but the arrows of dropdowns and lists of choices without an answer can disappear. Moving and rotating pages keep them.
 - Password-protected PDFs must go through Unlock PDF before other tools can use them.
 - Unlock PDF accepts the password that opens a file, even if its owner also set restrictions, and removes both. The page tells visitors to unlock only files they have the right to change.
 - Bangla numbers made by Page Numbers are pictures, so they can't be searched or copied. The ones in Header & Footer are real text.
@@ -195,6 +212,7 @@ Checked separately, on a cloud machine:
 - Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
+- When the server runs short of memory during Office to PDF, it sometimes says that the file is damaged instead of too complex.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
@@ -212,7 +230,12 @@ Checked separately, on a cloud machine:
 - A template stays in one browser, and is lost when its data is cleared.
 - New fields can't be placed in several places at once, and list boxes can be filled in but not created.
 - Forms haven't been opened in Adobe Acrobat. They were checked with qpdf and with PDFium, which Chrome uses.
-- Changing or deleting words isn't redaction. The same words can stand elsewhere in the file.
+- Changing or deleting words in the editor isn't redaction. The same words can stand elsewhere in the file. Redact PDF is for that.
+- **Pages that were redacted become pictures** at 300 dots per inch. Their words can't be selected or searched, and links on them stop working. Other pages stay as they were, with everything on them.
+- **Redact can't find everything by itself.** Search can't read scans, words in pictures, or old Bangla fonts. A number typed into separate boxes of a form may not be found as one word. People must look through the new file.
+- The length of a black box can hint at the word under it.
+- A PDF that shares its pictures and fonts in a way we can't follow becomes pictures on every page. The result says so. None of the 75 samples needed this.
+- Redacted files haven't been opened in Adobe Acrobat.
 - Comments haven't been opened in Adobe Acrobat. They follow the PDF standard and show in Chrome's PDF engine.
 - **Cropping hides, it doesn't delete.** The page and the result say so.
 - Headers and footers go on top of what's on the page. The tool doesn't check for text that's already there.

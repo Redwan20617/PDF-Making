@@ -4,6 +4,7 @@ import { LIMITS } from "@/lib/limits";
 import { copyPages, inherited } from "./copy-pages";
 import { openPdf, savePdf, type WorkOptions } from "./document";
 import { PdfError } from "./error";
+import { keepAnswers } from "./form";
 
 /** Puts a document's pages in this order. pdf-lib's removePage and addPage can't rebuild the page tree reliably, so it becomes one flat list. */
 export function orderPages(doc: PDFDocument, pages: PDFPage[]) {
@@ -24,6 +25,7 @@ export async function arrange(source: PDFDocument, plan: PageRef[]) {
     for (const { page, turn } of plan) if (turn) pages[page!].setRotation(degrees((pages[page!].getRotation().angle + turn) % 360));
     return { doc: source, leftovers: false };
   }
+  await keepAnswers(source);
   const doc = await PDFDocument.create({ updateMetadata: false });
   return { doc, leftovers: copyPages(doc, source, plan) };
 }
@@ -49,6 +51,7 @@ export async function splitPdf(file: File, groups: number[][], { signal, onProgr
   const steps = groups.length + 1;
   onProgress?.({ step: 0, steps, label: `Reading ${file.name}` });
   const source = await openPdf(file);
+  await keepAnswers(source);
   const results = [];
   for (const [index, pages] of groups.entries()) {
     signal?.throwIfAborted();
@@ -62,6 +65,7 @@ export async function splitPdf(file: File, groups: number[][], { signal, onProgr
 /** Puts as many pages in each file as fit in `maxBytes`. A page too big to fit still gets a file of its own. */
 export async function splitBySize(file: File, maxBytes: number, { signal, onProgress }: WorkOptions = {}) {
   const source = await openPdf(file);
+  await keepAnswers(source);
   const steps = source.getPageCount();
   const results = [];
   for (let first = 0; first < steps; ) {

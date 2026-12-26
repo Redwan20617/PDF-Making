@@ -7,18 +7,18 @@ import { explain } from "@/lib/pdf/error";
 import { Panel } from "../job";
 import type { OnePdf } from "../single-pdf";
 
-/** Reads the file, then hands it to an editor. `forms` also reads its form fields. */
-export function Opening({ pdf: { file, thumbnails, close }, forms, children }: { pdf: OnePdf; forms?: boolean; children: (reader: Editing) => ReactNode }) {
+/** Reads the file, then hands it to an editor. */
+export function Opening({ pdf: { file, thumbnails, close }, forms, everything, children }: { pdf: OnePdf; forms?: boolean; everything?: boolean; children: (reader: Editing) => ReactNode }) {
   const [reader, setReader] = useState<Editing | string>();
   useEffect(() => {
     let current = true;
-    const opening = thumbnails?.doc ? openForEditing(file, thumbnails.doc, forms) : Promise.reject(new Error("no pages"));
+    const opening = thumbnails?.doc ? openForEditing(file, thumbnails.doc, { forms, everything }) : Promise.reject(new Error("no pages"));
     opening.then((opened) => (current ? setReader(opened) : opened.close()), (error) => current && setReader(explain(error, "The pages of this PDF can't be shown, so it can't be edited here.")));
     return () => {
       current = false;
       void opening.then(({ close }) => close(), () => undefined);
     };
-  }, [file, thumbnails, forms]);
+  }, [file, thumbnails, forms, everything]);
 
   if (typeof reader === "object") return children(reader);
   return (

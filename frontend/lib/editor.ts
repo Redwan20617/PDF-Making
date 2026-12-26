@@ -47,7 +47,7 @@ export type Family = "sans" | "calibri" | "serif" | "mono";
 export type Mark = "highlight" | "underline" | "strikeout";
 export type Shape = "rectangle" | "ellipse" | "line" | "arrow";
 
-export type Base = { id: number; /** The sheet it's on. */ sheet: number; /** How far the sheet was turned when this was placed. */ turn: number; /** A comment for other readers. */ note?: string };
+export type Base = { id: number; /** The sheet it's on. */ sheet: number; /** How far the sheet was turned when this was placed. */ turn: number; /** A comment for other readers. */ note?: string; /** What's under it will be deleted. */ cover?: true };
 export type TextItem = Base & {
   kind: "text"; x: number; y: number;
   /** Missing until the visitor sets one: the box is then as wide as its words. */

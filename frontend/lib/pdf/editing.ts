@@ -6,7 +6,7 @@ import { copyPages } from "./copy-pages";
 import { openPdf } from "./document";
 import { hideFields, readForm } from "./form";
 import { readNavigation } from "./navigation";
-import { drawPage, openForDrawing } from "./preview";
+import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
 
@@ -15,10 +15,12 @@ type Removed = Draft["removed"][number] | undefined;
 export type Editing = Awaited<ReturnType<typeof openForEditing>>;
 
 const shut = (open?: Promise<Open>) => void open?.then(({ close }) => close(), () => undefined);
-const MOST_PIXELS = 16_000_000; // phones can't make a larger canvas
 
-/** What the editor needs to know about a PDF. `shown` is the same file, already open for drawing. `forms` reads its form fields and leaves them out of the pictures. */
-export async function openForEditing(file: File, shown: PDFDocumentProxy, forms = false) {
+/**
+ * What the editor needs to know about a PDF. `shown` is the same file, already open for drawing. `forms` reads its form fields and leaves them out of the pictures.
+ * `everything` also finds words in form fields and comments, and never splits words whose letters have no exact place.
+ */
+export async function openForEditing(file: File, shown: PDFDocumentProxy, { forms, everything }: { forms?: boolean; everything?: boolean } = {}) {
   const doc = await openPdf(file);
   const form = forms ? readForm(doc) : undefined;
   let bare: Promise<Open> | undefined;
@@ -68,7 +70,7 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, forms 
     /** The words on a page. Pictures are skipped, so that looking through a long file is quick. */
     read(page: number) {
       reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
-      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts));
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything));
       texts.set(page, known);
       return known;
     },

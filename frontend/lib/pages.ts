@@ -1,5 +1,5 @@
 /** One page of a new document: a page of the source (counted from 0), or null for a blank one. */
-export type PageRef = { page: number | null; turn?: number; /** Only for a blank page. Without it, the page is as large as the one before it. */ size?: [number, number] };
+export type PageRef = { page: number | null; turn?: number; /** Only for a blank page. Without it, the page is as large as the one before it. */ size?: [number, number]; /** Keeps only its size and rotation. Links to it still work. */ bare?: boolean };
 
 /** True when every page is used exactly once. Only then can bookmarks and form fields be kept. */
 export const keepsEveryPage = (plan: PageRef[], pageCount: number) =>
@@ -39,6 +39,9 @@ export function formatRanges(pages: Iterable<number>) {
   }
   return runs.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}-${b + 1}`)).join(", ");
 }
+
+/** "page 2", or "pages 1-3, 5". */
+export const namePages = (pages: number[]) => `${new Set(pages).size === 1 ? "page" : "pages"} ${formatRanges(pages)}`;
 
 /** Page numbers from 0, in groups of `size`. */
 export const chunk = (pageCount: number, size: number) =>

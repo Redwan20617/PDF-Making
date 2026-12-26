@@ -11,6 +11,7 @@ export function LossNotice({ infos }: { infos: (PdfInfo | undefined)[] }) {
   return (
     <Notice tone="warning">
       {infos.length > 1 ? "Some of these files have" : "This PDF has"} {new Intl.ListFormat("en-GB").format(losing)}. The new file won&apos;t keep them.
+      {losing.includes("fillable form fields") && " What was filled in stays, as plain text."}
     </Notice>
   );
 }

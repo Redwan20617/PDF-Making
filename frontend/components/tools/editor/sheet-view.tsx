@@ -13,9 +13,9 @@ export type Tool = "select" | "edit" | "text" | "shape" | "draw" | "mark" | "not
 /** How new things look. */
 export type Looks = {
   text: Pick<TextItem, "size" | "color" | "family" | "bold" | "italic" | "align">;
-  shape: Pick<ShapeItem, "shape" | "color" | "fill" | "thick">;
+  shape: Pick<ShapeItem, "shape" | "color" | "fill" | "thick" | "cover">;
   draw: Pick<InkItem, "color" | "thick">;
-  mark: Pick<MarkItem, "mark" | "color">;
+  mark: Pick<MarkItem, "mark" | "color" | "cover">;
   note: Pick<NoteItem, "color">;
   field?: NewField;
 };
@@ -52,6 +52,7 @@ type Props = {
 export function describe(item: Item) {
   const short = (text: string) => (text.length > 40 ? `${text.slice(0, 40)}…` : text);
   if (item.kind === "text") return `Text: ${short(item.text)}`;
+  if (item.cover) return item.kind === "mark" && item.text ? `Covered: ${short(item.text)}` : "Covered area";
   if (item.kind === "mark") return `${{ highlight: "Highlight", underline: "Underline", strikeout: "Strikeout" }[item.mark]}${item.text && `: ${short(item.text)}`}`;
   if (item.kind === "note") return `Note${item.note ? `: ${short(item.note)}` : ""}`;
   if (item.kind === "shape") return { rectangle: "Rectangle", ellipse: "Ellipse", line: "Line", arrow: "Arrow" }[item.shape];
@@ -308,10 +309,10 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
               style={{ touchAction: item.id === selected?.id ? "none" : undefined }}
             >
               {(tool === "select" || (tool === "edit" && item.kind === "text")) && <Reach item={item} sheet={sheet} zoom={zoom} />}
-              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} hideText={typing && item.id === selected?.id} />
+              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} hideText={typing && item.id === selected?.id} clear={item.cover && item.id === selected?.id} />
             </g>
           ))}
-          {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} />}
+          {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} clear={live.cover} />}
           {lines.length > 0 && (
             <g transform={`matrix(${placeOf({ turn: 0 }, sheet).matrix})`}>
               {lines.map((line, i) => (
