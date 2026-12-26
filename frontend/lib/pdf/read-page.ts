@@ -22,10 +22,14 @@ type Piece = {
   /** An outline that makes letters bold, in points. */
   thick: number;
   hidden: boolean;
+  /** Which comment or form field it belongs to. */
+  field?: number;
 };
 /** A letter, or letters that can't be told apart, where it stands on the page. `piece` is missing for a gap between words. */
-export type Cell = { text: string; box: Box; piece?: number; /** Runs up or down the page. */ turned?: boolean };
-export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Search can't find all of its words: it has none, or they're stored as other letters than the ones that show. */ unclear?: boolean };
+export type Cell = { text: string; box: Box; piece?: number; /** Runs up or down the page. */ turned?: boolean; /** Which comment or form field it belongs to. */ field?: number };
+export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Why search can't find all of its words: it has none, or some or most are stored as other letters than the ones that show. */ unclear?: "empty" | "some" | "wrong" };
+/** What else to read. `fields`: words in form fields and comments. `everything`: also what comments say when they're opened, and hidden words wider than they are, because those of a scan stand only roughly over the ones that show. */
+export type Also = "fields" | "everything";
 /** The letters each font has shown so far, on any page. */
 export type Fonts = Map<string, Map<string, Letter>>;
 
@@ -42,15 +46,16 @@ function boxOf([a, b, c, d, e, f]: Matrix, from: number, to: number): Box {
 }
 
 /** Follows the drawing commands, as a reader does, to learn where each letter ends up. */
-async function readPieces(page: PDFPageProxy, everything?: boolean) {
+async function readPieces(page: PDFPageProxy, also?: Also) {
   const { OPS, AnnotationMode } = await import("pdfjs-dist");
-  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: everything ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
+  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: also ? AnnotationMode.ENABLE : AnnotationMode.DISABLE });
   const view = page.getViewport({ scale: 1 / page.userUnit });
   let now = { matrix: view.transform as Matrix, font: "", size: 0, letter: 0, word: 0, wide: 1, leading: 0, rise: 0, mode: 0, color: "#000000" as string | undefined, edge: "#000000" as string | undefined, line: 1, clear: false };
   const saved: (typeof now)[] = [];
   const fresh = now;
   let [text, line]: Matrix[] = [[], []];
-  let [forms, shows] = [0, 0];
+  let [forms, shows, fields] = [0, 0, 0];
+  let field: number | undefined;
   const pieces: Piece[] = [];
   const gaps: number[] = [];
   const move = (x: number, y: number) => (text = line = times(line, [1, 0, 0, 1, x, y]));
@@ -63,9 +68,12 @@ async function readPieces(page: PDFPageProxy, everything?: boolean) {
     else if (command === OPS.transform) now.matrix = times(now.matrix, args);
     else if (command === OPS.beginAnnotation) {
       forms++;
+      field = fields++;
       now = { ...fresh, matrix: times(times(view.transform, args[2]), args[3]) };
-    } else if (command === OPS.endAnnotation) forms--;
-    else if (command === OPS.paintFormXObjectBegin) {
+    } else if (command === OPS.endAnnotation) {
+      forms--;
+      field = undefined;
+    } else if (command === OPS.paintFormXObjectBegin) {
       forms++;
       saved.push({ ...now });
       if (args[0]) now.matrix = times(now.matrix, [...args[0]]);
@@ -116,7 +124,7 @@ async function readPieces(page: PDFPageProxy, everything?: boolean) {
         const scale = Math.sqrt(Math.abs(now.matrix[0] * now.matrix[3] - now.matrix[1] * now.matrix[2]));
         const outlined = now.mode === 2 || now.mode === 6;
         const plain = !now.clear && ![1, 5, 7].includes(now.mode) && (!outlined || now.edge === now.color); // one solid color
-        pieces.push({ show, letters, matrix, length: x / size, font: now.font, color: plain ? now.color : undefined, thick: outlined ? now.line * scale : 0, hidden: now.mode === 3 || now.mode === 7 });
+        pieces.push({ show, letters, matrix, length: x / size, font: now.font, color: plain ? now.color : undefined, thick: outlined ? now.line * scale : 0, hidden: now.mode === 3 || now.mode === 7, field });
       }
       text = times(text, [1, 0, 0, 1, x * now.wide, 0]);
     }
@@ -178,8 +186,9 @@ export function styleOf(font: PDFDict): Style {
 }
 
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
-export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, everything?: boolean): Promise<PageText> {
-  const { pieces, gaps, shows: count } = await readPieces(page, everything);
+export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, also?: Also): Promise<PageText> {
+  const { pieces, gaps, shows: count } = await readPieces(page, also);
+  const everything = also === "everything";
   // The hidden words of a scan were guessed from its picture, and stand only roughly over the words that show.
   const guessed = everything && pieces.some(({ hidden }) => hidden);
   const remarks = everything ? await readRemarks(page) : [];
@@ -236,7 +245,7 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   };
   const space = () => !/(^|\s)$/.test(cells.at(-1)?.text ?? "") && cells.push({ text: " ", box: { x: 0, y: 0, w: 0, h: 0 } });
   for (let i = 0; i < pieces.length; i++) {
-    const { show, matrix, letters, hidden } = pieces[i];
+    const { show, matrix, letters, hidden, field } = pieces[i];
     const extra = everything && hidden ? 0.6 : 0;
     const [a, b, c, d, x, y] = matrix;
     const [size, wide] = [Math.hypot(c, d), Math.hypot(a, b)];
@@ -254,7 +263,7 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
         const box = boxOf(matrix, x - extra, x + width + extra);
         const before = letters[n - 1];
         if (before && x - before.x - before.width > GAP && !/^\s/.test(clean)) space();
-        if (clean || cells.length === first) cells.push({ text: clean, box, piece: i, turned });
+        if (clean || cells.length === first) cells.push({ text: clean, box, piece: i, turned, field });
         else cells.at(-1)!.box = around([cells.at(-1)!.box, box]); // part of the letter before it
         letters[n].to = cells.slice(first).reduce((sum, cell) => sum + cell.text.length, 0);
         letters[n].from = clean ? letters[n].to - clean.length : (before?.from ?? 0);
@@ -282,7 +291,12 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   const hasBangla = (chars: Map<string, Letter>) => [...chars.keys()].some((char) => /[\u0980-\u09ff]/.test(char));
   const words = cells.map(({ text }) => text).join("");
   const sense = makesSense(words);
-  const unclear = !words.trim() || !sense || hasBijoy(sheet.node.Resources()) || guessed || meaningless > lengthOf(pieces) * 0.02 || /[\ue000-\uf8ff\ufffd]/.test(words);
+  const unknown = words.match(/[\ue000-\uf8ff\ufffd]/g)?.length ?? 0; // often only the bullets of a list
+  const unclear =
+    !words.trim() ? "empty"
+    : !sense || hasBijoy(sheet.node.Resources()) || meaningless > lengthOf(pieces) * 0.02 || unknown > words.length * 0.05 ? "wrong"
+    : guessed || unknown ? "some"
+    : undefined;
   for (const { text, box } of remarks) {
     space();
     cells.push({ text, box, piece: -1 });

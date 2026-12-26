@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 35 of the 45 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 36 of the 46 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
 Ten tools use the server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and OCR PDF, Bangla OCR and Image to Text.
@@ -150,13 +150,26 @@ Fill PDF Form, Create Fillable PDF and Detect Form Fields work in the browser. T
 - **Answers in forms are drawn into the page first.** `keepAnswers` does this before any page is copied, for merging and splitting too. A field without its form is invisible in Chrome.
 - **Hidden layers stay hidden.** `copyPages` takes the list of layers along, because without it readers show all of them.
 
+## PDF to Text
+
+It runs in the browser, on the same `readPage` that the editor and Redact PDF use, so Bangla is already right. `lib/pdf/to-text.ts` turns the letters into text:
+
+1. Put the answers of a form after their labels. In the file they come last.
+2. Join letters into lines, in the order of the file. A wide gap becomes a tab. Letters drawn twice to look bold count once, and letters outside the page don't count.
+3. Turn Arabic and Hebrew around. They're usually stored from left to right, as they stand on the page.
+4. Join lines into paragraphs, by the distance between them and by whether the next word would still have fitted.
+
+**Why not on the server.** The layout engine behind PDF to Word finds more structure, but then every file would be uploaded and the tool would need hosting. On 73 documents, the order of the words agreed 0.83 with that engine and 0.80 with the program pdftotext. Those two agreed only 0.77 with each other (1 is the same). Text that we know letter by letter, five Bangla PDFs from Chrome and LibreOffice, came out exactly.
+
+**Order.** We trust the order of the file. That's right for almost everything that Word, Chrome, LibreOffice and LaTeX make, columns too. Charts, some forms and some tables that were filled column by column come out in another order than you'd read them.
+
 ## Browser or server?
 
 The brief describes sending every file to a server. It also says to use that design only where appropriate, so work is split:
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, Office files to PDF, PDF to Office, and OCR. AI later |
+| Used for | Page-level work: merge, split, rotate, images, watermark, copying text | Compression, Office files to PDF, PDF to Office, and OCR. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |

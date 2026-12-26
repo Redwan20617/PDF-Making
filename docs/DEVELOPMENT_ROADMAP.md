@@ -62,7 +62,9 @@ Then the smaller ones:
 
 **Done (part 1):** OCR PDF, Bangla OCR and Image to Text. How they work and what we measured is in TECHNICAL_ARCHITECTURE.md.
 
-**Next:** scanned PDF to Word and Excel, PDF to Text, Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
+**Done (part 2):** PDF to Text, in the browser.
+
+**Next:** scanned PDF to Word and Excel, PDF to Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
 

@@ -84,7 +84,7 @@ export function Comparison({ title = "Compare the quality", before, after, pages
           )}
         </div>
         {beside && (
-          <div tabIndex={0} role="group" aria-label={`Text of page ${page + 1}`} className="max-h-[28rem] min-h-32 overflow-auto rounded-control border border-line p-4 text-base leading-relaxed break-words whitespace-pre-wrap text-ink">
+          <div tabIndex={0} role="group" aria-label={`Text of page ${page + 1}`} className="max-h-[28rem] min-h-32 overflow-auto rounded-control border border-line p-4 text-base leading-relaxed break-words whitespace-pre-wrap text-ink [unicode-bidi:plaintext]">
             {beside(page)}
           </div>
         )}

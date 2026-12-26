@@ -8,10 +8,10 @@ Last updated: 26 December 2026
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
-| 4. OCR and extraction | In progress. Part 1 is done: OCR PDF, Bangla OCR and Image to Text |
+| 4. OCR and extraction | In progress. Parts 1 and 2 are done: OCR PDF, Bangla OCR, Image to Text and PDF to Text |
 | 5 to 9 | Not started |
 
-45 tools are live. Ten of them need our server, and the server needs hosting before the public can use them.
+46 tools are live. Ten of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -157,9 +157,20 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Files created:** `backend/app/ocr.py`, `backend/tests/test_ocr.py`, `frontend/lib/ocr.ts`, `frontend/components/tools/ocr-tool.tsx`, `frontend/tests/ocr.spec.ts`.
 - **Database changes:** none. **APIs created:** `POST /v1/jobs/ocr-pdf` and `GET /v1/jobs/{id}/text`. **APIs changed:** none.
 
+## Phase 4, part 2: PDF to Text
+
+- **Copies the text of a PDF,** in all pages or the ones you choose. You can compare it with each page, copy it or download it as a text file.
+- **It runs fully in the browser and is free.** Nothing is uploaded, and it works without our server.
+- **Paragraphs stay whole.** Lines are joined, columns are read one after another, lists and addresses keep their lines, and tables get tabs, so rows can be pasted into Excel.
+- **Bangla is exact** when the PDF was typed in Unicode. Arabic and Hebrew come out in the right order too.
+- **Answers in a filled form** stand next to their labels.
+- **Says what it can't do:** pages that are only a picture, and pages in old Bangla fonts, are named, with a button that opens the same file in OCR PDF.
+- **Files created:** `frontend/lib/pdf/to-text.ts`, `frontend/components/tools/pdf-to-text-tool.tsx`, `frontend/components/tools/read-text.tsx`, `frontend/tests/pdf-to-text.spec.ts`.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 246 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 256 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
 Server tests (`pytest` in `backend/`): 104 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
@@ -181,6 +192,9 @@ Checked separately, on a cloud machine:
 | Compress 7 sample PDFs at Strong, one of them Bangla | 5 got smaller: by 96%, 46%, 23%, 15% and 10%. One can't get smaller and one is damaged, and the tool says so. qpdf finds no problems |
 | Compress an 82 MB scanned book | Balanced: 18 MB in 13 s. Asked for 10 MB: 7.6 MB in 49 s |
 | 22 kinds of picture (gray, CMYK, masks, inverted and others) before and after, in PDFium and PDF.js | Colors match on every page |
+| PDF to Text on 86 PDFs, through the finished page | No crashes, 4.5 s at most. 80 gave text. The other 6 hold only pictures or nothing, and the tool says so |
+| PDF to Text on five Bangla PDFs from Chrome and LibreOffice, compared with the original text | Every letter right |
+| PDF to Text on 602 pages | 17 s, longest freeze 0.08 s. Cancelling works |
 | Whole site in containers: compress the 82 MB book, then try to reach the internet from the server | Same result. The server can't get out, can't be reached from outside, and its folder is empty afterwards |
 | Convert 98 real Office files from the test folders of open-source projects | 95 became PDFs, and 364 of the 371 words checked are in them. Six of the missing words are on hidden sheets, and one is an error code in a cell. The other three files are empty or locked, and the tool says so |
 | Convert files with 20 to 200 photos, huge pictures, cropped and turned pictures, in all six Office formats and at several memory limits | Every picture is in the PDF, or the file is refused. Before, 18 of 45 photos went missing without a word |
@@ -274,12 +288,15 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. The seven server tools need a host that runs containers, which costs money each month.
+- Not deployed anywhere. The ten server tools need a host that runs containers, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.
 - A PDF in an old Bangla font keeps its old letters next to the new ones. Searching works, but copying from the PDF can still give the old letters. The text on the result page and in the text file is right. PDF to Word still refuses a PDF whose letters have no meaning, also after OCR PDF, so paste the text into Word instead.
 - OCR reads Bangla and English only.
+- **PDF to Text follows the order of the file.** Charts, some forms and some tables come out in another order than you'd read them. Cells with several lines are taken apart.
+- In PDF to Text, two paragraphs without a gap or an indent between them are joined when the first one happens to fill its last line. A word with its own hyphen, such as "well-known", loses it when it breaks across two lines there.
+- Ticks in forms are often drawings, so PDF to Text can't show which box was ticked.
 
 ## Decisions made
 

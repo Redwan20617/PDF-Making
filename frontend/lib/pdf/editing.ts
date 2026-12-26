@@ -70,7 +70,7 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
     /** The words on a page. Pictures are skipped, so that looking through a long file is quick. */
     read(page: number) {
       reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
-      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything));
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined));
       texts.set(page, known);
       return known;
     },

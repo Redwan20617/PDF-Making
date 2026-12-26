@@ -1,10 +1,8 @@
 "use client";
-import "@fontsource/noto-sans-bengali/bengali-400.css";
-import { Copy, Download } from "lucide-react";
+import { Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
-import { toast } from "@/components/ui/toast";
 import { baseName, formatBytes, plural } from "@/lib/format";
 import { SERVER } from "@/lib/limits";
 import { readScan, type OcrOptions, type Reading } from "@/lib/ocr";
@@ -15,6 +13,7 @@ import { FileList, useFileList, type Kind } from "./file-list";
 import { IMAGES } from "./images-to-pdf-tool";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 import { openLater, pageChoice, PageGrid, PagesField } from "./page-grid";
+import { CopyText, wholeText } from "./read-text";
 
 const MOST = SERVER.ocrPages;
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
@@ -87,7 +86,7 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
       setMade(made);
       const detail = `${plural(made.read.length, pdf ? "page" : "picture")} read`;
       return {
-        outputs: [textOnly ? { name: `${name}.txt`, blob: new Blob([whole(made)], { type: "text/plain" }), detail } : { name: `${name}-searchable.pdf`, blob, detail }],
+        outputs: [textOnly ? { name: `${name}.txt`, blob: new Blob([wholeText(made)], { type: "text/plain" }), detail } : { name: `${name}-searchable.pdf`, blob, detail }],
         note: <Notes made={made} />,
       };
     });
@@ -106,12 +105,9 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
         <>
           <Comparison title="Check what was read" after={made.pdf} pages={made.pages} start={made.read[0] - 1} beside={(page) => <PageText made={made} page={page + 1} />} />
           <div className="flex flex-wrap justify-end gap-2">
-            <Button variant="secondary" onClick={() => navigator.clipboard.writeText(whole(made)).then(() => toast("Text copied.", "success"), () => toast("Your browser didn't allow copying. Select the text and copy it yourself.", "warning"))}>
-              <Copy className="size-4" aria-hidden />
-              Copy all text
-            </Button>
+            <CopyText made={made} />
             {!textOnly && (
-              <Button variant="secondary" onClick={() => save(`${name}.txt`, whole(made))}>
+              <Button variant="secondary" onClick={() => save(`${name}.txt`, wholeText(made))}>
                 <Download className="size-4" aria-hidden />
                 Download as text
               </Button>
@@ -171,9 +167,6 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
   );
   return items.length ? <Panel>{content}</Panel> : content;
 }
-
-/** Everything that was read, with page numbers when there are several pages. */
-const whole = ({ read, texts }: Made) => `${read.length > 1 ? texts.map((text, index) => `— ${read[index]} —\n\n${text}`).join("\n\n") : texts[0]}\n`;
 
 function save(name: string, text: string) {
   const link = document.createElement("a");

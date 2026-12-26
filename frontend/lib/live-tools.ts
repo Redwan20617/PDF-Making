@@ -418,6 +418,21 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
+  "pdf-to-text": {
+    ...onePdf,
+    title: "Copy the text out of a PDF, without uploading it",
+    privacy,
+    steps: [CHOOSE, "Keep all pages, or choose the ones you need.", "Select Get text, compare it with the page, then copy it or download it as a text file."],
+    faqs: [
+      UPLOADED,
+      { q: "Does Bangla text come out right?", a: "Yes, when the PDF was typed in Unicode, for example with Avro. PDFs in an old font such as SutonnyMJ hold other letters than they show. The result warns you about those pages." },
+      { q: "Can it read a scan or a photo?", a: `No. A scan is a picture of a page, with no text in it. ${process.env.SERVER_TOOLS ? "Use OCR PDF, which reads the picture." : "A tool that reads pictures is planned."}` },
+      { q: "What happens to the layout?", a: "Lines are joined into paragraphs, so the text flows when you paste it into Word or an email. Columns are read one after another, and the cells of a table row are separated by tabs. Fonts, colors and pictures are left out. A page with a complicated layout can come out in another order than you'd read it." },
+      { q: "Are answers in a form included?", a: "Yes, next to their labels. Ticks in boxes are often drawings rather than text, and those are left out." },
+      LOCKED,
+    ],
+    related: ["ocr-pdf", "pdf-to-word", "pdf-to-jpg"],
+  },
   ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...OCR, ...TO_OFFICE, ...FROM_OFFICE } : {}),
   "pdf-editor": {
     ...onePdf,
