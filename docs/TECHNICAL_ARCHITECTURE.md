@@ -314,7 +314,11 @@ Typed pages in the same file keep their own text, except when it's stored with w
 
 ### Why the site passes uploads on in its own code
 
-Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB. `app/api/v1/[...path]/route.ts` sends the file on as it arrives, without keeping it in memory.
+Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB. `app/api/v1/[...path]/route.server.ts` sends the file on as it arrives, without keeping it in memory.
+
+### The site without our server
+
+When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the twelve server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. With `API_URL`, the site is built for Next.js's own server as before.
 
 ### Library licences (checked on PyPI, 26 December 2026)
 

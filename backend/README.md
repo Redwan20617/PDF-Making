@@ -2,7 +2,7 @@
 
 Does the work that a browser can't do well. Today that's Compress PDF, Word, Excel and PowerPoint to PDF and back, and reading scans and photos (OCR PDF, Bangla OCR, Image to Text, Scanned PDF to Word and Excel).
 
-A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.ts`).
+A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.server.ts`).
 
 ## Run it on your computer
 

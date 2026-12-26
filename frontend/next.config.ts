@@ -17,6 +17,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Without our server, the site is built as plain files in out/, which a free host can hold. See docs/GO_LIVE.md.
+  ...(process.env.API_URL ? { pageExtensions: ["tsx", "ts", "server.ts"] } : { output: "export" }),
   // Tools that need our server appear only when the site knows its address. See backend/README.md.
   env: { SERVER_TOOLS: process.env.API_URL ? "yes" : "" },
   turbopack: {

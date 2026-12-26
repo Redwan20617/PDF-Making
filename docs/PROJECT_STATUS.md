@@ -10,11 +10,22 @@ Last updated: 26 December 2026
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
 | 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
 | 5 to 8 | Not started |
-| 9. Production readiness | Started: the setup for a public server is ready. No server is rented yet |
+| 9. Production readiness | Started: the setups for a free Cloudflare account and for a rented server are ready. Neither is in use yet |
 
 48 tools are live. Twelve of them need our server, and the server needs hosting before the public can use them.
 
-## Going live: the setup is ready
+## Going live: the setups are ready
+
+[GO_LIVE.md](GO_LIVE.md) explains both.
+
+### Free, on Cloudflare
+
+- **The 36 browser tools, without uploads.** The other 12 stay marked "Soon". The rented server can follow later.
+- **Tested** in Cloudflare's own test program, on phone and computer sizes: 208 browser tests passed. One more, on each size, ends in OCR PDF, which isn't in this version. The full version with our server still passes all of its tests.
+- **Files created:** `frontend/wrangler.jsonc`, `frontend/scripts/write-headers.mjs`. **Database and API changes:** none.
+- **Still needed:** a Cloudflare account, and this work on the branch `main`. It hasn't run on a real account yet.
+
+### On a rented server
 
 - **One rented server runs everything.** It installs itself from one text that's pasted while ordering it (`server-setup.sh`). [GO_LIVE.md](GO_LIVE.md) explains each step.
 - **HTTPS** arrives and renews by itself. `www` leads to the main address.
@@ -322,7 +333,7 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. That needs a rented server, which costs money each month.
+- Not deployed anywhere. The browser tools can be, for free. The twelve server tools need a rented server, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

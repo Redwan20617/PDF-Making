@@ -1,9 +1,10 @@
 // Passes requests on to our server in backend/, so the browser only ever talks to this site.
 // A rewrite in next.config.ts can't do this: it cuts off uploads after 10 MB.
+// The name ends in .server.ts so that next.config.ts can leave this out of a site without our server.
 
 const UNAVAILABLE = { error: { code: "unavailable", message: "Our server isn't available right now. Please try again later." } };
 
-async function pass(request: Request, { params }: RouteContext<"/api/v1/[...path]">) {
+async function pass(request: Request, { params }: { params: Promise<{ path: string[] }> }) {
   const server = process.env.API_URL;
   if (!server) return Response.json(UNAVAILABLE, { status: 503 });
   const path = (await params).path.map(encodeURIComponent).join("/");

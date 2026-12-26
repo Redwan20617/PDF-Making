@@ -32,6 +32,8 @@ npm test                          # builds the site, then tests it on desktop an
 
 Copy `frontend/.env.example` to `frontend/.env.local`. `NEXT_PUBLIC_SITE_URL` must be the real address before the site goes public, because canonical links and the sitemap use it.
 
+Without `API_URL`, `npm run build` makes a site of plain files in `frontend/out/`, with the 36 browser tools. See [GO_LIVE](docs/GO_LIVE.md).
+
 ## Documents
 
 | File | What it covers |

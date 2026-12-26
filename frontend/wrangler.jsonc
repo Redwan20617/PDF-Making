@@ -1,0 +1,6 @@
+// The free version of the site, on Cloudflare. See docs/GO_LIVE.md.
+{
+  "name": "potro", // the first part of the free address. It must be the same as the project's name at Cloudflare
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "out", "not_found_handling": "404-page" }
+}
