@@ -21,7 +21,7 @@ export type Kind<Info> = {
   max: number;
   /** Checks one file. Throw a PdfError to reject it with a message. */
   read: (file: File) => Promise<Info>;
-  picture: (file: File) => Promise<string>;
+  picture: (file: File, info: Info) => Promise<string>;
 };
 export type Item<Info> = { id: number; file: File; info?: Info; error?: string; thumbnail?: string };
 
@@ -34,17 +34,24 @@ export function useFileList<Info>(kind: Kind<Info>) {
   const drawing = useRef(Promise.resolve());
   const patch = (id: number, change: Partial<Item<Info>>) => setItems((all) => all.map((item) => (item.id === id ? { ...item, ...change } : item)));
 
-  async function read({ id, file }: Item<Info>) {
+  async function read(item: Item<Info>): Promise<Item<Info>> {
+    const { id, file } = item;
+    let info: Info;
     try {
-      patch(id, { info: await kind.read(file) });
-    } catch (error) {
-      return patch(id, { error: explain(error, "This file couldn't be read. Remove it and try again.") });
+      info = await kind.read(file);
+    } catch (problem) {
+      const error = explain(problem, "This file couldn't be read. Remove it and try again.");
+      patch(id, { error });
+      return { ...item, error };
     }
+    patch(id, { info });
     // Pictures follow in their own queue, so they never hold up the main button.
-    drawing.current = drawing.current.then(async () => patch(id, { thumbnail: await kind.picture(file).catch(() => undefined) }));
+    drawing.current = drawing.current.then(async () => patch(id, { thumbnail: await kind.picture(file, info).catch(() => undefined) }));
+    return { ...item, info };
   }
 
-  function add(files: File[]) {
+  /** Resolves when the new files have been checked. */
+  async function add(files: File[]) {
     const right = files.filter(kind.matches);
     if (right.length < files.length) toast(`${plural(files.length - right.length, "file")} skipped. Only ${kind.name} work here.`, "warning");
 
@@ -60,14 +67,20 @@ export function useFileList<Info>(kind: Kind<Info>) {
     }
     setItems((all) => [...all, ...added]);
     // One at a time, so a large batch doesn't fill the device's memory.
-    for (const item of added) reading.current = reading.current.then(() => read(item));
+    return Promise.all(
+      added.map((item) => {
+        const result = reading.current.then(() => read(item));
+        reading.current = result.then(() => undefined);
+        return result;
+      }),
+    );
   }
 
   // Files chosen on the homepage arrive here.
   const addRef = useRef(add);
   useEffect(() => {
     const files = takeHandedOff();
-    if (files.length) addRef.current(files);
+    if (files.length) void addRef.current(files);
   }, []);
 
   return {

@@ -12,6 +12,7 @@ export type LiveContent = {
 };
 
 const total = formatBytes(LIMITS.totalBytes);
+const MIXED = `Up to ${LIMITS.mergeFiles} files, ${total} in total`;
 const onePdf = { formats: "PDF", limit: `One PDF, up to ${total}` };
 const privacy = "The work happens inside your browser. Your files never leave your device.";
 
@@ -83,12 +84,12 @@ const pdfToImages = (name: string, choice: string, related: string[]): LiveConte
 export const LIVE: Record<string, LiveContent> = {
   "merge-pdf": {
     title: "Merge PDF files online, without uploading them",
-    formats: "PDF",
-    limit: `Up to ${LIMITS.mergeFiles} files, ${total} in total`,
+    formats: "PDF, JPG and PNG, together if you like",
+    limit: MIXED,
     privacy,
     steps: [
-      "Add two or more PDFs by dropping them on the page or choosing them from your device.",
-      "Drag the files into order, or use the arrow buttons. Remove any you don't need.",
+      "Add PDFs and images by dropping them on the page or choosing them from your device.",
+      "Drag the files into order. To move, rotate or delete single pages, select Arrange pages.",
       "Select Merge, then download your new PDF.",
     ],
     faqs: [
@@ -97,13 +98,35 @@ export const LIVE: Record<string, LiveContent> = {
         q: "What isn't carried into the merged file?",
         a: "Bookmarks and fillable form fields aren't kept yet. Pages and links are. Existing digital signatures won't be valid in the new file, because it is a different document.",
       },
+      { q: "Can I use only some pages of a file?", a: "Yes. Select Arrange pages to see every page of every file. You can mix, rotate, copy and delete them before merging." },
+      { q: "How do images look in the merged file?", a: "Each one gets an A4 page of its own at full resolution, turned sideways if the image is wide. For other page sizes, use JPG to PDF first." },
       { q: "Can I merge a password-protected PDF?", a: "Not directly. Open it in Unlock PDF first, with its password, then add the new file here." },
       {
         q: "How large can the files be?",
         a: `You can add up to ${LIMITS.mergeFiles} files, ${total} in total. The work happens in your device's memory, so an older phone may manage less.`,
       },
     ],
-    related: ["split-pdf", "organize-pdf-pages", "jpg-to-pdf"],
+    related: ["add-pages-to-pdf", "split-pdf", "organize-pdf-pages"],
+  },
+  "add-pages-to-pdf": {
+    title: "Add pages from another PDF, exactly where you want them",
+    formats: "PDF, plus JPG and PNG images as pages",
+    limit: MIXED,
+    privacy,
+    steps: [
+      "Drop the PDF you want to add to on the page, or choose it from your device.",
+      "Select the page that should come before the new ones, then select Add pages and choose the other file.",
+      "Move, rotate or delete any page. Then select Save PDF and download the new file.",
+    ],
+    faqs: [
+      UPLOADED,
+      { q: "Can I add only some pages of the other file?", a: "Yes. All its pages come in, already selected. Delete the ones you don't want before you save." },
+      GONE,
+      { q: "Are bookmarks and form fields kept?", a: "No. A file made from two others keeps pages and links, but not bookmarks or fillable form fields. Existing digital signatures won't be valid either." },
+      QUALITY,
+      LOCKED,
+    ],
+    related: ["merge-pdf", "organize-pdf-pages", "insert-blank-pages"],
   },
   "split-pdf": {
     ...onePdf,

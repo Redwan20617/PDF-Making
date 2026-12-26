@@ -6,7 +6,7 @@ Last updated: 26 December 2026
 |---|---|
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
-| 2. Core PDF tools | 11 of the 12 priority tools done (Compress PDF is left); 21 tools live in all |
+| 2. Core PDF tools | 11 of the 12 priority tools done (Compress PDF is left); 22 tools live in all |
 | 3 to 9 | Not started |
 
 ## Phase 0: audit
@@ -52,9 +52,16 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Fixed in the PDF library:** unlocking lost the title and left many files marked as locked, and a bracket in a title could damage the file. See TECHNICAL_ARCHITECTURE.md.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 2, part 3: page-level merging
+
+- **Merge PDF** takes JPG and PNG images as well as PDFs. **Arrange pages** shows every page of every file, to mix, rotate, copy, delete or add blanks before merging.
+- **Add Pages from Another PDF:** new. The pages go after the selected page.
+- Both use the same page grid as Organize Pages, now in `components/tools/page-editor.tsx`. Links keep working between pages of one file, even when another file's pages sit between them.
+- **Database changes:** none. **APIs created or changed:** none.
+
 ## Test results
 
-`npm test`: 83 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+`npm test`: 91 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
 
 Checked separately, on a cloud machine:
 
@@ -68,6 +75,8 @@ Checked separately, on a cloud machine:
 | Unlock and re-lock 38 files locked by another program (qpdf) with 128-bit RC4, 128-bit AES and 256-bit AES | Pages look identical, titles and XMP are kept, qpdf finds no problems. Locked again with a Bangla password, they open in qpdf and in PDFium, which Chrome uses |
 | Number, watermark and clean 6 sample PDFs, one of them Bangla | Only the marks changed on the pages; cleaned files look identical. One file has the harmless warning described below |
 | 600-page PDF: watermark, English numbers, Bangla numbers, protect, remove metadata | 0.9 s, 0.9 s, 7.9 s, 1.3 s, 0.3 s. Longest freeze 0.35 s |
+| Mix 20 pages of 6 sample PDFs, one of them Bangla, in a shuffled order | Every page looks identical to its original, and qpdf finds no problems |
+| Arrange 605 pages from two files | Opens in 0.2 s, merges in 0.9 s, longest freeze 0.1 s |
 | Merge four files, about 196 MB in total (Phase 1) | 1.9 s, longest freeze 0.12 s |
 
 ## Known limitations

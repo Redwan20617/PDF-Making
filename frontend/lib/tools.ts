@@ -39,7 +39,7 @@ const listed = (category: string, tools: [slug: string, name: string, descriptio
 // Working tools come first in every list.
 export const TOOLS: Tool[] = [
   ...listed("organize-pdf", [
-    ["merge-pdf", "Merge PDF", "Combine several PDFs into one file, in the order you choose.", Combine],
+    ["merge-pdf", "Merge PDF", "Combine PDFs and images into one file, in the order you choose.", Combine],
     ["split-pdf", "Split PDF", "Split by page range, by number of pages, or by file size.", Scissors],
     ["organize-pdf-pages", "Organize Pages", "Arrange, rotate, copy and delete pages from thumbnails.", LayoutGrid],
     ["extract-pdf-pages", "Extract Pages", "Save only the specific pages you select as a new PDF.", FileInput],

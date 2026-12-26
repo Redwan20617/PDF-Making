@@ -24,6 +24,7 @@ import { CATEGORIES, categoryBySlug, toolBySlug, TOOLS, toolsIn, type Category, 
 /** The working part of each live tool. Its text is in lib/live-tools.ts. */
 const WORKSPACES: Record<string, ReactNode> = {
   "merge-pdf": <MergeTool />,
+  "add-pages-to-pdf": <MergeTool pagesFirst />,
   "split-pdf": <SplitTool />,
   "extract-pdf-pages": <ExtractTool />,
   "remove-pdf-pages": <RemoveTool />,

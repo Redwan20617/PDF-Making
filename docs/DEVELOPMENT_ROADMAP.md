@@ -35,7 +35,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 | Watermark PDF, Add Page Numbers | B | Done, in English and Bangla |
 | Protect PDF, Unlock PDF | B | Done. Known password only |
 | Metadata Viewer, Remove Metadata, Inspect Permissions | B | Done |
-| Add Pages from Another PDF; page-level control and images in Merge | B | **Next.** Uses the same page grid |
+| Add Pages from Another PDF; page-level control and images in Merge | B | Done. Uses the same page grid |
 | Compress PDF | S | **Next.** First server tool, so it brings FastAPI, the job queue and storage with it |
 
 ## Phase 3: conversion and editing

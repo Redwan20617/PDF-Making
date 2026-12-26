@@ -1,5 +1,6 @@
 import { mergePdfs } from "@/lib/pdf/merge";
-import { choose, download, drag, expect, makePdf, pageWidths, test } from "./fixtures";
+import { PDFDocument, PDFName } from "@cantoo/pdf-lib";
+import { act, choose, contains, download, drag, expect, makeImage, makePdf, pageTexts, pageWidths, test } from "./fixtures";
 
 test("merges files in the chosen order", async ({ page }) => {
   await page.goto("/tools/merge-pdf");
@@ -40,7 +41,7 @@ test("explains files that can't be merged and blocks the merge until they're rem
     { name: "renamed.pdf", mimeType: "application/pdf", buffer: Buffer.from("plain text") },
     { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("hello") },
   ]);
-  await expect(page.getByText("1 file skipped. Only PDFs work here.")).toBeVisible();
+  await expect(page.getByText("1 file skipped. Only PDFs, JPG and PNG images work here.")).toBeVisible();
   await expect(page.getByText("This PDF is password-protected.")).toBeVisible();
   await expect(page.getByText("This PDF is damaged and can't be read.")).toBeVisible();
   await expect(page.getByText("This isn't a PDF file.")).toBeVisible();
@@ -90,4 +91,86 @@ test("mergePdfs reports real steps and stops when cancelled", async () => {
   });
   await expect(run).rejects.toThrow(/abort/i);
   expect(seen).toEqual([0]);
+});
+
+test("single pages of several files, and an image, can be arranged before merging", async ({ page }) => {
+  await page.goto("/tools/merge-pdf");
+  const image = await makeImage(page, "image/png");
+  await choose(page, [
+    await makePdf("a.pdf", { pages: 2, width: 210, vary: true }),
+    { name: "photo.png", mimeType: "image/png", buffer: image },
+    await makePdf("b.pdf", { pages: 3, width: 310, vary: true, bookmarks: true }),
+  ]);
+  await expect(page.getByText("Image on an A4 page")).toBeVisible();
+  await act(page, "Arrange pages");
+  await expect(page.getByText("6 pages", { exact: true })).toBeVisible();
+  await expect(page.getByText("The new file won't keep them.")).toBeVisible();
+
+  const tile = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}, position`) });
+  await expect(tile("photo.png, Page 1").locator("img")).toBeVisible();
+  await tile("b.pdf, Page 2").click();
+  await act(page, "Delete");
+  await expect(page.getByText("5 pages", { exact: true })).toBeVisible();
+  await tile("b.pdf, Page 3").click();
+  for (let i = 0; i < 4; i++) await act(page, "Move earlier");
+  await act(page, "Rotate right");
+  await act(page, "Add blank");
+  await page.getByLabel("Name of the new file").fill("mixed");
+  await act(page, "Merge pages");
+
+  const { name, bytes } = await download(page, "Download PDF");
+  expect(name).toBe("mixed.pdf");
+  // The blank page copies the size and direction of the page before it. The wide image turns its A4 page sideways.
+  expect((await pageWidths(bytes)).map(Math.round)).toEqual([312, 312, 210, 211, 842, 310]);
+  const doc = await PDFDocument.load(bytes);
+  expect(doc.getPages().map((one) => one.getRotation().angle)).toEqual([90, 90, 0, 0, 0, 0]);
+  expect(await pageTexts(bytes)).toEqual([["b.pdf page 3"], [], ["a.pdf page 1"], ["a.pdf page 2"], [], ["b.pdf page 1"]]);
+  expect(contains(doc, "b.pdf page 2")).toBe(false);
+});
+
+test("going back from the pages keeps the files, and asks before losing changes", async ({ page }) => {
+  await page.goto("/tools/merge-pdf");
+  await choose(page, [await makePdf("a.pdf", { pages: 1, width: 210 }), await makePdf("b.pdf", { pages: 1, width: 220 })]);
+  await act(page, "Arrange pages");
+  await act(page, "Back to files");
+  await act(page, "Arrange pages");
+  await act(page, "Add blank");
+  await act(page, "Back to files");
+  await act(page, "Go back");
+  await expect(page.getByText("2 files · 2 pages")).toBeVisible();
+});
+
+test("pages from another PDF go after the selected page, and unreadable files are refused", async ({ page }) => {
+  await page.goto("/tools/add-pages-to-pdf");
+  await choose(page, await makePdf("report.pdf", { pages: 3, width: 210, vary: true }));
+  await expect(page.getByText("3 pages", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+
+  await page.getByRole("button", { name: "Page 1, position 1" }).click();
+  await choose(page, [await makePdf("locked.pdf", { pages: 1, width: 300, password: "x" }), await makePdf("extra.pdf", { pages: 2, width: 310, vary: true })]);
+  await expect(page.getByText("locked.pdf wasn't added. This PDF is password-protected.")).toBeVisible();
+  await expect(page.getByText("5 pages · 2 selected")).toBeVisible();
+  await act(page, "Undo");
+  await expect(page.getByText("3 pages", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Page 1, position 1" }).click();
+  await choose(page, await makePdf("extra2.pdf", { pages: 2, width: 410, vary: true }));
+  await expect(page.getByText("5 pages · 2 selected")).toBeVisible();
+  await act(page, "Save PDF");
+
+  const { name, bytes } = await download(page, "Download PDF");
+  expect(name).toBe("report-with-pages.pdf");
+  expect(await pageWidths(bytes)).toEqual([210, 410, 411, 211, 212]);
+});
+
+test("mergePdfs keeps links working between pages that are mixed with another file", async () => {
+  const doc = await PDFDocument.create();
+  const [first, second] = [doc.addPage([210, 400]), doc.addPage([211, 400])];
+  first.node.set(PDFName.of("Annots"), doc.context.obj([doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [0, 0, 50, 50], Dest: [second.ref, "Fit"] }))]));
+  const linked = new File([(await doc.save()) as BlobPart], "linked.pdf");
+  const other = new File([(await makePdf("other.pdf", { pages: 1, width: 310 })).buffer], "other.pdf");
+  const { blob } = await mergePdfs([linked, other], {}, [{ file: 0, page: 1 }, { file: 1, page: 0 }, { file: 0, page: 0 }]);
+  const result = await PDFDocument.load(await blob.arrayBuffer());
+  expect(result.getPages().map((page) => page.getWidth())).toEqual([211, 310, 210]);
+  const link = result.getPage(2).node.Annots()!.lookup(0) as ReturnType<typeof result.context.obj> & { get(key: PDFName): { get(index: number): unknown } };
+  expect(link.get(PDFName.of("Dest")).get(0)).toBe(result.getPage(0).ref);
 });

@@ -1,9 +1,20 @@
-import { degrees, PDFDocument, PDFName, type PDFRef } from "@cantoo/pdf-lib";
+import { degrees, PDFDocument, PDFName, type PDFPage, type PDFRef } from "@cantoo/pdf-lib";
 import { keepsEveryPage, type PageRef } from "@/lib/pages";
 import { LIMITS } from "@/lib/limits";
 import { copyPages, inherited } from "./copy-pages";
 import { openPdf, savePdf, type WorkOptions } from "./document";
 import { PdfError } from "./error";
+
+/** Puts a document's pages in this order. pdf-lib's removePage and addPage can't rebuild the page tree reliably, so it becomes one flat list. */
+export function orderPages(doc: PDFDocument, pages: PDFPage[]) {
+  const root = doc.catalog.get(PDFName.of("Pages")) as PDFRef;
+  for (const { node } of pages) {
+    for (const [key, value] of inherited(node)) node.set(key, value!);
+    node.setParent(root);
+  }
+  doc.catalog.Pages().set(PDFName.of("Kids"), doc.context.obj(pages.map(({ ref }) => ref)));
+  doc.catalog.Pages().set(PDFName.of("Count"), doc.context.obj(pages.length));
+}
 
 /** Reorders, turns, removes, repeats and inserts pages, as described by `plan`. */
 export async function arrangePages(file: File, plan: PageRef[], { signal, onProgress }: WorkOptions = {}) {
@@ -15,16 +26,7 @@ export async function arrangePages(file: File, plan: PageRef[], { signal, onProg
   if (keepsEveryPage(plan, source.getPageCount())) {
     // Nothing is left out, so the original document is edited and everything else in it stays.
     const pages = source.getPages();
-    if (plan.some(({ page }, index) => page !== index)) {
-      // Replace the page tree with one flat list. pdf-lib's removePage and addPage can't rebuild it reliably.
-      const root = source.catalog.get(PDFName.of("Pages")) as PDFRef;
-      for (const { node } of pages) {
-        for (const [key, value] of inherited(node)) node.set(key, value!);
-        node.setParent(root);
-      }
-      source.catalog.Pages().set(PDFName.of("Kids"), source.context.obj(plan.map(({ page }) => pages[page!].ref)));
-      source.catalog.Pages().set(PDFName.of("Count"), source.context.obj(pages.length));
-    }
+    if (plan.some(({ page }, index) => page !== index)) orderPages(source, plan.map(({ page }) => pages[page!]));
     for (const { page, turn } of plan) if (turn) pages[page!].setRotation(degrees((pages[page!].getRotation().angle + turn) % 360));
     return { ...(await savePdf(source, signal)), leftovers: false };
   }
