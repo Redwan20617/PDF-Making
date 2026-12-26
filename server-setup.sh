@@ -9,7 +9,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get install -y git curl cron
 curl -fsSL https://get.docker.com | sh
-git clone --branch claude/hopeful-goldberg-am9szp https://github.com/Redwan20617/PDF-Making.git /srv/site
+git clone https://github.com/Redwan20617/PDF-Making.git /srv/site
 cd /srv/site
 printf '%s\n' COMPOSE_PROFILES=live "DOMAIN=$DOMAIN" "NEXT_PUBLIC_SITE_URL=https://$DOMAIN" > .env
 

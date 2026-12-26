@@ -23,7 +23,7 @@ Last updated: 26 December 2026
 - **The 36 browser tools, without uploads.** The other 12 stay marked "Soon". The rented server can follow later.
 - **Tested** in Cloudflare's own test program, on phone and computer sizes: 208 browser tests passed. One more, on each size, ends in OCR PDF, which isn't in this version. The full version with our server still passes all of its tests.
 - **Files created:** `frontend/wrangler.jsonc`, `frontend/scripts/write-headers.mjs`. **Database and API changes:** none.
-- **Still needed:** a Cloudflare account, and this work on the branch `main`. It hasn't run on a real account yet.
+- **Still needed:** a Cloudflare account. It hasn't run on a real one yet. Cloudflare publishes the branch `main`, so work goes there only when it's finished.
 
 ### On a rented server
 
