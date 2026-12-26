@@ -66,6 +66,74 @@ const office = (name: string, files: string, title: string, middle: string, faqs
 });
 
 /** Shown only when the site knows where our server is. */
+const toOffice = (name: string, title: string, step: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
+  title,
+  formats: "PDF",
+  limit: `Up to ${SERVER.officeFiles} PDFs, ${formatBytes(SERVER.uploadBytes)} each and ${total} in total. ${SERVER.convertPages} pages at a time`,
+  privacy: "This tool uploads your PDF to our server. It's deleted as soon as you have the result.",
+  steps: ["Drop your PDF on the page or choose it from your device. You can add several.", step, `Select Convert, check the result against your PDF, then download the ${name} file.`],
+  faqs: [
+    ...faqs,
+    {
+      q: "Can it convert a scan?",
+      a: "Not yet. A scan is a picture of a page, with no text in it. If your scanner stored text in the file, we use that. Otherwise the page is placed as a picture, and the result says which pages those are.",
+    },
+    {
+      q: "Does Bangla text come out right?",
+      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font.`,
+    },
+    {
+      q: "What happens to my file on the server?",
+      a: `A program builds the ${name} file. No AI service sees your document. The upload is deleted when the work ends, and the new file as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. The file name is never sent.`,
+    },
+    LOCKED,
+  ],
+  related,
+});
+const TO_OFFICE: Record<string, LiveContent> = {
+  "pdf-to-word": toOffice(
+    "Word",
+    "Convert PDF to Word, and check it against the original",
+    "Choose the pages you need. All of them are selected at first.",
+    [
+      {
+        q: "What does the Word file keep?",
+        a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over.",
+      },
+      {
+        q: "Will it look the same as my PDF?",
+        a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking.",
+      },
+    ],
+    ["word-to-pdf", "pdf-to-excel", "compress-pdf"],
+  ),
+  "pdf-to-excel": toOffice(
+    "Excel",
+    "Move tables from a PDF into Excel, with real numbers",
+    "Choose the pages. Then choose whether you want only the tables or all the text too, and how many sheets.",
+    [
+      {
+        q: "Can I calculate with the numbers?",
+        a: "Yes. Amounts, percentages and dates become real values, also in Bangla digits and with lakh commas such as 12,34,567. Phone and account numbers stay as they're written, so no zero gets lost. Formulas aren't in a PDF, so you get their results only.",
+      },
+      { q: "Does it find tables without lines?", a: "Usually, when the columns line up. Check them, because the tool has to work out where each column begins." },
+    ],
+    ["excel-to-pdf", "pdf-to-word", "extract-pdf-pages"],
+  ),
+  "pdf-to-powerpoint": toOffice(
+    "PowerPoint",
+    "Turn PDF pages into slides that you can edit",
+    "Choose the pages you need. Each one becomes a slide.",
+    [
+      {
+        q: "What can I edit on the slides?",
+        a: "Text, links and tables are real, and pictures can be moved. Charts and drawings become pictures. Animations and speaker notes aren't in a PDF, so they can't come back.",
+      },
+      { q: "What if my pages have different sizes?", a: "PowerPoint has one size for all slides. It takes the size of your first page, and other pages are made to fit." },
+    ],
+    ["powerpoint-to-pdf", "pdf-to-word", "pdf-to-jpg"],
+  ),
+};
 const FROM_OFFICE: Record<string, LiveContent> = {
   "word-to-pdf": office(
     "Word",
@@ -285,7 +353,7 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
-  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...FROM_OFFICE } : {}),
+  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...TO_OFFICE, ...FROM_OFFICE } : {}),
   "watermark-pdf": {
     ...onePdf,
     title: "Add a watermark to a PDF, in English or Bangla",

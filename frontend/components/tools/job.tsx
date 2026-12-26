@@ -18,6 +18,10 @@ type Job =
   | { state: "failed"; message: string }
   | { state: "done"; files: Link[]; archive?: Link; picture?: string; note?: ReactNode };
 
+const KINDS: Record<string, string> = { pdf: "PDF", docx: "Word file", xlsx: "Excel file", pptx: "PowerPoint file" };
+const kindOf = (name: string) => KINDS[name.split(".").pop()!] ?? "image";
+const opensInBrowser = (name: string) => ["PDF", "image"].includes(kindOf(name));
+
 const toLink = ({ name, blob, detail }: Output): Link => ({ name, detail, size: blob.size, url: URL.createObjectURL(blob) });
 
 /** Runs one piece of work at a time, with real progress, cancelling, and downloads that are cleaned up afterwards. */
@@ -96,9 +100,9 @@ export function JobView({ runner: { job, cancel, reset }, title, backLabel, onSt
         <div className="flex flex-wrap justify-center gap-2">
           <a href={main.url} download={main.name} className={buttonClass({ size: "lg" })}>
             <Download className="size-5" aria-hidden />
-            {archive ? `Download all ${files.length} files (ZIP)` : main.name.endsWith(".pdf") ? "Download PDF" : "Download image"}
+            {archive ? `Download all ${files.length} files (ZIP)` : `Download ${kindOf(main.name)}`}
           </a>
-          {!archive && (
+          {!archive && opensInBrowser(main.name) && (
             <a href={main.url} target="_blank" rel="noopener" className={buttonClass({ variant: "secondary", size: "lg" })}>
               <ExternalLink className="size-4" aria-hidden />
               Open

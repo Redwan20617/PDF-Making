@@ -3,7 +3,7 @@ import type { WorkOptions, WorkProgress } from "./pdf/document";
 import { PdfError } from "./pdf/error";
 
 /** What the server is doing. Which of these arrive depends on the tool. */
-export type Stage = { stage?: "pictures" | "writing" | "converting" | "checking"; step?: number; steps?: number; attempt?: number };
+export type Stage = { stage?: "pictures" | "reading" | "writing" | "converting" | "checking"; step?: number; steps?: number; attempt?: number };
 type Status<Result> = {
   state: "uploading" | "queued" | "running" | "done" | "failed";
   ahead: number;
@@ -15,13 +15,15 @@ type Settings<Result> = {
   describe: (progress: Stage) => WorkProgress;
   /** Throw a PdfError here if there is nothing to download. */
   check?: (result: Result) => void;
+  /** Whether to also bring back a PDF that shows how the new file looks. */
+  wantsPreview?: (result: Result) => boolean;
 };
 
 const UNREACHABLE = "We couldn't reach our server. Check your connection and try again.";
 const problem = (body: unknown) => new PdfError((body as { error?: { message?: string } } | null)?.error?.message ?? UNREACHABLE);
 
-/** Uploads a file to our server, waits while the work is done there, brings back the PDF and has both files deleted. */
-export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check }: Settings<Result>) {
+/** Uploads a file to our server, waits while the work is done there, brings back the new file and has both deleted. */
+export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check, wantsPreview }: Settings<Result>) {
   const { id, token } = await upload(`/api/v1/jobs/${tool}`, file, signal, (sent) =>
     onProgress(sent < file.size ? { step: sent, steps: file.size, label: `Uploading: ${formatBytes(sent)} of ${formatBytes(file.size)}` } : { label: "Uploaded. Waiting for the server" }),
   );
@@ -44,7 +46,9 @@ export async function runOnServer<Result extends { size: number }>(tool: string,
         onProgress({ label: `Downloading the new file: ${formatBytes(result.size)}` });
         const blob = await (await ask(`${url}/result`)).blob();
         if (blob.size !== result.size) throw new PdfError("The new file didn't arrive complete. Please try again.");
-        return { ...result, blob };
+        const drawing = wantsPreview?.(result) ? await ask(`${url}/preview`).then((answer) => answer.blob(), () => undefined) : undefined; // never blocks the download
+        signal.throwIfAborted();
+        return { ...result, blob, drawing };
       }
       onProgress(state === "running" ? describe(progress) : { label: ahead ? `Waiting. Files ahead of yours: ${ahead}` : "Waiting for the server" });
       await new Promise((resolve) => setTimeout(resolve, 500));

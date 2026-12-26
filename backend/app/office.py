@@ -64,8 +64,8 @@ def import_filter(source, kind):
     return new
 
 
-def convert(source, read_as, write_as, ending):
-    """Runs LibreOffice in the job's own folder and returns the new file."""
+def convert(source, read_as, write_as, ending, seconds=None):
+    """Runs LibreOffice in the job's own folder and returns the new file. `seconds`: when to give up."""
     folder = source.parent
     settings = folder / "profile" / "user" / "registrymodifications.xcu"
     if not settings.exists():
@@ -77,7 +77,7 @@ def convert(source, read_as, write_as, ending):
     ]  # fmt: skip
     environment = {"PATH": "/usr/bin", "HOME": folder, "TMPDIR": folder, "LANG": "C.UTF-8", "FONTCONFIG_FILE": Path(__file__).parent / "fonts.conf"}
     for _ in range(2):
-        code = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        code = subprocess.run(command, cwd=folder, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=seconds).returncode
         if code != 81:  # it asks to be started again after it has made its profile
             break
     result = folder / "converted" / f"{source.stem}.{ending}"

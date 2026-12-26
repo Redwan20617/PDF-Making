@@ -12,6 +12,7 @@ import { OfficeToPdfTool } from "@/components/tools/office-to-pdf-tool";
 import { OrganizeTool } from "@/components/tools/organize-tool";
 import { PageNumbersTool } from "@/components/tools/page-numbers-tool";
 import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
+import { PdfToOfficeTool } from "@/components/tools/pdf-to-office-tool";
 import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
 import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
 import { SplitTool } from "@/components/tools/split-tool";
@@ -44,6 +45,9 @@ const WORKSPACES: Record<string, ReactNode> = {
   "word-to-pdf": <OfficeToPdfTool tool="word-to-pdf" />,
   "excel-to-pdf": <OfficeToPdfTool tool="excel-to-pdf" />,
   "powerpoint-to-pdf": <OfficeToPdfTool tool="powerpoint-to-pdf" />,
+  "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,
+  "pdf-to-excel": <PdfToOfficeTool tool="pdf-to-excel" />,
+  "pdf-to-powerpoint": <PdfToOfficeTool tool="pdf-to-powerpoint" />,
   "watermark-pdf": <WatermarkTool />,
   "add-page-numbers": <PageNumbersTool />,
   "protect-pdf": <ProtectTool />,

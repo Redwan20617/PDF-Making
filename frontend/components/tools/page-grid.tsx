@@ -16,6 +16,21 @@ export type Tone = keyof typeof TONES;
 export const tileClass = (tone: Tone) =>
   `relative grid w-full content-start gap-1.5 rounded-control border p-1.5 text-center text-sm transition-colors duration-150 select-none ${TONES[tone]}`;
 
+/** Opens a file for drawing only when one of its pages comes into view. */
+export function openLater(file: File): Thumbnails {
+  let opened: Promise<Thumbnails> | undefined;
+  return {
+    get: async (index) => {
+      opened ??= import("@/lib/pdf/preview").then(({ openThumbnails }) => openThumbnails(file));
+      return (await opened.catch(() => undefined))?.get(index);
+    },
+    close() {
+      void opened?.then(({ close }) => close(), () => undefined);
+      opened = undefined;
+    },
+  };
+}
+
 /** A page's picture. It's drawn when it comes near the screen, so long documents open quickly. */
 export function PagePicture({ page, turn = 0, thumbnails }: { page: number; turn?: number; thumbnails?: Thumbnails }) {
   const box = useRef<HTMLSpanElement>(null);
@@ -99,7 +114,10 @@ export function PageGrid({ count, thumbnails, look, onToggle }: GridProps) {
 
 /** Pages chosen by typing "1-3, 5" or by clicking. The typed text is the one source of truth. */
 export function usePageChoice(count: number, start = "") {
-  const [text, setText] = useState(start);
+  return pageChoice(count, ...useState(start));
+}
+
+export function pageChoice(count: number, text: string, setText: (text: string) => void) {
   const { groups, error } = parseRanges(text, count);
   const pages = [...new Set(groups.flat())];
   const chosen = new Set(pages);
@@ -114,6 +132,6 @@ export function usePageChoice(count: number, start = "") {
   };
 }
 
-export const PagesField = ({ label, hint, choice }: { label: string; hint: string; choice: ReturnType<typeof usePageChoice> }) => (
+export const PagesField = ({ label, hint, choice }: { label: string; hint: string; choice: ReturnType<typeof pageChoice> }) => (
   <Input label={label} hint={hint} error={choice.error} value={choice.text} onChange={(event) => choice.setText(event.target.value)} placeholder="1-3, 5" autoComplete="off" />
 );

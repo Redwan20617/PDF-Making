@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 26 tools. 22 work in the browser with no upload: merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Compress PDF, Word to PDF, Excel to PDF and PowerPoint to PDF use a small server, which deletes each file after the work. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 29 tools. 22 work in the browser with no upload: merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Seven use a small server, which deletes each file after the work: Compress PDF, and Word, Excel and PowerPoint to PDF and back. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 
@@ -16,7 +16,7 @@ npm run dev
 
 Then open http://localhost:3000.
 
-Those four tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
+Those seven tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
 
 ## Check a change
 

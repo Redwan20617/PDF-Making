@@ -1,6 +1,6 @@
 # Server
 
-Does the work that a browser can't do well. Today that's Compress PDF, and Word, Excel and PowerPoint to PDF.
+Does the work that a browser can't do well. Today that's Compress PDF, and Word, Excel and PowerPoint to PDF and back.
 
 A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.ts`).
 
@@ -27,7 +27,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these four tools stay marked "Soon".
+Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these seven tools stay marked "Soon".
 
 ## Test it
 
@@ -55,7 +55,7 @@ Then open http://localhost:3000.
 
 All limits are environment variables with defaults in `app/settings.py`: file size, pages, time, memory, how many files at once, how many for each visitor, and how long files are kept.
 
-`MAX_MB` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
+`MAX_MB`, `CONVERT_PAGES` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
 
 ## Before it's open to the public
 
@@ -66,7 +66,7 @@ All limits are environment variables with defaults in `app/settings.py`: file si
 - **Rebuild the container every month,** with `docker compose build --pull --no-cache api`, to get security fixes for LibreOffice.
 - **Run one process.** Jobs live in its memory, so with two processes a visitor's second request can reach the wrong one.
 - **Memory:** `WORKERS` × `WORKER_MB`, plus 300 MB. That's about 3.4 GB with the defaults.
-- **Disk:** up to `MAX_JOBS` × `MAX_MB` × 2, which is 8 GB with the defaults. Use an encrypted disk if your host offers one.
+- **Disk:** up to `MAX_JOBS` × `MAX_MB` × 3, which is 12 GB with the defaults. Use an encrypted disk if your host offers one.
 - **Uploads must finish in five minutes,** because the site's web server stops longer ones.
 
 ## How a file is handled

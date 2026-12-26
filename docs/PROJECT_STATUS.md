@@ -7,10 +7,10 @@ Last updated: 26 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work |
-| 3. Conversion and editing | In progress. Part 1 is done: Word, Excel and PowerPoint to PDF |
+| 3. Conversion and editing | In progress. Parts 1 and 2 are done: Word, Excel and PowerPoint to PDF, and back |
 | 4 to 9 | Not started |
 
-26 tools are live. Four of them need our server, and the server needs hosting before the public can use them.
+29 tools are live. Seven of them need our server, and the server needs hosting before the public can use them.
 
 ## Phase 0: audit
 
@@ -82,11 +82,22 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Containers:** the server's container is now built on Ubuntu 24.04 with LibreOffice and fonts, and is 1.2 GB.
 - **Database changes:** none. **APIs created:** three addresses. **Changed:** none; the existing ones work as before.
 
+## Phase 3, part 2: PDF to Word, Excel and PowerPoint
+
+- **Three new tools,** for up to 20 PDFs at once and 200 pages at a time. For a single PDF you can pick pages.
+- **PDF to Word:** real paragraphs, headings, lists, columns, tables, links, pictures, headers, footers and page numbers that count by themselves (also i, ii, iii).
+- **PDF to Excel:** tables with and without lines. Amounts, percentages and dates become real values, also in Bangla digits and with lakh commas. Phone and account numbers stay as written. Tables only, or all text too; one sheet, or one for each page.
+- **PDF to PowerPoint:** each page becomes a slide with text, tables and pictures you can move and change.
+- **Before you download,** you see the new file next to your PDF, page by page.
+- **Honest about what it can't do:** it stops when a PDF holds only wrong letters or no text. It names pages that became pictures, scans with stored text, replaced fonts, old Bijoy fonts, and extra pages.
+- The engine is our own, because the ready-made ones have licences that don't fit or did much worse. See TECHNICAL_ARCHITECTURE.md.
+- **Database changes:** none. **APIs created:** `POST /v1/jobs/pdf-to-{word,excel,powerpoint}` and `GET /v1/jobs/{id}/preview`. **Changed:** none; the existing ones work as before.
+
 ## Test results
 
-`npm test`: 115 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+`npm test`: 131 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
 
-Server tests (`pytest` in `backend/`): 34 passed.
+Server tests (`pytest` in `backend/`): 80 passed.
 
 Checked separately, on a cloud machine:
 
@@ -112,6 +123,12 @@ Checked separately, on a cloud machine:
 | A document in ten scripts, among them Bangla, Hindi, Arabic, Tamil, Chinese and Japanese | Every letter is drawn, in the container too |
 | Convert a 415-page Word file, a 20,000-row Excel sheet and 12 slides with large photos (54 MB), sent together to the container | Each took between 4 and 16 s |
 | Files that try to read other files on the server, in the container | Nothing came through, and nothing was left behind |
+| Convert 79 PDFs from the test folders of open-source projects to Word (whole documents) | 73 became Word files, all with the same number of pages as the PDF. The other six are scans without text, and the tool says so |
+| Compare the first six pages of each of the 69 PDFs with text | Word keeps 94% of the words, and the pages look 90% like the original. The best-known open-source converter: 75% and 71%. PowerPoint pages look 92% alike |
+| The same PDFs to Excel | 41 gave tables, and each result was looked at by eye. The others have none, and the tool says so |
+| Five Bangla PDFs made by LibreOffice and Chrome, to all three formats | Correct Unicode text. The same files without their letter table are refused, not turned into wrong letters |
+| A 200-page PDF to Word, Excel and PowerPoint, all at the same time | 83, 21 and 67 s. The PowerPoint file came without a preview, and the page says so |
+| The three new tools in the container | Same results. Another visitor's key gets nothing, there's no way to the internet, and no file is left |
 | Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
@@ -131,13 +148,17 @@ Checked separately, on a cloud machine:
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
+- **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
+- Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
+- Scans need OCR (Phase 4). Until then they stay pictures, or use the text a scanner stored.
+- Bangla PDFs that hold only shapes are refused. Text in Bijoy fonts keeps its font and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere. The four server tools need a host that runs containers, which costs money each month.
+- Not deployed anywhere. The seven server tools need a host that runs containers, which costs money each month.
 
 ## Decisions made
 

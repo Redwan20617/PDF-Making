@@ -35,6 +35,7 @@ class Job:
     visitor: str
     program: str  # the module that does the work
     options: dict
+    ending: str = "pdf"  # of the new file
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     token: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     state: str = "uploading"  # then queued, running, and done or failed
@@ -54,7 +55,12 @@ class Job:
 
     @property
     def output(self):
-        return self.folder / "output.pdf"
+        return self.folder / f"output.{self.ending}"
+
+    @property
+    def preview(self):
+        """How the new file looks, as a PDF. Only for files that a browser can't show."""
+        return self.folder / "preview.pdf"
 
 
 class Jobs:
@@ -66,7 +72,7 @@ class Jobs:
         for left in settings.DATA_DIR.glob("job-*"):  # from before a restart
             shutil.rmtree(left, ignore_errors=True)
 
-    def open(self, visitor, program, options):
+    def open(self, visitor, program, options, ending="pdf"):
         """Reserves a place, or refuses. Called before any of the upload is read."""
         recent = self.recent[visitor]
         while recent and recent[0] < time.monotonic() - 3600:
@@ -76,7 +82,7 @@ class Jobs:
         if len(self.all) >= settings.MAX_JOBS:
             raise Problem("busy")
         recent.append(time.monotonic())
-        job = Job(visitor, program, options)
+        job = Job(visitor, program, options, ending)
         job.folder.mkdir(mode=0o700)
         self.all[job.id] = job
         return job
@@ -111,13 +117,13 @@ class Jobs:
         for left in job.folder.iterdir():  # the upload, and whatever the program made on the way
             if left.is_dir():
                 shutil.rmtree(left, ignore_errors=True)
-            elif left != job.output:
+            elif left not in (job.output, job.preview):
                 left.unlink()
         job.state = "failed" if job.error else "done"
         log.info("job %s: %s after %.1f s", job.id, job.error or "done", time.monotonic() - started)
 
     async def run(self, job):
-        limits = [settings.WORKER_MB, settings.WORKER_SECONDS, settings.MAX_MB * 2, settings.MAX_PAGES]
+        limits = [settings.WORKER_MB, settings.WORKER_SECONDS, settings.MAX_MB * 2, settings.CONVERT_PAGES if job.program == "from_pdf" else settings.MAX_PAGES]
         process = await asyncio.create_subprocess_exec(
             sys.executable, "-m", f"app.{job.program}", job.input, job.output, json.dumps(job.options), *map(str, limits),
             cwd=ROOT, env={"PATH": os.environ.get("PATH", "")}, start_new_session=True,

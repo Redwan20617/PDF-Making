@@ -11,6 +11,7 @@ import { FileList, useFileList, type Item, type Kind } from "./file-list";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 import { LossNotice } from "./loss-notice";
 import { PageEditor, type Source } from "./page-editor";
+import { openLater } from "./page-grid";
 
 /** What can be merged. `pdf` is the file itself, or the page made from an image. */
 type Part = PdfInfo & { pdf: File; image: boolean };
@@ -32,21 +33,6 @@ const PARTS: Kind<Part> = {
 };
 
 const outputName = (typed: string) => `${typed.trim().replace(/\.pdf$/i, "").replace(/[\\/:*?"<>|]/g, "-") || "merged"}.pdf`;
-
-/** Opens a file for drawing only when one of its pages comes into view, because there can be 50 of them. */
-function openLater(file: File): Thumbnails {
-  let opened: Promise<Thumbnails> | undefined;
-  return {
-    get: async (index) => {
-      opened ??= import("@/lib/pdf/preview").then(({ openThumbnails }) => openThumbnails(file));
-      return (await opened.catch(() => undefined))?.get(index);
-    },
-    close() {
-      void opened?.then(({ close }) => close(), () => undefined);
-      opened = undefined;
-    },
-  };
-}
 
 /** With `pagesFirst`, the visitor starts at the pages instead of the list of files. */
 export function MergeTool({ pagesFirst }: { pagesFirst?: boolean }) {

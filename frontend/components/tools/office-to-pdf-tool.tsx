@@ -2,12 +2,13 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
-import { baseName, formatBytes, plural } from "@/lib/format";
+import { formatBytes, plural } from "@/lib/format";
 import { SERVER } from "@/lib/limits";
 import { isBijoy, officeToPdf, type OfficeTool } from "@/lib/office";
-import { explain, PdfError } from "@/lib/pdf/error";
+import { PdfError } from "@/lib/pdf/error";
+import { convertEach, NotConverted, type Failed } from "./convert-each";
 import { FileList, useFileList, type Kind } from "./file-list";
-import { ActionBar, isBusyOrDone, JobView, Panel, useJob, type Output } from "./job";
+import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 
 const TYPES: Record<OfficeTool, { name: string; endings: string[] }> = {
   "word-to-pdf": { name: "Word", endings: ["docx", "doc"] },
@@ -39,24 +40,13 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
   const { items, broken, ready } = list;
 
   const convert = () =>
-    runner.run(async ({ signal, onProgress }) => {
-      const outputs: Output[] = [];
+    runner.run(async (options) => {
       const fonts = new Set<string>();
-      const failed: { name: string; reason: string }[] = [];
-      for (const [step, { file }] of items.entries()) {
-        try {
-          const { blob, pages, fonts: missing } = await officeToPdf(tool, file, fit, {
-            signal,
-            onProgress: (progress) => onProgress(items.length === 1 ? progress : { step, steps: items.length, label: `File ${step + 1} of ${items.length}. ${progress.label}` }),
-          });
-          missing.forEach((font) => fonts.add(font));
-          outputs.push({ name: freeName(baseName(file.name), outputs), blob, detail: plural(pages, "page") });
-        } catch (error) {
-          if (signal.aborted) throw error;
-          failed.push({ name: file.name, reason: explain(error, "This file couldn't be converted.") });
-        }
-      }
-      if (!outputs.length) throw new PdfError(failed[0].reason);
+      const { outputs, failed } = await convertEach(items, options, "pdf", async (file, options) => {
+        const { blob, pages, fonts: missing } = await officeToPdf(tool, file, fit, options);
+        missing.forEach((font) => fonts.add(font));
+        return { blob, detail: plural(pages, "page") };
+      });
       return { outputs, note: failed.length || fonts.size ? <Notes failed={failed} fonts={[...fonts]} /> : undefined };
     }, `${tool}.zip`);
 
@@ -93,16 +83,12 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
   return items.length ? <Panel>{content}</Panel> : content;
 }
 
-function Notes({ failed, fonts }: { failed: { name: string; reason: string }[]; fonts: string[] }) {
+function Notes({ failed, fonts }: { failed: Failed[]; fonts: string[] }) {
   const old = fonts.filter(isBijoy);
   const other = fonts.filter((font) => !isBijoy(font));
   return (
     <div className="grid gap-2 text-left">
-      {failed.map(({ name, reason }, index) => (
-        <p key={index} className="break-words">
-          <strong className="font-medium">{name}</strong> wasn&apos;t converted. {reason}
-        </p>
-      ))}
+      <NotConverted files={failed} />
       {old.length > 0 && (
         <p>
           Bangla text in {old.join(", ")} will show the wrong letters. That&apos;s an old kind of font that our server doesn&apos;t have. Convert the text to Unicode first, or save the file as PDF in Office.
@@ -111,11 +97,4 @@ function Notes({ failed, fonts }: { failed: { name: string; reason: string }[]; 
       {other.length > 0 && <p>Our server doesn&apos;t have {other.join(", ")}, so it used similar fonts. Check that lines and pages still break where you want them.</p>}
     </div>
   );
-}
-
-/** Two files can have the same name with different endings. */
-function freeName(name: string, taken: Output[]) {
-  let free = `${name}.pdf`;
-  for (let number = 2; taken.some((output) => output.name === free); number++) free = `${name} (${number}).pdf`;
-  return free;
 }

@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 22 of our 26 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 22 of our 29 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -43,7 +43,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 In this order:
 
 1. **Office to PDF (S):** Word, Excel and PowerPoint. **Done.**
-2. **PDF to Office (S):** Word, Excel and PowerPoint. Measure how much of the layout, tables and Bangla text arrives, not only whether a file does.
+2. **PDF to Office (S):** Word, Excel and PowerPoint. **Done.** Measured on 79 PDFs; see PROJECT_STATUS.md.
 3. **Editor and annotations (B).** See below.
 4. **Forms (B).** See below.
 
@@ -61,6 +61,8 @@ Then the smaller ones:
 OCR PDF, Bangla OCR, Image to Text, scanned PDF to Word and Excel, PDF to Text, Markdown, CSV and JSON, and extraction of tables, images and links.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
+
+**Update.** PDF to Word reads such files correctly when the PDF says which letters it holds ("ActualText"), which LibreOffice and Chrome both write. Files without that, and files in old Bijoy fonts, still need OCR. PDF to Word refuses the first kind instead of handing over wrong letters.
 
 **OCR engine.** Compare Tesseract and PaddleOCR on real Bangla documents and measure character error rate. Reports say PaddleOCR added Bengali in January 2026; this hasn't been confirmed in its official documentation. No handwriting claims.
 

@@ -8,7 +8,7 @@ import openpyxl
 import pptx
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from docx.shared import Inches
+from docx.shared import Inches, Pt
 from PIL import Image
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
@@ -105,3 +105,52 @@ def spying_excel(path, secret_text, secret_sheet):
         book.active.append([formula])
     book.save(path)
     return path
+
+
+def as_pdf(path):
+    subprocess.run(["soffice", f"-env:UserInstallation=file://{path.parent / 'profile'}", "--headless", "--convert-to", "pdf", "--outdir", path.parent, path], check=True, capture_output=True)
+    return path.with_suffix(".pdf")
+
+
+ROWS = [["Item", "Amount", "Price"], ["Rice", "1,200", "৳45.50"], ["Oil", "12,34,567", "(80.00)"], ["Phone", "01711000000", "12%"], ["=1+1", "৩,৪৫৬", "2026-12-26"]]
+SENTENCE = "The committee looked at every proposal in detail and wrote down what it thought of each one. "
+
+
+def report(folder):
+    """A PDF of three pages: text, a link, Bangla, a picture and a table; two columns; and a plain last page."""
+    document = docx.Document()
+    document.core_properties.title = "Report <1> & more"
+    document.sections[0].footer.paragraphs[0].text = "Page "
+    field = OxmlElement("w:fldSimple")
+    field.set(qn("w:instr"), "PAGE")
+    field.append(OxmlElement("w:r"))
+    document.sections[0].footer.paragraphs[0]._p.append(field)
+    title = document.add_heading("Annual report", 1)
+    title.runs[0].font.size = Pt(24)
+    paragraph = document.add_paragraph(SENTENCE * 4)
+    paragraph.add_run("This part is bold. ").bold = True
+    link, run, text = (OxmlElement(f"w:{name}") for name in ("hyperlink", "r", "t"))
+    link.set(qn("r:id"), document.part.relate_to("https://example.com/x", LINK + "hyperlink", is_external=True))
+    text.text = "our site"
+    run.append(text)
+    link.append(run)
+    paragraph._p.append(link)
+    document.add_paragraph().add_run(BANGLA).font.name = "Noto Serif Bengali"
+    document.add_picture(picture("red"), Inches(2))
+    table = document.add_table(0, 3, "Table Grid")
+    for row in ROWS:
+        for cell, value in zip(table.add_row().cells, row):
+            cell.text = value
+    total = table.add_row().cells
+    total[0].merge(total[1]).text = "Total of all items"
+    total[2].text = "99.5"
+    columns = document.add_section()
+    cols = columns._sectPr.find(qn("w:cols"))
+    cols.set(qn("w:num"), "2")
+    for number in range(8):
+        document.add_paragraph(f"Part {number} starts here. " + SENTENCE * 3)
+    last = document.add_section()
+    last._sectPr.find(qn("w:cols")).set(qn("w:num"), "1")
+    document.add_paragraph("The last page has <tags> & signs.")
+    document.save(folder / "report.docx")
+    return as_pdf(folder / "report.docx")

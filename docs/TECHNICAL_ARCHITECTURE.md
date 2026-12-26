@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 22 of the 26 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+   └── PDF work for 22 of the 29 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
 
-Compress PDF, Word to PDF, Excel to PDF and PowerPoint to PDF are the only tools that use the server.
+Seven tools use the server: Compress PDF, and Word, Excel and PowerPoint to PDF and back.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -22,6 +22,7 @@ Compress PDF, Word to PDF, Excel to PDF and PowerPoint to PDF are the only tools
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
 | Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
 | Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
+| PDF to Office | Our own layout engine on pypdfium2, with python-docx, openpyxl and python-pptx (MIT) to write the files | The ready-made choices are under the AGPL, cost money, or did much worse on our samples. See below |
 | Office files | LibreOffice 24.2 (MPL-2.0) | Free, reads all six Office formats, and Ubuntu supplies it with security updates |
 | Fonts on the server | Liberation, Carlito, Noto (OFL-1.1), Caladea (Apache-2.0) | Liberation, Carlito and Caladea stand in for Arial, Times New Roman, Courier New, Calibri and Cambria at exactly the same size. Noto covers Bangla and most other scripts |
 | Color check | pypdfium2 (BSD-3-Clause / Apache-2.0) | Draws pages before and after, the way Chrome does |
@@ -65,7 +66,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, and Office files to PDF. PDF to Office, OCR and AI later |
+| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, Office files to PDF and PDF to Office. OCR and AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
@@ -86,7 +87,10 @@ Browser → site → FastAPI: checks size and type → waits for a free place �
 | `jobs.py` | Queue, one secret key for each job, cancelling, deleting |
 | `sandbox.py` | Limits on time, memory and output, no network, and no other files, for the program that opens the file |
 | `worker.py` | What those programs share: limits first, then the work, then one line of JSON |
-| `compress.py`, `office.py` | The work itself. Each runs as its own program, once for each file |
+| `compress.py`, `office.py`, `from_pdf.py` | The work itself. Each runs as its own program, once for each file |
+| `reader.py`, `layout.py` | What's on a PDF page: letters, lines and pictures, then paragraphs, columns and tables |
+| `word.py`, `excel.py`, `powerpoint.py` | Write each kind of file from that layout |
+| `fonts.py` | Which fonts people have, what to use for others, and how wide text gets |
 | `fonts.conf` | Which font stands in for one we don't have |
 | `settings.py` | Every limit |
 
@@ -118,6 +122,26 @@ The addresses the browser uses don't change when that happens.
 
 **Fonts decide the quality.** Without `fonts.conf`, a space after a Bangla word came from an Arabic font with tall lines, and a 415-page document became 633 pages. With it, 424. LibreOffice's setting to disable "active content" also removes every chart, so it stays off; the file fence and the missing network do that job instead.
 
+### How a PDF becomes an Office file
+
+A PDF holds letters and lines at fixed places. It doesn't say what's a paragraph, a table or a heading, so all of that is worked out from the positions, by rules. No AI is involved.
+
+1. `reader.py` reads the letters with their fonts, colors and places, and all lines and pictures. It uses the real text behind the shapes ("ActualText") when the PDF has it, which is what makes Bangla readable.
+2. It checks that the text makes sense. Pages with only wrong letters aren't converted into nonsense: they become pictures, or the tool stops and says why.
+3. `layout.py` finds columns, tables with and without lines, drawings, pictures, paragraphs and lists.
+4. One writer for each format puts that into real Word paragraphs, tables, headers and footers, Excel cells with real numbers and dates, or PowerPoint text boxes and tables.
+5. LibreOffice draws the new file. That proves it opens, and gives the preview. A Word file that got more pages than the PDF is written again with slightly tighter lines.
+
+**Why not a ready-made library?** pdf2docx is the best-known one. It's built on PyMuPDF, which is AGPL, and it did worse on the 69 sample PDFs that hold text:
+
+| Word files, first six pages of each | Ours | pdf2docx |
+|---|---|---|
+| Words of the PDF that are in the Word file | 94% | 75% |
+| Words that are there twice or don't belong | 2.5% | 6.6% |
+| How alike the pages look, drawn by LibreOffice | 90% | 71% |
+
+The missing 6% are mostly words inside drawings, which are kept as pictures.
+
 ### Adding a tool that uses the server
 
 1. Write the work in `backend/app/`, as a function that takes the input, output, options and page limit and returns a result. Hand it to `main` in `worker.py`.
@@ -142,4 +166,4 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 | PaddleOCR, pytesseract | Apache-2.0 | Yes |
 | OCRmyPDF | MPL-2.0 | Yes, but check whether the setup calls Ghostscript |
 
-In use: pypdfium2 for rendering, pikepdf for structure and compression, and LibreOffice, which runs as a separate program and isn't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.
+In use: pypdfium2 for reading and rendering, pikepdf for structure and compression, python-docx, openpyxl and python-pptx (all MIT) for writing Office files, and LibreOffice, which runs as a separate program and isn't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.

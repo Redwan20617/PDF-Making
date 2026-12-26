@@ -1,6 +1,6 @@
 # Security checklist
 
-Four tools send files to a server: Compress PDF, and Word, Excel and PowerPoint to PDF. There are no accounts. Each item must be done before the feature that needs it opens.
+Seven tools send files to a server: Compress PDF, and Word, Excel and PowerPoint to PDF and back. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 
@@ -48,6 +48,9 @@ Four tools send files to a server: Compress PDF, and Word, Excel and PowerPoint 
 - **Office files can't fetch anything.** Macros are off and links to other files and websites are blocked. Test files try to pull in a text, a picture and a spreadsheet from the server in seven ways, and get nothing.
 - An Office file that unpacks to more than 500 MB is refused before LibreOffice sees it. So is a file whose contents don't match the tool.
 - Cancelling also stops LibreOffice.
+- **Text from a PDF can't become a formula.** A cell that starts with `=`, `+`, `-` or `@` stays text in the Excel file, so a hostile PDF can't make a spreadsheet run something. Links are only kept if they start with http, https, mailto or tel.
+- The preview of a new Office file needs the same key as the file, and is deleted with it.
+- When a program fails in an unexpected way, the log gets the kind of error and the line of our code, never words from the document.
 - If compression would change a page's colors, the pictures are left alone.
 
 **Remaining risk.** A hostile file that found a security hole in LibreOffice, qpdf, PDFium or Pillow would be stuck in its own folder, with no network. To go further it would also need a hole in Linux itself. LibreOffice is by far the largest of these programs. Rebuild the container at least once a month, and at once when one of the four publishes a security fix. The file fence needs Linux 5.13 or newer; the server warns at start if it's missing, and must not be open to the public without it.

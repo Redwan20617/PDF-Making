@@ -22,6 +22,10 @@ PROBLEMS = {
     "busy": (503, "Our server is busy right now. Please try again in a minute."),
     # These come up after the upload, so they arrive with the job.
     "too_many_pages": (422, f"This document has more than {settings.MAX_PAGES} pages, the most this tool can handle."),
+    "too_many_to_convert": (422, f"This tool converts up to {settings.CONVERT_PAGES} pages at a time. Choose fewer pages and try again."),
+    "no_text": (422, "There's no text on these pages that can be read. They're pictures, such as a scan or photos, and we can't turn those into text yet."),
+    "unreadable_text": (422, "This PDF doesn't say which letters its text is made of, so we'd get the wrong ones. If you have the original document, use that."),
+    "no_tables": (422, "We didn't find a table on these pages. Choose \"Tables and text\" to get everything that's written there."),
     "file_damaged": (422, "This PDF is damaged and can't be read."),
     "document_damaged": (422, "This file is damaged or locked with a password, so it can't be read."),
     "document_locked": (422, "This file is locked with a password. Open it in Office, remove the password and save it, then try again."),
@@ -91,19 +95,41 @@ async def compress_pdf(
     return await receive(request, "compress", options, lambda start: b"%PDF-" in start)
 
 
+OFFICE = {
+    "word": ("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"),
+    "excel": ("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+    "powerpoint": ("pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation"),
+}
+TYPES = {"pdf": "application/pdf"} | dict(OFFICE.values())
+
+
+@app.post("/v1/jobs/pdf-to-{kind}", status_code=202)
+async def pdf_to_office(
+    request: Request,
+    kind: Literal["word", "excel", "powerpoint"],
+    pages: Annotated[str, Query(max_length=2000, pattern=r"^(\d{1,5}(-\d{1,5})?(,\d{1,5}(-\d{1,5})?)*)?$")] = "",
+    text: bool = False,
+    sheets: Literal["one", "pages"] = "one",
+):
+    """The request body is the PDF. `pages` is a list such as "1-3,7", or empty for all. Only for Excel: `text` also
+    takes what isn't in a table, and `sheets` says whether each page gets a sheet of its own."""
+    options = {"kind": kind, "pages": pages, "tables_only": not text, "one_sheet": sheets == "one"}
+    return await receive(request, "from_pdf", options, lambda start: b"%PDF-" in start, OFFICE[kind][0])
+
+
 @app.post("/v1/jobs/{tool}", status_code=202)
 async def office_to_pdf(request: Request, tool: Literal["word-to-pdf", "excel-to-pdf", "powerpoint-to-pdf"], fit: bool = False):
     """The request body is the Office file. `fit` makes all columns of an Excel sheet fit on the page."""
     return await receive(request, "office", {"kind": tool, "fit": fit and tool == "excel-to-pdf"}, lambda start: start.startswith((b"PK\x03\x04", OLD_FORMAT)))
 
 
-async def receive(request: Request, program: str, options: dict, right_type):
+async def receive(request: Request, program: str, options: dict, right_type, ending="pdf"):
     """Stores the upload and queues the work."""
     jobs: Jobs = request.app.state.jobs
     most = settings.MAX_MB * 1024**2
     if int(request.headers.get("content-length") or 0) > most:
         raise Problem("file_too_large")
-    job = jobs.open(request.client.host if request.client else "", program, options)
+    job = jobs.open(request.client.host if request.client else "", program, options, ending)
     try:
         size, start = 0, b""
         async with asyncio.timeout(settings.UPLOAD_SECONDS):
@@ -140,9 +166,19 @@ async def status(request: Request, job: Owned):
 
 @app.get("/v1/jobs/{id}/result")
 async def result(job: Owned):
-    if job.state != "done" or not job.output.exists():
+    return send(job, job.output)
+
+
+@app.get("/v1/jobs/{id}/preview")
+async def preview(job: Owned):
+    """How the new Office file looks, as a PDF."""
+    return send(job, job.preview)
+
+
+def send(job: Job, file):
+    if job.state != "done" or not file.exists():
         raise Problem("not_found")
-    return FileResponse(job.output, media_type="application/pdf", filename="result.pdf", headers={"Cache-Control": "no-store"})
+    return FileResponse(file, media_type=TYPES[file.suffix[1:]], filename=f"result{file.suffix}", headers={"Cache-Control": "no-store"})
 
 
 @app.delete("/v1/jobs/{id}", status_code=204)

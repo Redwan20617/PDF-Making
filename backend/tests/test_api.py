@@ -75,6 +75,26 @@ def test_office_files_become_pdfs(client, tmp_path):
     assert start(client, b"PK\x03\x04", expect=400, tool="word-to-excel")["error"]["code"] == "invalid_options"
 
 
+def test_pdfs_become_office_files(client, tmp_path):
+    data = office_samples.report(tmp_path).read_bytes()
+    for kind, ending in (("word", "docx"), ("excel", "xlsx"), ("powerpoint", "pptx")):
+        url, headers = start(client, data, "?pages=1,3&text=true&sheets=pages", tool=f"pdf-to-{kind}")
+        job = finish(client, url, headers)
+        assert job["state"] == "done" and job["result"]["pages"] == 2, job
+        assert sorted(path.name for path in folders()[0].iterdir()) == [f"output.{ending}", "preview.pdf"]
+        answer = client.get(f"{url}/result", headers=headers)
+        assert answer.content.startswith(b"PK") and len(answer.content) == job["result"]["size"]
+        assert "openxmlformats" in answer.headers["content-type"] and f"result.{ending}" in answer.headers["content-disposition"]
+        preview = client.get(f"{url}/preview", headers=headers)
+        assert preview.content.startswith(b"%PDF-") and preview.headers["content-type"] == "application/pdf" and preview.headers["cache-control"] == "no-store"
+        assert client.get(f"{url}/preview").status_code == client.get(f"{url}/preview", headers={"Authorization": "Bearer wrong"}).status_code == 404
+        client.delete(url, headers=headers)
+    assert folders() == []
+    assert start(client, b"PK\x03\x04", expect=415, tool="pdf-to-word")["error"]["code"] == "unsupported_file"
+    for query in ("?pages=a", "?pages=1;2", "?pages=-2", "?sheets=many", f"?pages={'1,' * 2000}1"):
+        assert start(client, data, query, expect=400, tool="pdf-to-word")["error"]["code"] == "invalid_options"
+
+
 def test_cancelling_stops_libreoffice_too(client, tmp_path):
     running = lambda: subprocess.run(["pgrep", "-f", f"soffice.bin.*{settings.DATA_DIR}"], capture_output=True, text=True).stdout.split()
     url, headers = start(client, office_samples.word(tmp_path / "long.docx", pages=300).read_bytes(), tool="word-to-pdf")

@@ -3,10 +3,22 @@ import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 
-type Props = { before: Blob; after: Blob; pages: number; start: number };
+type Props = {
+  title?: string;
+  /** Leave out to look at only the new version. */
+  before?: Blob;
+  after: Blob;
+  pages: number;
+  start?: number;
+  /** Which page of `before` belongs to a page of `after`. The same one when left out. */
+  match?: (page: number) => number;
+  /** What the new version is called: under the slider, and to people who can't see it. */
+  name?: string;
+  alt?: string;
+};
 
-/** The same page from two versions of a PDF, with a slider that moves the border between them. */
-export function Comparison({ before, after, pages, start }: Props) {
+/** The same page from two versions of a document, with a slider that moves the border between them. */
+export function Comparison({ title = "Compare the quality", before, after, pages, start = 0, match = (page) => page, name = "Compressed", alt = "the new PDF" }: Props) {
   const [page, setPage] = useState(start);
   const [drawn, setDrawn] = useState<{ page: number; pictures?: string[] }>();
   const [split, setSplit] = useState(50);
@@ -17,23 +29,24 @@ export function Comparison({ before, after, pages, start }: Props) {
     if (view.current) view.current.scrollLeft = (view.current.scrollWidth - view.current.clientWidth) / 2;
   }, [zoomed]);
 
+  const original = match(page);
   useEffect(() => {
     let current = true;
-    void drawBoth(before, after, page).then(
+    void draw([...(before ? [{ file: before, page: original }] : []), { file: after, page }]).then(
       (pictures) => current && setDrawn({ page, pictures }),
       () => current && setDrawn({ page }),
     );
     return () => {
       current = false;
     };
-  }, [before, after, page]);
+  }, [before, after, page, original]);
 
   const pictures = drawn?.pictures;
-  if (drawn && !pictures) return <p>The comparison couldn&apos;t be drawn. You can still download the file.</p>;
+  if (drawn && !pictures) return <p>The pages couldn&apos;t be drawn. You can still download the file.</p>;
   return (
-    <section aria-label="Compare the quality" className="grid w-full gap-3 border-t border-line pt-5 text-sm">
+    <section aria-label={title} className="grid w-full gap-3 border-t border-line pt-5 text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium text-ink">Compare the quality</h2>
+        <h2 className="text-base font-medium text-ink">{title}</h2>
         <div className="flex items-center">
           {pages > 1 && (
             <>
@@ -53,31 +66,38 @@ export function Comparison({ before, after, pages, start }: Props) {
           </Button>
         </div>
       </div>
-      <div ref={view} tabIndex={0} role="group" aria-label="Page, before and after" className="h-[28rem] overflow-auto rounded-control border border-line bg-canvas">
+      <div ref={view} tabIndex={0} role="group" aria-label={before ? "Page, before and after" : "Page"} className="h-[28rem] overflow-auto rounded-control border border-line bg-canvas">
         {pictures && (
           <div className={`relative mx-auto ${zoomed ? "w-[250%]" : "w-full"} ${drawn.page === page ? "" : "opacity-50"}`}>
-            <img src={pictures[0]} alt={`Page ${drawn.page + 1} of your original`} className="w-full" />
-            <img src={pictures[1]} alt={`Page ${drawn.page + 1} of the new PDF`} className="absolute inset-0 size-full" style={{ clipPath: `inset(0 0 0 ${split}%)` }} />
-            <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-brand-600" style={{ left: `${split}%` }} />
+            {before && <img src={pictures[0]} alt={`Page ${match(drawn.page) + 1} of your original`} className="w-full" />}
+            <img
+              src={pictures.at(-1)}
+              alt={`Page ${drawn.page + 1} of ${alt}`}
+              className={before ? "absolute inset-0 size-full object-contain" : "w-full"}
+              style={before && { clipPath: `inset(0 0 0 ${split}%)` }}
+            />
+            {before && <span className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-brand-600" style={{ left: `${split}%` }} />}
           </div>
         )}
       </div>
-      <label className="grid gap-1">
-        <span className="flex justify-between">
-          <span>Original</span>
-          <span className="sr-only">Move the border between the two versions</span>
-          <span>Compressed</span>
-        </span>
-        <input type="range" min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} className="h-11 w-full accent-brand-600" />
-      </label>
+      {before && (
+        <label className="grid gap-1">
+          <span className="flex justify-between">
+            <span>Original</span>
+            <span className="sr-only">Move the border between the two versions</span>
+            <span>{name}</span>
+          </span>
+          <input type="range" min={0} max={100} value={split} onChange={(event) => setSplit(Number(event.target.value))} className="h-11 w-full accent-brand-600" />
+        </label>
+      )}
     </section>
   );
 }
 
-async function drawBoth(before: Blob, after: Blob, page: number) {
+async function draw(wanted: { file: Blob; page: number }[]) {
   const { openForDrawing, drawPage } = await import("@/lib/pdf/preview");
   const pictures: string[] = [];
-  for (const file of [before, after]) {
+  for (const { file, page } of wanted) {
     const { doc, close } = await openForDrawing(file);
     try {
       pictures.push((await drawPage(doc, page, (width) => 1600 / width)).toDataURL());
