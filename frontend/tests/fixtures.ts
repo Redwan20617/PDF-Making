@@ -3,12 +3,14 @@ import { inflateSync } from "node:zlib";
 import { PDFDocument, PDFName, PDFRawStream } from "@cantoo/pdf-lib";
 import { expect, test as base, type Locator, type Page } from "@playwright/test";
 
-/** Every test fails if the page contacts another server or sends anything to its own. */
-export const test = base.extend({
-  page: async ({ page }, use) => {
+/** Every test fails if the page contacts another server, or sends anything to its own without `test.use({ uploads: true })`. */
+export const test = base.extend<{ uploads: boolean }>({
+  uploads: [false, { option: true }],
+  page: async ({ page, uploads }, use) => {
     const sent: string[] = [];
     page.on("request", (request) => {
       const local = /^(blob|data):/.test(request.url()) || new URL(request.url()).host === "localhost:3100";
+      if (local && uploads && new URL(request.url()).pathname.startsWith("/api/v1/jobs/")) return;
       if (!local || request.postDataBuffer() || !["GET", "HEAD"].includes(request.method())) sent.push(`${request.method()} ${request.url()}`);
     });
     await use(page);

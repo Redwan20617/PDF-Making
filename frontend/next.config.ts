@@ -17,6 +17,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Tools that need our server appear only when the site knows its address. See backend/README.md.
+  env: { SERVER_TOOLS: process.env.API_URL ? "yes" : "" },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

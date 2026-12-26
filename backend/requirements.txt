@@ -1,0 +1,5 @@
+fastapi==0.168.5
+uvicorn==0.58.0
+pikepdf==10.19.0
+pypdfium2==5.16.0
+pillow==13.0.0

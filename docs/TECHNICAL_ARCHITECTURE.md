@@ -3,9 +3,13 @@
 ## Today
 
 ```
-Browser ── static pages ── Next.js (frontend/)
-   └── PDF work happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
+Browser ── pages ───────────── Next.js (frontend/)
+   │                               │
+   │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
+   └── PDF work for 22 tools happens here: @cantoo/pdf-lib (read, write) and PDF.js (previews, page images)
 ```
+
+Compress PDF is the only tool that uses the server.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -16,7 +20,10 @@ Browser ── static pages ── Next.js (frontend/)
 | Drag and drop | `@dnd-kit/core`, `@dnd-kit/sortable` (MIT) | The browser's own drag and drop doesn't work by touch |
 | Bangla letters | Noto Sans Bengali through `@fontsource/noto-sans-bengali` (OFL-1.1) | Watermarks and page numbers look the same on every device. The licence allows commercial use |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
-| Tests | Playwright | Runs real files through the production build |
+| Server | FastAPI (MIT) on Python 3.13 | As the brief asks |
+| Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
+| Color check | pypdfium2 (BSD-3-Clause / Apache-2.0) | Draws pages before and after, the way Chrome does |
+| Tests | Playwright, pytest | Run real files through the production build and the server |
 
 ### Folders in `frontend/`
 
@@ -56,8 +63,8 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work: merge, split, rotate, images, watermark | Compression, Office conversion, OCR, AI |
-| Privacy | The file never leaves the device | Uploaded, processed, deleted on a schedule |
+| Used for | Page-level work: merge, split, rotate, images, watermark | Compression today. Office conversion, OCR and AI later |
+| Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
 
@@ -65,15 +72,41 @@ The last row matters for the business model. Anyone can bypass a limit that live
 
 **Decided on 26 December 2026:** browser tools are free and unlimited. Limits and payment apply only to tools that need a server. The numbers in `lib/limits.ts` protect the visitor's memory; they aren't plan limits.
 
-## Planned server side (starts in Phase 2 with Compress PDF)
+## The server
 
 ```
-Browser → FastAPI → checks (login, plan, file) → Redis queue → Celery worker → private storage → short-lived download link
+Browser → site → FastAPI: checks size and type → waits for a free place → compress program → result → deleted
 ```
 
-- PostgreSQL holds accounts, jobs and usage. Files live in S3-compatible storage, never in the database.
-- Workers run in isolated containers with no internet access, and with time, memory and page limits.
-- Office conversion runs LibreOffice in the background.
+| File in `backend/app/` | What it does |
+|---|---|
+| `main.py` | Addresses, upload, error messages |
+| `jobs.py` | Queue, one secret key for each job, cancelling, deleting |
+| `sandbox.py` | Limits on time, memory and output, and no network, for the program that opens the file |
+| `compress.py` | The compression itself. Runs as its own program, once for each file |
+| `settings.py` | Every limit |
+
+**This is simpler than the brief's stack, on purpose.** The brief lists Celery, Redis, PostgreSQL and S3 storage, and says to use them only where appropriate. One tool with files that live for a few minutes needs none of them, and each would cost money and care every month. The queue is in memory and the files are on the server's disk.
+
+| Add | When |
+|---|---|
+| Redis and Celery | One machine isn't enough, or a restart must not lose work |
+| S3-compatible storage | Files must outlive a job, or there's more than one machine |
+| PostgreSQL | Accounts, history or paid limits arrive (Phases 6 and 7) |
+
+The addresses the browser uses don't change when that happens.
+
+### How compression works
+
+1. Find how large each picture is drawn on the pages, in every place it's used.
+2. Shrink pictures that hold more detail than the chosen level needs, and save them as JPG. Keep the old one if the new one isn't smaller.
+3. Drop unused objects and pack the rest tightly.
+4. Draw pages from both files. If the colors differ, start again and leave the pictures alone.
+5. For a size the visitor asked for, look for the gentlest setting that fits.
+
+### Why the site passes uploads on in its own code
+
+Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB. `app/api/v1/[...path]/route.ts` sends the file on as it arrives, without keeping it in memory.
 
 ### Library licences (checked on PyPI, 26 December 2026)
 
@@ -88,4 +121,4 @@ Browser → FastAPI → checks (login, plan, file) → Redis queue → Celery wo
 | PaddleOCR, pytesseract | Apache-2.0 | Yes |
 | OCRmyPDF | MPL-2.0 | Yes, but check whether the setup calls Ghostscript |
 
-Recommended: pypdfium2 for rendering and pikepdf for structure and compression, with PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.
+In use: pypdfium2 for rendering and pikepdf for structure and compression. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.

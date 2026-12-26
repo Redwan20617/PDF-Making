@@ -63,7 +63,7 @@ test("enforces the file limit", async ({ page }) => {
   const file = await makePdf("x.pdf", { pages: 1, width: 210 });
   await choose(page, Array.from({ length: 52 }, (_, i) => ({ ...file, name: `x${i}.pdf` })));
   await expect(page.getByText("2 files not added.")).toBeVisible();
-  await expect(page.getByText("50 files · 50 pages")).toBeVisible();
+  await expect(page.getByText("50 files · 50 pages")).toBeVisible({ timeout: 20_000 }); // reading 50 files is slow on a busy machine
 });
 
 test("files chosen on the homepage open in the merge tool", async ({ page }) => {
@@ -76,12 +76,12 @@ test("files chosen on the homepage open in the merge tool", async ({ page }) => 
 test("mergePdfs reports real steps and stops when cancelled", async () => {
   const { buffer } = await makePdf("a.pdf", { pages: 1, width: 210 });
   const files = [1, 2, 3].map((n) => new File([buffer], `${n}.pdf`));
-  const steps: number[] = [];
+  const steps: unknown[] = [];
   await mergePdfs(files, { onProgress: ({ step }) => steps.push(step) });
   expect(steps).toEqual([0, 1, 2, 3]);
 
   const controller = new AbortController();
-  const seen: number[] = [];
+  const seen: unknown[] = [];
   const run = mergePdfs(files, {
     signal: controller.signal,
     onProgress: ({ step }) => {

@@ -1,0 +1,25 @@
+# The whole site: `docker compose up --build`, then open http://localhost:3000.
+services:
+  site:
+    restart: unless-stopped
+    build:
+      context: frontend
+      args: { API_URL: "http://api:8000", NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}" }
+    ports: ["3000:3000"]
+    networks: [public, private]
+  api:
+    restart: unless-stopped
+    build: backend
+    networks: [private]
+    read_only: true
+    tmpfs: [/tmp]
+    volumes: [/data] # needs up to 8 GB for uploads that are being worked on
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 4g
+    pids_limit: 100
+
+networks:
+  public:
+  private:
+    internal: true # the api can't reach the internet, so a hostile PDF has nowhere to send anything

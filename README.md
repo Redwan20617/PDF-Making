@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 22 tools, all in the browser with no upload: merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 23 tools. 22 work in the browser with no upload: merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG and PNG, watermark, page numbers, protect, unlock, view and remove metadata, and inspect permissions. Compress PDF uses a small server, which deletes each file after the work. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 
@@ -16,6 +16,8 @@ npm run dev
 
 Then open http://localhost:3000.
 
+Compress PDF stays marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
+
 ## Check a change
 
 ```bash
@@ -23,6 +25,8 @@ npm run typecheck
 npx playwright install chromium   # first time only
 npm test                          # builds the site, then tests it on desktop and phone sizes
 ```
+
+`npm test` also starts the server, so install that first. See [backend/README.md](backend/README.md), which covers the server's own tests too.
 
 ## Settings
 
@@ -36,5 +40,5 @@ Copy `frontend/.env.example` to `frontend/.env.local`. `NEXT_PUBLIC_SITE_URL` mu
 | [DEVELOPMENT_ROADMAP](docs/DEVELOPMENT_ROADMAP.md) | Phases and the tools in each |
 | [TECHNICAL_ARCHITECTURE](docs/TECHNICAL_ARCHITECTURE.md) | How it's built, and how to add a tool |
 | [DATABASE_SCHEMA](docs/DATABASE_SCHEMA.md) | Proposed tables (no database exists yet) |
-| [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) | Proposed API (no API exists yet) |
+| [API_DOCUMENTATION](docs/API_DOCUMENTATION.md) | The API that Compress PDF uses, and the plan for the rest |
 | [SECURITY_CHECKLIST](docs/SECURITY_CHECKLIST.md) | Security work, done and outstanding |

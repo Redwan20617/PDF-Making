@@ -6,7 +6,7 @@ Last updated: 26 December 2026
 |---|---|
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
-| 2. Core PDF tools | 11 of the 12 priority tools done (Compress PDF is left); 22 tools live in all |
+| 2. Core PDF tools | Done. All 12 priority tools work; 23 tools live in all. Compress PDF needs hosting before the public can use it |
 | 3 to 9 | Not started |
 
 ## Phase 0: audit
@@ -59,9 +59,21 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - Both use the same page grid as Organize Pages, now in `components/tools/page-editor.tsx`. Links keep working between pages of one file, even when another file's pages sit between them.
 - **Database changes:** none. **APIs created or changed:** none.
 
+## Phase 2, part 4: Compress PDF and the first server
+
+- **Compress PDF:** Light, Balanced, Strong, your own settings, or a size you need. Shows both sizes, the percentage saved, and every page before and after, with a border to drag and a zoom.
+- It says so when a file can't get smaller, or can't reach the size asked for and stay readable. It never hands back a file that isn't smaller.
+- Only pictures are compressed. Text, links, bookmarks and forms stay as they are. If the colors of a page would change, its pictures are left alone.
+- **The server** (`backend/`): Python and FastAPI. It checks each upload, handles a few files at a time, each in its own limited program, and deletes both files after use. See `backend/README.md`.
+- **Containers:** `docker compose up --build` starts the whole site, with the server cut off from the internet.
+- **Without a server,** the site still works, and Compress PDF is marked "Soon".
+- **Database changes:** none. **APIs created:** the first four addresses, in API_DOCUMENTATION.md.
+
 ## Test results
 
-`npm test`: 91 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+`npm test`: 103 passed, 1 skipped (a mouse-only drag test, on the phone profile). Run on Chromium, desktop and phone sizes.
+
+Server tests (`pytest` in `backend/`): 20 passed.
 
 Checked separately, on a cloud machine:
 
@@ -78,6 +90,11 @@ Checked separately, on a cloud machine:
 | Mix 20 pages of 6 sample PDFs, one of them Bangla, in a shuffled order | Every page looks identical to its original, and qpdf finds no problems |
 | Arrange 605 pages from two files | Opens in 0.2 s, merges in 0.9 s, longest freeze 0.1 s |
 | Merge four files, about 196 MB in total (Phase 1) | 1.9 s, longest freeze 0.12 s |
+| Compress 7 sample PDFs at Strong, one of them Bangla | 5 got smaller: by 96%, 46%, 23%, 15% and 10%. One can't get smaller and one is damaged, and the tool says so. qpdf finds no problems |
+| Compress an 82 MB scanned book | Balanced: 18 MB in 13 s. Asked for 10 MB: 7.6 MB in 49 s |
+| 22 kinds of picture (gray, CMYK, masks, inverted and others) before and after, in PDFium and PDF.js | Colors match on every page |
+| Whole site in containers: compress the 82 MB book, then try to reach the internet from the server | Same result. The server can't get out, can't be reached from outside, and its folder is empty afterwards |
+| Refuse a 110 MB file; leave during an upload | Refused before it's stored; the part already sent is deleted |
 
 ## Known limitations
 
@@ -89,12 +106,16 @@ Checked separately, on a cloud machine:
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.
 - Changing a PDF makes its digital signatures invalid. The tool pages say so, but the tools don't detect signatures.
+- Compress PDF shrinks files that are mostly text by little. Fonts, black-and-white scans, pictures with a color list and pictures in special print colors aren't compressed yet.
+- Compressing breaks digital signatures, and may break PDF/A rules. The files haven't been tried in Adobe Acrobat.
+- Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
+- The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Not deployed anywhere.
+- Not deployed anywhere. Compress PDF needs a host that runs containers, which costs money each month.
 
 ## Decisions made
 

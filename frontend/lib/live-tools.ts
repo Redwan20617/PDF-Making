@@ -1,5 +1,5 @@
 import { formatBytes } from "./format";
-import { LIMITS } from "./limits";
+import { LIMITS, SERVER } from "./limits";
 
 export type LiveContent = {
   title: string;
@@ -38,6 +38,31 @@ const SAME = {
   a: "No. Text, links, bookmarks and form fields stay as they were. Existing digital signatures won't be valid after any change.",
 };
 const CHOOSE = "Drop your PDF on the page or choose it from your device.";
+
+/** Shown only when the site knows where our server is. */
+const COMPRESS: LiveContent = {
+  title: "Compress a PDF, and see what it does to the quality",
+  formats: "PDF",
+  limit: `One PDF, up to ${formatBytes(SERVER.uploadBytes)}`,
+  privacy: "This tool uploads your PDF to our server. It's deleted as soon as you have the result.",
+  steps: [
+    CHOOSE,
+    "Choose how much to compress it, or type the file size you need.",
+    "Compare the pages before and after. Then download the new file, or try another setting.",
+  ],
+  faqs: [
+    {
+      q: "What happens to my file on the server?",
+      a: `A program shrinks it. The upload is deleted when the work ends, and the new file as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later.`,
+    },
+    { q: "How much smaller will my PDF get?", a: "It depends on the pictures in it. Scans and photos often shrink by more than half. A file that is mostly text is usually small already, so little can be saved." },
+    { q: "Does the text get blurry?", a: "Real text stays sharp, because only pictures are compressed. In a scan the text is part of a picture, so check the comparison before you download." },
+    { q: "Can I ask for an exact size, such as 1 MB?", a: "Yes. Choose A size I need. You get the best quality that fits. If the file can't get that small and stay readable, the tool says so and gives you the smallest version it could make." },
+    { ...SAME, a: `${SAME.a} Pictures lose hidden details, such as where a photo was taken.` },
+    LOCKED,
+  ],
+  related: ["split-pdf", "merge-pdf", "remove-pdf-metadata"],
+};
 
 const arrange = (title: string, middle: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   ...onePdf,
@@ -202,6 +227,7 @@ export const LIVE: Record<string, LiveContent> = {
   "png-to-pdf": imagesToPdf("Convert PNG images to PDF, without uploading them", ["pdf-to-png", "merge-pdf", "organize-pdf-pages"]),
   "pdf-to-jpg": pdfToImages("JPG", "JPG for photos and scans, because the files are smaller. PNG for text, drawings and screenshots, because edges stay sharp.", ["pdf-to-png", "jpg-to-pdf", "extract-pdf-pages"]),
   "pdf-to-png": pdfToImages("PNG", "PNG for text, drawings and screenshots, because edges stay sharp. JPG for photos and scans, because the files are smaller.", ["pdf-to-jpg", "png-to-pdf", "extract-pdf-pages"]),
+  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS } : {}),
   "watermark-pdf": {
     ...onePdf,
     title: "Add a watermark to a PDF, in English or Bangla",

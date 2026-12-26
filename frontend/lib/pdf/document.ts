@@ -25,7 +25,8 @@ export async function openPdf(file: File, password?: string) {
   throw new PdfError("This PDF has no pages.");
 }
 
-export type WorkProgress = { step: number; steps: number; label: string };
+/** Leave out `step` when there is nothing to measure. */
+export type WorkProgress = { step?: number; steps?: number; label: string };
 export type WorkOptions = { signal?: AbortSignal; onProgress?: (progress: WorkProgress) => void };
 
 const isLocked = (bytes: Uint8Array) => PDFDocument.load(bytes, { parseSpeed: ParseSpeeds.Fast }).then(() => false, (error) => error instanceof EncryptedPDFError);

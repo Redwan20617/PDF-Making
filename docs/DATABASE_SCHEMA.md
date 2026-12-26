@@ -1,6 +1,6 @@
 # Database schema
 
-**No database exists yet.** This is the proposal for PostgreSQL, to be built with migrations when the first server tool needs it.
+**No database exists yet.** Compress PDF doesn't need one: its jobs live in the server's memory for a few minutes, and nothing about them is kept. This is the proposal for PostgreSQL, to be built with migrations when accounts arrive in Phase 6.
 
 All tables have `id uuid` and `created_at timestamptz`. Times are UTC. Money is stored as whole minor units (cents, poisha) with a currency code.
 

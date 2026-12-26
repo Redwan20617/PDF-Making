@@ -29,8 +29,8 @@ const STEPS = [
 ];
 
 const REASONS = [
-  { icon: Laptop, title: "Works on your device", text: "Every tool available today runs in your browser, so there is no upload to wait for and no copy on a server." },
-  { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and its pages are counted before you can download it." },
+  { icon: Laptop, title: "Works on your device", text: "Most tools run in your browser, so there is no upload to wait for. A tool that needs our server says so before you add a file." },
+  { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and checked before you can download it." },
   { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
   { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
   { icon: Sparkles, title: "Room to go further", text: "A full editor, forms, signatures and saved workflows are planned on the same foundation." },
@@ -48,9 +48,9 @@ const USE_CASES = [
 
 const FAQS = [
   { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
-  { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. They're there because the work happens in your device's memory. You can use the tools as often as you like.` },
-  { q: "Is my document private?", a: "Yes. No tool available today uploads your files. Some planned tools, such as OCR and AI, will need a server. Those pages will say so before you add a file." },
-  { q: "How is my file processed?", a: "Your browser reads the file, does the work on your device, and checks the result before offering the download." },
+  { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
+  { q: "Is my document private?", a: "Most tools never upload your file. A few jobs, such as compressing, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result." },
+  { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
   { q: "How good will PDF to Word and Excel be?", a: "Conversion isn't built yet. When it is, we'll describe what it keeps and what it doesn't, based on tests with real documents." },
   { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
   { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },

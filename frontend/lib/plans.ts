@@ -15,7 +15,7 @@ export const PLANS: Plan[] = [
     features: [
       "Every tool that runs in your browser, as often as you like",
       "No account needed",
-      "Daily limits only for tools that run on our servers, once they launch",
+      "Fair-use limits only for tools that run on our servers",
     ],
   },
   {

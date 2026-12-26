@@ -1,6 +1,6 @@
 "use client";
 import { Download, ExternalLink } from "lucide-react";
-import { useEffect, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
 import { Progress } from "@/components/ui/progress";
@@ -64,10 +64,10 @@ async function pictureOf(blob: Blob) {
   }
 }
 
-type ViewProps = { runner: ReturnType<typeof useJob>; title: string; backLabel: string; onStartOver?: () => void };
+type ViewProps = { runner: ReturnType<typeof useJob>; title: string; backLabel: string; onStartOver?: () => void; /** Shown under a finished result. */ children?: ReactNode };
 
 /** Shows running and finished work. While idle or failed it shows only the failure, above the tool's own controls. */
-export function JobView({ runner: { job, cancel, reset }, title, backLabel, onStartOver }: ViewProps) {
+export function JobView({ runner: { job, cancel, reset }, title, backLabel, onStartOver, children }: ViewProps) {
   if (job.state === "idle") return null;
   if (job.state === "failed") return <Notice tone="error">{job.message}</Notice>;
   if (job.state === "working") {
@@ -84,50 +84,53 @@ export function JobView({ runner: { job, cancel, reset }, title, backLabel, onSt
   const { files, archive, picture, note } = job;
   const main = archive ?? files[0];
   return (
-    <StatePanel state="success" title={title}>
-      {picture && <img src={picture} alt="First page of the new PDF" className="max-h-56 rounded border border-line" />}
-      <p className="break-all">
-        <strong className="font-medium text-ink">{main.name}</strong>
-        <br />
-        {[archive ? plural(files.length, "file") : main.detail, formatBytes(main.size)].filter(Boolean).join(" · ")}
-      </p>
-      {note && <Notice>{note}</Notice>}
-      <div className="flex flex-wrap justify-center gap-2">
-        <a href={main.url} download={main.name} className={buttonClass({ size: "lg" })}>
-          <Download className="size-5" aria-hidden />
-          {archive ? `Download all ${files.length} files (ZIP)` : main.name.endsWith(".pdf") ? "Download PDF" : "Download image"}
-        </a>
-        {!archive && (
-          <a href={main.url} target="_blank" rel="noopener" className={buttonClass({ variant: "secondary", size: "lg" })}>
-            <ExternalLink className="size-4" aria-hidden />
-            Open
+    <>
+      <StatePanel state="success" title={title}>
+        {picture && !children && <img src={picture} alt="First page of the new PDF" className="max-h-56 rounded border border-line" />}
+        <p className="break-all">
+          <strong className="font-medium text-ink">{main.name}</strong>
+          <br />
+          {[archive ? plural(files.length, "file") : main.detail, formatBytes(main.size)].filter(Boolean).join(" · ")}
+        </p>
+        {note && <Notice>{note}</Notice>}
+        <div className="flex flex-wrap justify-center gap-2">
+          <a href={main.url} download={main.name} className={buttonClass({ size: "lg" })}>
+            <Download className="size-5" aria-hidden />
+            {archive ? `Download all ${files.length} files (ZIP)` : main.name.endsWith(".pdf") ? "Download PDF" : "Download image"}
           </a>
+          {!archive && (
+            <a href={main.url} target="_blank" rel="noopener" className={buttonClass({ variant: "secondary", size: "lg" })}>
+              <ExternalLink className="size-4" aria-hidden />
+              Open
+            </a>
+          )}
+        </div>
+        {archive && (
+          <ul aria-label="Files" tabIndex={0} className="max-h-64 w-full divide-y divide-line overflow-y-auto rounded-control border border-line text-left">
+            {files.map((file) => (
+              <li key={file.name}>
+                <a href={file.url} download={file.name} className="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-brand-50">
+                  <span className="min-w-0 flex-1 break-all text-ink">{file.name}</span>
+                  <span className="shrink-0">{[file.detail, formatBytes(file.size)].filter(Boolean).join(" · ")}</span>
+                  <Download className="size-4 shrink-0" aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
         )}
-      </div>
-      {archive && (
-        <ul aria-label="Files" tabIndex={0} className="max-h-64 w-full divide-y divide-line overflow-y-auto rounded-control border border-line text-left">
-          {files.map((file) => (
-            <li key={file.name}>
-              <a href={file.url} download={file.name} className="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-brand-50">
-                <span className="min-w-0 flex-1 break-all text-ink">{file.name}</span>
-                <span className="shrink-0">{[file.detail, formatBytes(file.size)].filter(Boolean).join(" · ")}</span>
-                <Download className="size-4 shrink-0" aria-hidden />
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap justify-center">
-        <Button variant="ghost" onClick={reset}>
-          {backLabel}
-        </Button>
-        {onStartOver && (
-          <Button variant="ghost" onClick={onStartOver}>
-            Start over
+        <div className="flex flex-wrap justify-center">
+          <Button variant="ghost" onClick={reset}>
+            {backLabel}
           </Button>
-        )}
-      </div>
-    </StatePanel>
+          {onStartOver && (
+            <Button variant="ghost" onClick={onStartOver}>
+              Start over
+            </Button>
+          )}
+        </div>
+      </StatePanel>
+      {children}
+    </>
   );
 }
 

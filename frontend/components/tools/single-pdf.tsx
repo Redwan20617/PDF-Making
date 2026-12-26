@@ -33,15 +33,17 @@ type Locked = "refuse" | "ask" | "read";
 
 let nextId = 1;
 
-async function open(file: File, password?: string): Promise<Omit<OnePdf, "close">> {
-  if (file.size > LIMITS.totalBytes) throw new PdfError(`${file.name} is larger than ${formatBytes(LIMITS.totalBytes)}, the most this tool can handle.`);
+async function open(file: File, maxBytes: number, password?: string): Promise<Omit<OnePdf, "close">> {
+  if (file.size > maxBytes) throw new PdfError(`${file.name} is larger than ${formatBytes(maxBytes)}, the most this tool can handle.`);
   const [{ inspectPdf }, { openThumbnails }] = await Promise.all([import("@/lib/pdf/document"), import("@/lib/pdf/preview")]);
   const info = await inspectPdf(file, password);
   return { file, info, password, thumbnails: await openThumbnails(file, password).catch(() => undefined) };
 }
 
 /** Lets the visitor choose one PDF, checks it, and hands it to a tool. A new file starts the tool afresh. */
-export function SinglePdf({ locked = "refuse", children }: { locked?: Locked; children: (pdf: OnePdf) => ReactNode }) {
+type SingleProps = { locked?: Locked; maxBytes?: number; /** What happens to the file. */ place?: string; children: (pdf: OnePdf) => ReactNode };
+
+export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, place = "It stays on your device.", children }: SingleProps) {
   const [state, setState] = useState<State>({ step: "choose" });
   const latest = useRef(0);
   useEffect(() => () => void (latest.current = -1), []);
@@ -53,7 +55,7 @@ export function SinglePdf({ locked = "refuse", children }: { locked?: Locked; ch
     const id = (latest.current = nextId++);
     setState({ step: "reading", name: file.name });
     try {
-      const pdf = await open(file, attempt?.password);
+      const pdf = await open(file, maxBytes, attempt?.password);
       if (latest.current !== id) return pdf.thumbnails?.close();
       setState({ step: "open", id, pdf: { ...pdf, close: () => setState({ step: "choose" }) } });
     } catch (error) {
@@ -88,7 +90,7 @@ export function SinglePdf({ locked = "refuse", children }: { locked?: Locked; ch
           accept=".pdf,application/pdf"
           multiple={false}
           onFiles={choose}
-          hint={`One PDF, up to ${formatBytes(LIMITS.totalBytes)}. It stays on your device.`}
+          hint={`One PDF, up to ${formatBytes(maxBytes)}. ${place}`}
         />
       </div>
     );
