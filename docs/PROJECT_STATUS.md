@@ -30,7 +30,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 - **Files changed, mainly:** `backend/app/scan.py`, `from_scan.py`, `ocr.py` and `in_browser.py`, `frontend/scripts/python-worker.js` and `copy-assets.mjs`, `frontend/lib/pdf/to-office.ts` and `read-scan.ts`, `frontend/components/tools/scan-to-office-tool.tsx` and `scan-form.tsx`, `frontend/lib/live-tools.ts`, the privacy page, and the tests.
 - **New packages:** none. **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/scan-to-word` and `scan-to-excel` still work, but the site doesn't use them anymore.
 - **Tested:** 356 browser tests passed on phone and computer sizes, and 344 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. The server's own 118 tests passed too. OCR PDF was compared with the live version on the same 74 scans: 18,310 words right instead of 18,308, and just as fast. No automatic test covers the second reading, because only noisy scans need it, not the simple pictures that our tests draw. Nothing was opened in Microsoft Office, and nothing was tried on a real phone, or in Safari or Firefox.
-- **Not public yet.** The live site changes when this goes to the branch `main`.
+- **Live since 27 December 2026.** On the live site, all 36 browser tests of the two tools, OCR and PDF to Office passed, and all 79 pages in its sitemap open. The first scan took 10 seconds to become a Word file there, with a download of 20 MB. The next one, to Excel, took 9 seconds and downloaded almost nothing.
 
 | Checked | Result |
 |---|---|
