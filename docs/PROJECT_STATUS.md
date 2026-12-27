@@ -25,7 +25,7 @@ Last updated: 27 December 2026
 - **Files changed, mainly:** `frontend/lib/pdf/typeset.ts`, `read-page.ts`, `to-text.ts`, `frontend/lib/live-tools.ts`, `frontend/lib/tools.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/scripts/copy-assets.mjs`.
 - **New packages:** `@neslinesli93/qpdf-wasm`, `pkijs`, `asn1js`, `marked`. Free for commercial use.
 - **Tested:** 352 browser tests passed on phone and computer sizes, and 306 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before.
-- **Not public yet.** They go live when `main` is updated.
+- **Live since 27 December 2026,** with the five tools below. On the live site, 86 browser tests of the new tools passed and all 92 pages open.
 - **Database changes:** none. **APIs created or changed:** none.
 
 ### What's left
