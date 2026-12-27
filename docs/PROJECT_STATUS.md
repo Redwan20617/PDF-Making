@@ -12,9 +12,34 @@ Last updated: 27 December 2026
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-69 of 79 tools work. 60 of them run in the browser. Nine need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
+69 of 79 tools work. 62 of them run in the browser. Seven need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
 
-## Latest: 19 more tools without a server
+## Latest: Compress PDF and PDF to Word without a server
+
+Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the file isn't uploaded.
+
+- **Compress PDF:** the same choices as before: Light, Balanced, Strong, your own settings, or a size you need. It also shrinks pictures made for a printing press (CMYK) now, and packs text tighter. The limit rose from 100 to 200 MB, and there's no limit on pages.
+- **PDF to Word:** runs the same program as our server, in Python inside the browser. The first time, it fetches about 15 MB. A page takes a second or less.
+- **Different from before, in PDF to Word:** no preview of the new file, because only LibreOffice on a server can draw one. The page asks people to look through the result.
+- **It stops when words would go missing.** Some PDFs name a Chinese, Japanese or Korean font but don't hold it. In a browser, the PDF engine then leaves letters out. The tool notices this and says so.
+- **Files created:** `frontend/lib/pdf/compress.ts`, `frontend/lib/pdf/to-word.ts`, `frontend/scripts/word-worker.js`, `backend/app/pages.py` (taken out of `from_pdf.py`), `backend/app/in_browser.py`.
+- **Files changed, mainly:** `frontend/lib/jpeg.ts` (was `gray-jpeg.ts`), `frontend/lib/pdf/web.ts`, `frontend/scripts/copy-assets.mjs` and `qpdf-worker.js`, `frontend/lib/live-tools.ts`, `frontend/lib/office.ts`, `frontend/components/tools/compress-tool.tsx` and `pdf-to-office-tool.tsx`, the home and privacy pages, `frontend/Dockerfile`, `compose.yaml`, `backend/app/from_pdf.py` and `worker.py`. `frontend/lib/compress.ts` is gone.
+- **New package:** `pyodide`. Building the site also fetches five Python packages from PyPI and jsDelivr, and refuses them if their fingerprint is wrong. All free for commercial use.
+- **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/compress-pdf` and `pdf-to-word` still work, but the site doesn't use them anymore.
+- **Tested:** 360 browser tests passed on phone and computer sizes, and 334 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. Three of these ran out of time in the full run, where eight tests share one machine, and passed after they got smaller pictures or more time. The server's own 116 tests passed too. The container for the site wasn't built again, only its files and settings were checked.
+
+| Checked | Result |
+|---|---|
+| Compress, Balanced, 75 PDFs from open-source projects | 57% smaller in total. The server made them 58% smaller. That was before the browser could shrink pictures in printer inks |
+| Compress, Strong, the same 75 | 66 got smaller, from 30.6 to 10.0 MB. For the other 9 the tool says that it can't. The slowest took 4.5 s |
+| What the 66 still hold | The same pages, text, links, bookmarks, form fields, titles and attached files. Drawn by Chrome's PDF engine, no part of a page changed color much |
+| Compress a scanned book of 168 MB and 60 pages | 28 MB in 14 s |
+| PDF to Word, the same 75, compared with our server's program | In 68 files every word is the same, and only small spacing and the way pictures are stored differ. Six are scans or empty, and one lacks its Chinese font. The tool refuses these seven and says why |
+| Open those 68 in LibreOffice | All open. 67 have as many pages as the PDF, one has a page more |
+| PDF to Word, 200 dense pages with charts | 110 s, with 1.4 GB of memory at most |
+| PDF to Word, a scanned book of 60 pages | Refused after 5 s, with the advice to use OCR PDF first |
+
+## Before that: 19 more tools without a server
 
 - **Sign and check:** Sign PDF (drawn, typed or a picture, with initials and date), Flatten PDF, Extract Images, Extract Links, Detect Page Orientation, Font Inspector, Accessibility Checker.
 - **Get content out:** PDF to Markdown, HTML, EPUB, JSON and CSV, and Extract Tables to Excel or CSV.
@@ -36,7 +61,7 @@ Last updated: 27 December 2026
 | Request Signatures | Accounts, email and a server |
 | HTML to PDF, PDF to PDF/A, Validate PDF/A | More programs on our server |
 
-## Before that: five more tools without a server
+## Earlier: five more tools without a server
 
 - **Change Page Size:** A4, A3, A5, Letter, Legal or your own size in millimeters, for all pages or some. What's on the page grows or shrinks to fit, or keeps its size, which adds margins. Links, comments, form fields and bookmarks move along.
 - **Grayscale PDF:** text, drawings and pictures become gray. Text stays text. The result can be compared with the original, and pages that still have color are named.
@@ -133,7 +158,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - Only pictures are compressed. Text, links, bookmarks and forms stay as they are. If the colors of a page would change, its pictures are left alone.
 - **The server** (`backend/`): Python and FastAPI. It checks each upload, handles a few files at a time, each in its own limited program, and deletes both files after use. See `backend/README.md`.
 - **Containers:** `docker compose up --build` starts the whole site, with the server cut off from the internet.
-- **Without a server,** the site still works, and Compress PDF is marked "Soon".
+- **Without a server,** the site still works, and Compress PDF is marked "Soon". (Since 27 December 2026 it needs no server.)
 - **Database changes:** none. **APIs created:** the first four addresses, in API_DOCUMENTATION.md.
 
 ## Phase 3, part 1: Word, Excel and PowerPoint to PDF
@@ -345,9 +370,10 @@ Checked separately, on a cloud machine:
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.
 - Changing a PDF makes its digital signatures invalid. The tool pages say so, but the tools don't detect signatures.
-- Compress PDF shrinks files that are mostly text by little. Fonts, black-and-white scans, pictures with a color list and pictures in special print colors aren't compressed yet.
+- Compress PDF shrinks files that are mostly text by little. Fonts, black-and-white scans, pictures with a list of colors and pictures in special print colors aren't made smaller.
 - Compressing breaks digital signatures, and may break PDF/A rules. The files haven't been tried in Adobe Acrobat.
-- Compress PDF accepts 100 MB and 2,000 pages. The upload must finish in five minutes, which takes about 3 Mbps for the largest files.
+- **PDF to Word needs a lot of memory for long files:** up to 1.4 GB for 200 dense pages. A phone may not have that. Converting fewer pages at a time helps. It hasn't been tried on a real phone.
+- PDF to Word can't show the new file in the browser, and can't count its pages. In rare cases it has a page more than the PDF.
 - **Office to PDF isn't a perfect copy.** LibreOffice does the work, not Microsoft Office, and the results haven't been compared with Microsoft's own PDFs. Without the same fonts, lines and pages can break in other places.
 - The font warning works for DOCX, XLSX and PPTX, not for the older DOC, XLS and PPT.
 - **Office to PDF makes very large pictures smaller.** When all pictures in a file together need more memory than one job may use, the largest ones lose some sharpness, and the result says so. With 45 phone photos that hardly shows; with 200 it does when you zoom in. A few enormous pictures in an old file (DOC, XLS, PPT), one PNG of more than about 200 million pixels (100 million with transparency), or a drawing (EMF) with a picture of more than about 50 million pixels inside, can still be too much, and the tool then says so instead of leaving them out. From about 15 TIFF scans of a whole page, scans get less sharp too: 40 of them had 180 dots per inch left.
@@ -357,8 +383,8 @@ Checked separately, on a cloud machine:
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
-- In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. There's no such tool for PowerPoint.
-- PDF to Word refuses Bangla PDFs that hold only shapes, and points to Scanned PDF to Word. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
+- In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them, and need our server. Without it, OCR PDF first and then PDF to Word also works, with more to repair. There's no such tool for PowerPoint.
+- PDF to Word refuses Bangla PDFs that hold only shapes, and points to Bangla OCR. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and letters of scripts such as Hindi and Chinese are added as small pictures, which can't be searched. Rows with Arabic become one picture.
@@ -394,7 +420,7 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Only the browser tools are public. The nine server tools need a rented server, which costs money each month.
+- Only the browser tools are public. The seven server tools need a rented server, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 8 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

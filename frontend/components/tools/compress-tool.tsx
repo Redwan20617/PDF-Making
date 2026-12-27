@@ -2,10 +2,9 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
-import { compressPdf, type Compressed, type CompressOptions } from "@/lib/compress";
 import { baseName, formatBytes } from "@/lib/format";
-import { SERVER } from "@/lib/limits";
 import { readNumber } from "@/lib/pages";
+import type { Compressed, CompressOptions } from "@/lib/pdf/compress";
 import { Comparison } from "./comparison";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 import { FileBar, SinglePdf, type OnePdf } from "./single-pdf";
@@ -20,11 +19,7 @@ const LEVELS: Record<Level, { name: string; hint: string }> = {
 };
 const MB = 1024 ** 2;
 
-export const CompressTool = () => (
-  <SinglePdf maxBytes={SERVER.uploadBytes} place="It's uploaded to our server when you press Compress, and deleted as soon as you have the result.">
-    {(pdf) => <Compress pdf={pdf} />}
-  </SinglePdf>
-);
+export const CompressTool = () => <SinglePdf>{(pdf) => <Compress pdf={pdf} />}</SinglePdf>;
 
 function Compress({ pdf }: { pdf: OnePdf }) {
   const { file } = pdf;
@@ -51,10 +46,11 @@ function Compress({ pdf }: { pdf: OnePdf }) {
   const compress = () =>
     runner.run(async (options) => {
       const chosen: CompressOptions = level === "target" ? { level, target } : level === "custom" ? { level, ...number } : { level };
+      const { compressPdf } = await import("@/lib/pdf/compress");
       const done = await compressPdf(file, chosen, options);
       setResult(done);
       return {
-        outputs: [{ name: `${baseName(file.name)}-compressed.pdf`, blob: done.blob, detail: `${Math.round((1 - done.size / done.original) * 100)}% smaller than ${formatBytes(done.original)}` }],
+        outputs: [{ name: `${baseName(file.name)}-compressed.pdf`, blob: done.blob, detail: `${Math.round((1 - done.blob.size / file.size) * 100)}% smaller than ${formatBytes(file.size)}` }],
         note: done.reached === false ? `This PDF can't get down to ${formatBytes(target)} and stay readable. This is the smallest version we could make.` : undefined,
       };
     });
@@ -89,7 +85,7 @@ function Compress({ pdf }: { pdf: OnePdf }) {
       </div>
       {view}
       <ActionBar>
-        <p className="text-sm text-muted sm:self-center">Uploads your PDF to our server, then deletes it.</p>
+        <p className="text-sm text-muted sm:self-center">Only pictures lose detail. Text stays sharp.</p>
         <Button size="lg" onClick={compress} disabled={!valid}>
           Compress PDF
         </Button>

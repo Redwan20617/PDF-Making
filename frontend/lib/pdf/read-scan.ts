@@ -70,7 +70,7 @@ export async function readScan(file: File, chosen: number[], { language, again }
           if (!stored.wrong && (stored.typed ? !(stored.scan && (again || !stored.hidden)) : stored.hidden && !again)) found[step] = { page, how: "kept" };
           else {
             if (!reader) {
-              if (!done) onProgress({ label: "Getting ready. The first time, this fetches up to 6 MB" });
+              if (!done) onProgress({ label: "Getting ready. First time: up to 6 MB" });
               reader = await startReader(language, either);
               tell();
             }

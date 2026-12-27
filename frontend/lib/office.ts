@@ -19,7 +19,7 @@ export type ToOfficeOptions = {
   text: boolean;
   sheets: "one" | "pages";
 };
-/** What the server says about the new file. All page numbers are those of the PDF, counted from 1. */
+/** What's said about the new file. All page numbers are those of the PDF, counted from 1. */
 export type MadeOffice = {
   size: number;
   pages: number;
@@ -34,7 +34,10 @@ export type MadeOffice = {
   preview: number;
 };
 
-export const pdfToOffice = (tool: ToOfficeTool, file: File, { pages, text, sheets }: ToOfficeOptions, preview: boolean, work: Required<WorkOptions>) =>
+/** PDF to Word runs in the browser, which can't draw the new file. */
+export type MadeWord = Omit<MadeOffice, "size" | "preview">;
+
+export const pdfToOffice = (tool: Exclude<ToOfficeTool, "pdf-to-word">, file: File, { pages, text, sheets }: ToOfficeOptions, preview: boolean, work: Required<WorkOptions>) =>
   runOnServer<MadeOffice>(`${tool}?${new URLSearchParams({ pages, text: String(text), sheets })}`, file, work, {
     describe: ({ stage, step = 0, steps }) =>
       stage === "reading" ? { step, steps, label: `Working out page ${step + 1} of ${steps}` } : { label: stage === "checking" ? "Opening the new file to check it" : stage ? "Writing the new file" : "Reading the file" },

@@ -1,5 +1,5 @@
 import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFObjectCopier, PDFObjectParser, PDFRawStream, PDFRef, PDFStream, PDFString, rectangle, setFillingGrayscaleColor, setGraphicsState, fill, type PDFObject } from "@cantoo/pdf-lib";
-import { grayJpeg, stepsOf } from "@/lib/gray-jpeg";
+import { jpegOf, stepsOf } from "@/lib/jpeg";
 import { commandsOf, readContents, rewrite, swap, unpacked, wordAt, writeContents } from "./content";
 import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
 import { addPicturePage } from "./pictures";
@@ -341,7 +341,7 @@ async function ask(from: PDFDocument, { shades, pictures }: Asked, { signal, onP
       if (blank && !clear) continue; // a damaged picture. The final check finds out what readers show instead
       const flat = photo ? undefined : await pack(pixels);
       known.pictures.set(key, {
-        bytes: flat ?? grayJpeg(pixels, width, height, contents[0] === 0xff ? stepsOf(contents) : undefined),
+        bytes: flat ?? jpegOf([pixels], width, height, contents[0] === 0xff ? stepsOf(contents) : undefined),
         filter: flat ? "FlateDecode" : "DCTDecode", width, height, clear: clear && (await pack(clear)),
       });
     }

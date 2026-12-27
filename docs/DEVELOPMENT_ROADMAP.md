@@ -36,7 +36,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 | Protect PDF, Unlock PDF | B | Done. Known password only |
 | Metadata Viewer, Remove Metadata, Inspect Permissions | B | Done |
 | Add Pages from Another PDF; page-level control and images in Merge | B | Done. Uses the same page grid |
-| Compress PDF | S | Done. First server tool. It can't go public until the site has hosting and a privacy policy |
+| Compress PDF | B | Done. It started on the server, and works in the browser since 27 December 2026 |
 
 ## Phase 3: conversion and editing (in progress)
 
@@ -55,7 +55,7 @@ Then the smaller ones:
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
 - **Redact, later:** finding phone numbers, email addresses and ID numbers by itself, the same box on every page, keeping bookmarks, and searchable text on redacted pages, read from the finished picture (needs OCR, Phase 4).
-- **Optimize:** Repair, Flatten and Optimize for Web are **done (B)**. Later: smaller fonts and black-and-white scans in Compress PDF (S).
+- **Optimize:** Repair, Flatten and Optimize for Web are **done (B)**. Later: smaller fonts and black-and-white scans in Compress PDF.
 - **Inspect. Mostly done (B):** page direction, fonts and accessibility. The PDF/A check needs a server.
 
 ## Phase 4: OCR and extraction

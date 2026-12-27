@@ -14,6 +14,7 @@ services:
     restart: unless-stopped
     build:
       context: frontend
+      additional_contexts: { engine: ./backend/app } # PDF to Word runs the server's program in the browser
       args: { API_URL: "http://api:8000", NEXT_PUBLIC_SITE_URL: "${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}" }
     ports: ["127.0.0.1:3000:3000"] # only for this machine: a visitor who reached it directly could invent an address
     networks: [public, private]

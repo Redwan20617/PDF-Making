@@ -33,7 +33,7 @@ export async function directionsOf(file: File, { signal, onProgress }: Required<
   }
   const scans = found.flatMap(({ unknown }, page) => (unknown ? [page] : []));
   if (!scans.length) return found;
-  onProgress({ label: "Getting ready to read scans. The first time, this fetches up to 6 MB" });
+  onProgress({ label: "Getting ready. First time: up to 6 MB" });
   const turns = await turnsOf(file, scans, (step) => onProgress({ step, steps: scans.length, label: `Reading scan ${step + 1} of ${scans.length}` }), signal);
   turns.forEach((turn, i) => turn !== undefined && (found[scans[i]] = { turn }));
   return found;

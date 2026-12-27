@@ -5,15 +5,18 @@ import { PdfError } from "./error";
 /** Its first lines say so, and how long it is. A file that was added to later is longer. */
 const isLinear = async (file: Blob) => Number((await file.slice(0, 1024).text()).match(/\/Linearized\b[^>]*\/L\s+(\d+)/)?.[1]) === file.size;
 
-function linearize(bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) {
+/** Writes a PDF again with qpdf's `options`. `check` is an option that makes it look at the result. */
+export function qpdf(bytes: Uint8Array<ArrayBuffer>, options: string[], signal?: AbortSignal, check?: string) {
   const worker = new Worker(`${BASE_PATH}/qpdf/worker.js`);
   return new Promise<Uint8Array<ArrayBuffer>>((resolve, reject) => {
     signal?.addEventListener("abort", () => reject(signal.reason));
     worker.onerror = () => reject(new Error("The program that does this couldn't start."));
     worker.onmessage = ({ data: { bytes, error } }) => (error ? reject(new Error(error)) : resolve(bytes));
-    worker.postMessage(bytes);
+    worker.postMessage({ bytes, options, check });
   }).finally(() => worker.terminate());
 }
+
+const linearize = (bytes: Uint8Array<ArrayBuffer>, signal?: AbortSignal) => qpdf(bytes, ["--linearize"], signal, "--check-linearization");
 
 /** Puts what the first page needs at the start of the file, and an index of the other pages after it, so that a browser can show pages before it has the whole file. */
 export async function forWeb(file: File, { signal, onProgress }: WorkOptions = {}) {

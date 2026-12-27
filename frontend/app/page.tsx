@@ -49,13 +49,11 @@ const USE_CASES = [
 const FAQS = [
   { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
   { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
-  { q: "Is my document private?", a: toolBySlug("compress-pdf")?.live
-      ? "Most tools never upload your file. A few jobs, such as compressing or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
+  { q: "Is my document private?", a: toolBySlug("word-to-pdf")?.live
+      ? "Most tools never upload your file. A few jobs, such as converting to and from Excel, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
       : "Yes. Every tool that works today runs in your browser, so your file is never uploaded." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
-  { q: "How good will PDF to Word and Excel be?", a: toolBySlug("pdf-to-word")?.live
-      ? "Text, headings, lists, tables, links and pictures become real Word or Excel content, and you can compare each Word page with your PDF before you download it. Scans have their own two tools, and complicated layouts need checking."
-      : "Those two need our server, which isn't switched on yet. Their pages will say what they keep and what they don't." },
+  { q: "How good is PDF to Word?", a: "Text, headings, lists, tables, links and pictures become real Word content that you can edit. Look through the result before you use it, because complicated layouts can need repair. A scan has to go through OCR PDF first." },
   { q: "What are AI credits?", a: "They'll measure use of the planned AI tools, because each request has a real cost. There are no credits to buy yet." },
   { q: "Can I subscribe?", a: "Not yet. Paid plans will open once the tools they include are ready. Nothing on this site takes a payment today." },
   { q: "Do I need an account?", a: "No. Accounts will arrive with saved files and history, and are planned as an option rather than a requirement for basic tools." },

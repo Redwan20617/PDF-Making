@@ -94,22 +94,6 @@ const toOffice = (name: string, title: string, step: string, faqs: LiveContent["
   related,
 });
 const TO_OFFICE: Record<string, LiveContent> = {
-  "pdf-to-word": toOffice(
-    "Word",
-    "Convert PDF to Word, and check it against the original",
-    "Choose the pages you need. All of them are selected at first.",
-    [
-      {
-        q: "What does the Word file keep?",
-        a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over.",
-      },
-      {
-        q: "Will it look the same as my PDF?",
-        a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking.",
-      },
-    ],
-    ["word-to-pdf", "pdf-to-excel", "compress-pdf"],
-  ),
   "pdf-to-excel": toOffice(
     "Excel",
     "Move tables from a PDF into Excel, with real numbers",
@@ -279,30 +263,6 @@ const FROM_SCAN: Record<string, LiveContent> = {
     ["ocr-pdf", "scanned-pdf-to-word", "pdf-to-excel"],
   ),
 };
-const COMPRESS: LiveContent = {
-  title: "Compress a PDF, and see what it does to the quality",
-  formats: "PDF",
-  limit: `One PDF, up to ${formatBytes(SERVER.uploadBytes)}`,
-  privacy: "This tool uploads your PDF to our server. It's deleted as soon as you have the result.",
-  steps: [
-    CHOOSE,
-    "Choose how much to compress it, or type the file size you need.",
-    "Compare the pages before and after. Then download the new file, or try another setting.",
-  ],
-  faqs: [
-    {
-      q: "What happens to my file on the server?",
-      a: `A program shrinks it. The upload is deleted when the work ends, and the new file as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later.`,
-    },
-    { q: "How much smaller will my PDF get?", a: "It depends on the pictures in it. Scans and photos often shrink by more than half. A file that is mostly text is usually small already, so little can be saved." },
-    { q: "Does the text get blurry?", a: "Real text stays sharp, because only pictures are compressed. In a scan the text is part of a picture, so check the comparison before you download." },
-    { q: "Can I ask for an exact size, such as 1 MB?", a: "Yes. Choose A size I need. You get the best quality that fits. If the file can't get that small and stay readable, the tool says so and gives you the smallest version it could make." },
-    { ...SAME, a: `${SAME.a} Pictures lose hidden details, such as where a photo was taken.` },
-    LOCKED,
-  ],
-  related: ["split-pdf", "merge-pdf", "remove-pdf-metadata"],
-};
-
 const arrange = (title: string, middle: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   ...onePdf,
   title,
@@ -481,8 +441,44 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["ocr-pdf", "pdf-to-word", "pdf-to-jpg"],
   },
+  "compress-pdf": {
+    ...onePdf,
+    title: "Compress a PDF without uploading it, and see what it does to the quality",
+    privacy,
+    steps: [
+      CHOOSE,
+      "Choose how much to compress it, or type the file size you need.",
+      "Compare the pages before and after. Then download the new file, or try another setting.",
+    ],
+    faqs: [
+      UPLOADED,
+      { q: "How much smaller will my PDF get?", a: "It depends on the pictures in it. Scans and photos often shrink by more than half. A file that is mostly text is usually small already, so little can be saved. Black-and-white scans and pictures with a list of colors, as some logos have, keep their size." },
+      { q: "Does the text get blurry?", a: "Real text stays sharp, because only pictures are compressed. In a scan the text is part of a picture, so check the comparison before you download." },
+      { q: "Can I ask for an exact size, such as 1 MB?", a: "Yes. Choose A size I need. You get the best quality that fits. If the file can't get that small and stay readable, the tool says so and gives you the smallest version it could make." },
+      { ...SAME, a: `${SAME.a} Pictures lose hidden details, such as where a photo was taken.` },
+      LOCKED,
+    ],
+    related: ["split-pdf", "merge-pdf", "remove-pdf-metadata"],
+  },
+  "pdf-to-word": {
+    title: "Convert PDF to Word without uploading it",
+    formats: "PDF",
+    limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${SERVER.convertPages} pages at a time`,
+    privacy,
+    steps: ["Drop your PDF on the page or choose it from your device. You can add several.", "Choose the pages you need. All of them are selected at first.", "Select Convert, download the Word file, and look through it next to your PDF."],
+    faqs: [
+      UPLOADED,
+      { q: "What does the Word file keep?", a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over." },
+      { q: "Will it look the same as my PDF?", a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking." },
+      { q: "Can it convert a scan?", a: "In two steps. A scan is a picture of a page, with no text in it. Open it in OCR PDF first, then use the new file here. Check the result closely: spaces, tables and columns of a scan often need repair." },
+      { q: "Does Bangla text come out right?", a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a Word file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode, because it reads how the page looks." },
+      { q: "Why does the first file take longer?", a: "Your browser first fetches the converter, about 15 MB. After that it's kept, and only your own device does the work, in about a second for each page or less." },
+      LOCKED,
+    ],
+    related: ["ocr-pdf", "pdf-to-text", "compress-pdf"],
+  },
   ...OCR,
-  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...FROM_SCAN, ...TO_OFFICE, ...FROM_OFFICE } : {}),
+  ...(process.env.SERVER_TOOLS ? { ...FROM_SCAN, ...TO_OFFICE, ...FROM_OFFICE } : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",

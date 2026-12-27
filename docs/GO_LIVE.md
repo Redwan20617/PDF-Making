@@ -5,8 +5,8 @@ There are three ways. Start with the easiest, and move on when you need more.
 | | Free, on GitHub Pages | Free, on Cloudflare | On a rented server |
 |---|---|---|---|
 | Good for | Showing the site and trying it out | A public site | Everything |
-| Tools | The 60 that work in the browser. The other 9 are marked "Soon" | The same 60 | All 69 |
-| Uploads | None | None | For those 9 tools |
+| Tools | The 62 that work in the browser. The other 7 are marked "Soon" | The same 62 | All 69 |
+| Uploads | None | None | For those 7 tools |
 | Cost | Nothing | Nothing | About €9 to €15 a month, and the address |
 | Address | `redwan20617.github.io/PDF-Making` | A free one, such as `potro.yourname.workers.dev`, or your own | Your own |
 

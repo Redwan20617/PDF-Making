@@ -1,14 +1,11 @@
 """Turns a PDF into a Word, Excel or PowerPoint file. See worker.py for how it's started.
 
-reader.py reads the letters, lines and pictures of a page, layout.py works out paragraphs, tables and columns, and
-word.py, excel.py and powerpoint.py each write their own kind of file. LibreOffice then draws the result: that shows
-that the file opens, and gives a preview to compare with the original.
+pages.py reads the pages and works out what's on them, and word.py, excel.py and powerpoint.py each write their own kind
+of file. LibreOffice then draws the result: that shows that the file opens, and gives a preview to compare with the original.
 """
 
-import re
 import subprocess
 import time
-from copy import copy
 
 import docx
 import openpyxl
@@ -17,9 +14,9 @@ import pypdfium2
 
 from . import excel, powerpoint, word
 from .compress import open_pdf
-from .layout import Layout
 from .office import convert
-from .reader import Page, open_document, readable
+from .pages import lay_out, read, rare
+from .reader import open_document
 from .sandbox import watch_memory
 from .worker import Refused, choose, main, say
 
@@ -31,31 +28,6 @@ KINDS = {
 }
 READ = {"word": docx.Document, "excel": openpyxl.load_workbook, "powerpoint": pptx.Presentation}
 PREVIEW_SECONDS = 40
-
-
-def read(document, chosen):
-    """Reads the pages. Those whose text can't be used are left without any, and become pictures."""
-    pages, notes, unreadable = [], {"pictures": [], "recognized": [], "fonts": set()}, False
-    for step, number in enumerate(chosen):
-        say(stage="reading", step=step, steps=len(chosen))
-        page = Page(document, number)
-        if page.pieces and not readable(page.pieces, page.lost):
-            page.pieces, page.scanned, unreadable = [], True, True
-        if page.scanned:
-            notes["recognized" if page.pieces else "pictures"].append(number + 1)
-        notes["fonts"].update(page.replaced)
-        pages.append(page)
-    if not any(page.pieces for page in pages):
-        raise Refused("unreadable_text" if unreadable else "no_text")
-    return pages, notes
-
-
-def lay_out(pages, words, kind):
-    """`words` are the words of each page. They're copied, because writing a file changes them."""
-    for page, pieces in zip(pages, words):
-        page.pieces = [copy(piece) for piece in pieces]
-    running, taken = (None, {}) if kind == "powerpoint" else word.running_text(pages)
-    return [Layout.picture(page) if page.scanned and not page.pieces else Layout(page, taken.get(n, ()), slides=kind == "powerpoint") for n, page in enumerate(pages)], running
 
 
 def from_pdf(source, output, options, max_pages, read=read, too_many="too_many_to_convert"):
@@ -101,8 +73,7 @@ def from_pdf(source, output, options, max_pages, read=read, too_many="too_many_t
                 other.replace(output)
     if drawn:
         drawn[0].replace(output.with_name("preview.pdf"))
-    fonts = sorted(name for name in notes.pop("fonts") if not re.search(r"[\d+._-]|^Adv |^Glyph Less|^[A-Z]{2,6}$", name))  # names that mean something to people
-    return notes | {"size": output.stat().st_size, "pages": len(chosen), "fonts": fonts[:10], "preview": drawn[1] if drawn else 0}
+    return notes | {"size": output.stat().st_size, "pages": len(chosen), "fonts": rare(notes["fonts"]), "preview": drawn[1] if drawn else 0}
 
 
 def draw(file, kind):

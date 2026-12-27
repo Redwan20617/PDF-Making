@@ -3,8 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { formatBytes, plural } from "@/lib/format";
-import { SERVER } from "@/lib/limits";
-import { isBijoy, pdfToOffice, type MadeOffice, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
+import { LIMITS, SERVER } from "@/lib/limits";
+import { isBijoy, pdfToOffice, type MadeWord, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
 import { formatRanges } from "@/lib/pages";
 import type { PdfInfo } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
@@ -21,25 +21,27 @@ const TYPES: Record<ToOfficeTool, { name: string; ending: string; unit: string }
 };
 const MOST = SERVER.convertPages;
 
-const PDFS: Kind<PdfInfo> = {
+const pdfs = (most: number, place?: string): Kind<PdfInfo> => ({
   name: "PDFs",
   accept: ".pdf,application/pdf",
   matches: (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name),
   max: SERVER.officeFiles,
-  place: "They're uploaded to our server when you press Convert, and deleted as soon as you have the result.",
+  place,
   unordered: true,
   async read(file) {
-    if (file.size > SERVER.uploadBytes) throw new PdfError(`This file is larger than ${formatBytes(SERVER.uploadBytes)}, the most this tool can handle.`);
+    if (file.size > most) throw new PdfError(`This file is larger than ${formatBytes(most)}, the most this tool can handle.`);
     return (await import("@/lib/pdf/document")).inspectPdf(file);
   },
   picture: async (file) => (await import("@/lib/pdf/preview")).drawFirstPage(file),
-};
+});
+const HERE = pdfs(LIMITS.totalBytes);
+const THERE = pdfs(SERVER.uploadBytes, "They're uploaded to our server when you press Convert, and deleted as soon as you have the result.");
 
-type Made = MadeOffice & { name: string; drawing?: Blob };
+type Made = MadeWord & { preview?: number; name: string; drawing?: Blob };
 
 export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   const { name, ending, unit } = TYPES[tool];
-  const list = useFileList(PDFS);
+  const list = useFileList(tool === "pdf-to-word" ? HERE : THERE);
   const runner = useJob();
   const [options, setOptions] = useState<SheetOptions>({ text: false, sheets: "one" });
   const [typed, setTyped] = useState<Record<number, string>>({});
@@ -60,7 +62,8 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       setMade(undefined);
       const { outputs, failed } = await convertEach(items, work, ending, async (file, work, info) => {
         if (!one && info.pages > MOST) throw new PdfError(`It has more than ${MOST} pages. Convert it by itself, and choose up to ${MOST} pages at a time.`);
-        const { blob, ...result } = await pdfToOffice(tool, file, { ...options, pages: one ? formatRanges(pages).replaceAll(" ", "") : "" }, !!one, work);
+        const wanted = one ? formatRanges(pages).replaceAll(" ", "") : "";
+        const { blob, ...result } = tool === "pdf-to-word" ? await (await import("@/lib/pdf/to-word")).pdfToWord(file, wanted, work) : await pdfToOffice(tool, file, { ...options, pages: wanted }, !!one, work);
         results.push({ ...result, name: file.name });
         const from = plural(result.pages, unit);
         return { blob, detail: result.tables === undefined ? from : `${plural(result.tables, "table")} from ${from}` };
@@ -82,9 +85,9 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       {made?.drawing &&
         one &&
         (tool === "pdf-to-excel" ? (
-          <Comparison title="How the sheet looks when printed" after={made.drawing} pages={made.preview} alt="the Excel file" />
+          <Comparison title="How the sheet looks when printed" after={made.drawing} pages={made.preview!} alt="the Excel file" />
         ) : (
-          <Comparison title="Compare it with your PDF" before={one.file} after={made.drawing} pages={Math.min(made.preview, pages.length)} match={(page) => pages[page]} name={name} alt={`the ${name} file`} />
+          <Comparison title="Compare it with your PDF" before={one.file} after={made.drawing} pages={Math.min(made.preview!, pages.length)} match={(page) => pages[page]} name={name} alt={`the ${name} file`} />
         ))}
     </JobView>
   );
@@ -108,7 +111,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       {view}
       <ActionBar>
         <p className="text-sm text-muted sm:self-center" aria-live="polite">
-          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : `Uploads ${one ? "your PDF" : "your PDFs"} to our server, then deletes ${one ? "it" : "them"}.`}
+          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : tool === "pdf-to-word" ? `The work happens on your device. ${one ? "Your PDF isn't" : "Your PDFs aren't"} uploaded.` : `Uploads ${one ? "your PDF" : "your PDFs"} to our server, then deletes ${one ? "it" : "them"}.`}
         </p>
         <Button size="lg" onClick={convert} disabled={!ready || (!!one && !pages.length) || tooMany}>
           {!ready && !broken ? "Reading files" : one ? `Convert to ${name}` : `Convert ${items.length} files to ${name}`}
@@ -153,10 +156,9 @@ function Notes({ tool, results, failed }: { tool: ToOfficeTool; results: Made[];
     texts: [
       pictures.length > 0 && `${list(pictures)} ${pictures.length === 1 ? "is a picture" : "are pictures"}, such as a scan, so the words there can't be edited.`,
       recognized.length > 0 && `${list(recognized)} ${recognized.length === 1 ? "is a scan" : "are scans"}. We used the text that a scanner stored in the file, so check it for reading mistakes.`,
-      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere, and in our preview, it shows the wrong letters. Bangla OCR can give you the text as Unicode.`,
+      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere it shows the wrong letters. Bangla OCR can give you the text as Unicode.`,
       !fonts.every(isBijoy) && `The PDF uses ${fonts.filter((font) => !isBijoy(font)).join(", ")}, which most computers don't have. We used similar fonts.`,
-      !preview && "The new file is too large for us to draw, so there's no preview. Open it and look through the pages.",
-      tool === "pdf-to-word" && preview > pages && `Some lines take more room in Word, so the file has ${plural(preview - pages, "more page")} than your PDF.`,
+      preview === 0 && "The new file is too large for us to draw, so there's no preview. Open it and look through the pages.",
     ].filter(Boolean),
   }));
   return (

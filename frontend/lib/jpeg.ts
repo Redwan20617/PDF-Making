@@ -1,10 +1,12 @@
-// Browsers only write JPGs with colors. This writes one with shades of gray alone, as the JPEG standard (ITU T.81) describes.
+// Browsers only write JPGs in red, green and blue. This writes one with shades of gray alone, or with the four inks of a printer, as the JPEG standard (ITU T.81) describes.
 const ZIGZAG = [
   0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20, 13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59, 52, 45,
   38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 ];
-/** How finely each part of a block is stored at quality 90: the standard's own table, divided by 5. In zigzag order, like all tables in a file. */
-const FINE = [16, 11, 12, 14, 12, 10, 16, 14, 13, 14, 18, 17, 16, 19, 24, 40, 26, 24, 22, 22, 24, 49, 35, 37, 29, 40, 58, 51, 61, 60, 57, 51, 56, 55, 64, 72, 92, 78, 64, 68, 87, 69, 55, 56, 80, 109, 81, 87, 95, 98, 103, 104, 103, 62, 77, 113, 121, 112, 100, 120, 92, 101, 103, 99].map((step) => Math.round(step / 5));
+/** How finely each part of a block is stored at quality 50: the standard's own table. In zigzag order, like all tables in a file. */
+const HALF = [16, 11, 12, 14, 12, 10, 16, 14, 13, 14, 18, 17, 16, 19, 24, 40, 26, 24, 22, 22, 24, 49, 35, 37, 29, 40, 58, 51, 61, 60, 57, 51, 56, 55, 64, 72, 92, 78, 64, 68, 87, 69, 55, 56, 80, 109, 81, 87, 95, 98, 103, 104, 103, 62, 77, 113, 121, 112, 100, 120, 92, 101, 103, 99];
+/** The same for any quality from 1 to 99, with the sums that most programs use. */
+export const stepsAt = (quality: number) => HALF.map((step) => Math.min(255, Math.max(1, Math.floor((step * (quality < 50 ? 5000 / quality : 200 - 2 * quality) + 50) / 100))));
 
 const run = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 /** The standard's code tables: how many codes there are of each length, from 1 bit up, and what they stand for. */
@@ -39,9 +41,9 @@ export function stepsOf(jpeg: Uint8Array) {
   }
 }
 
-/** `pixels` has one byte for each point, 0 for black. */
-export function grayJpeg(pixels: Uint8Array, width: number, height: number, steps = FINE) {
-  let out = new Uint8Array(4096 + (pixels.length >> 2));
+/** `planes`: one for gray, or four for inks. Each has one byte for each point of the picture. */
+export function jpegOf(planes: Uint8Array[], width: number, height: number, steps = stepsAt(90)) {
+  let out = new Uint8Array(4096 + (width * height * planes.length >> 2));
   let size = 0;
   const put = (...bytes: number[]) => {
     if (size + bytes.length > out.length) {
@@ -53,11 +55,11 @@ export function grayJpeg(pixels: Uint8Array, width: number, height: number, step
   };
   const part = (marker: number, bytes: number[]) => put(0xff, marker, (bytes.length + 2) >> 8, (bytes.length + 2) & 255, ...bytes);
   put(0xff, 0xd8);
-  part(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]); // JFIF
+  if (planes.length === 1) part(0xe0, [0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]); // JFIF, which has no inks
   part(0xdb, [0, ...steps]);
-  part(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0]);
+  part(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, planes.length, ...planes.flatMap((_, i) => [i + 1, 0x11, 0])]);
   part(0xc4, [0, ...DC.counts, ...DC.values, 0x10, ...AC.counts, ...AC.values]);
-  part(0xda, [1, 1, 0, 0, 63, 0]);
+  part(0xda, [planes.length, ...planes.flatMap((_, i) => [i + 1, 0]), 0, 63, 0]);
 
   const [dc, ac] = [codesOf(DC), codesOf(AC)];
   let [bits, held] = [0, 0];
@@ -77,9 +79,9 @@ export function grayJpeg(pixels: Uint8Array, width: number, height: number, step
   };
 
   const [half, block] = [new Float32Array(64), new Int32Array(64)];
-  let last = 0;
+  const last = planes.map(() => 0);
   for (let top = 0; top < height; top += 8) {
-    for (let left = 0; left < width; left += 8) {
+    for (let left = 0; left < width; left += 8) for (const [plane, pixels] of planes.entries()) {
       for (let y = 0; y < 8; y++) {
         const row = Math.min(top + y, height - 1) * width;
         for (let u = 0; u < 8; u++) {
@@ -96,8 +98,8 @@ export function grayJpeg(pixels: Uint8Array, width: number, height: number, step
         block[i] = Math.round(sum / steps[i]);
         if (block[i]) end = i;
       }
-      writeNumber(dc, 0, block[0] - last);
-      last = block[0];
+      writeNumber(dc, 0, block[0] - last[plane]);
+      last[plane] = block[0];
       let zeros = 0;
       for (let i = 1; i <= end; i++) {
         if (!block[i]) zeros++;

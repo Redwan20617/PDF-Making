@@ -2,7 +2,7 @@ import { cmyk, degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, P
 import { unzipSync } from "fflate";
 import type { Page } from "@playwright/test";
 import { insert, move, shift, without, type Bookmark } from "@/lib/bookmarks";
-import { grayJpeg, stepsOf } from "@/lib/gray-jpeg";
+import { jpegOf, stepsOf } from "@/lib/jpeg";
 import { addressOf, readable } from "@/lib/links";
 import { emptyMargins, pulled } from "@/lib/margins";
 import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, sheet, test, wholePage } from "./fixtures";
@@ -139,7 +139,7 @@ test("text, drawings and pictures become gray, and the text stays text", async (
 
 test("a gray JPG keeps its shades", () => {
   const [width, height] = [37, 21]; // not whole blocks of 8
-  const jpeg = Buffer.from(grayJpeg(Uint8Array.from({ length: width * height }, (_, i) => (i % width) * 6), width, height));
+  const jpeg = Buffer.from(jpegOf([Uint8Array.from({ length: width * height }, (_, i) => (i % width) * 6)], width, height));
   expect([...jpeg.subarray(0, 2), ...jpeg.subarray(-2)]).toEqual([0xff, 0xd8, 0xff, 0xd9]);
   const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
   expect([jpeg.readUInt16BE(frame + 5), jpeg.readUInt16BE(frame + 7), jpeg[frame + 9]]).toEqual([height, width, 1]); // one channel

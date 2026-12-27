@@ -1,6 +1,6 @@
 # Security checklist
 
-Nine tools send files to a server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and Scanned PDF to Word and Excel. OCR PDF, Bangla OCR and Image to Text read on the visitor's device, with a program and language data from our own address. There are no accounts. Each item must be done before the feature that needs it opens.
+Seven tools send files to a server: Word, Excel and PowerPoint to PDF, PDF to Excel and PowerPoint, and Scanned PDF to Word and Excel. OCR PDF, Bangla OCR, Image to Text, Compress PDF and PDF to Word work on the visitor's device, with programs and data from our own address. The Python packages for PDF to Word are fetched from PyPI and jsDelivr when the site is built, and refused if their fingerprint isn't the one in our code. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 

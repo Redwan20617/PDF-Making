@@ -14,8 +14,8 @@ async function run(bytes, ...options) {
 
 onmessage = async ({ data }) => {
   try {
-    const bytes = (await run(data, "--linearize", "/in.pdf", "/out.pdf")).FS.readFile("/out.pdf");
-    await run(bytes, "--check-linearization", "/in.pdf");
+    const bytes = (await run(data.bytes, ...data.options, "/in.pdf", "/out.pdf")).FS.readFile("/out.pdf");
+    if (data.check) await run(bytes, data.check, "/in.pdf");
     postMessage({ bytes }, [bytes.buffer]);
   } catch (error) {
     postMessage({ error: String(error) });

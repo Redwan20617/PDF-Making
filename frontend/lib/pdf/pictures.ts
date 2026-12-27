@@ -9,7 +9,7 @@ const numberIn = (dict: PDFDict, key: string) => {
   const value = dict.lookup(name(key));
   return value instanceof PDFNumber ? value.asNumber() : 0;
 };
-const sizeOf = (dict: PDFDict) => [numberIn(dict, "Width"), numberIn(dict, "Height")] as const;
+export const sizeOf = (dict: PDFDict) => [numberIn(dict, "Width"), numberIn(dict, "Height")] as const;
 
 /** Adds a page as large as a picture, with only that picture on it. A reader can then draw it, however it's stored. */
 export function addPicturePage(doc: PDFDocument, copier: PDFObjectCopier, dict: PDFDict, contents: Uint8Array) {
@@ -49,7 +49,7 @@ function picturesOn(page: PDFPage) {
 }
 
 /** How a picture is packed, when it's packed in one way only. */
-function packing(dict: PDFDict) {
+export function packing(dict: PDFDict) {
   const filter = dict.lookup(name("Filter"));
   const only = filter instanceof PDFArray ? (filter.size() === 1 ? filter.lookup(0) : undefined) : filter;
   return only instanceof PDFName ? only.decodeText() : "";

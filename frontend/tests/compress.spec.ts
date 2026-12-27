@@ -1,9 +1,8 @@
 import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
-import { PDFDocument } from "@cantoo/pdf-lib";
-import { act, choose, deleted, download, expect, makePdf, pageTexts, test } from "./fixtures";
-
-test.use({ uploads: true });
+import { PDFDict, PDFDocument, PDFName, PDFRawStream } from "@cantoo/pdf-lib";
+import { jpegOf } from "@/lib/jpeg";
+import { act, choose, download, expect, makePdf, pageTexts, test } from "./fixtures";
 
 /** Two pages with text, and a photo-like picture that has far more detail than the page needs. `fixed` bytes can't be made smaller. */
 async function scan(page: Page, fixed = 0) {
@@ -25,15 +24,12 @@ async function scan(page: Page, fixed = 0) {
   return { name: "scan.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
 }
 
-test("a PDF gets smaller, can be compared, and is deleted from the server", async ({ page }) => {
+test("a PDF gets smaller and can be compared", async ({ page }) => {
   await page.goto("/tools/compress-pdf");
-  await expect(page.getByText("It's uploaded to our server when you press Compress")).toBeVisible();
   const file = await scan(page);
   await choose(page, file);
-  const gone = deleted(page);
   await act(page, "Compress PDF");
   await expect(page.getByText("Your smaller PDF is ready")).toBeVisible({ timeout: 20_000 });
-  await gone;
 
   await expect(page.getByText("Page 2 of 2")).toBeVisible(); // the page with the picture comes first
   await expect(page.getByAltText("Page 2 of the new PDF")).toBeVisible();
@@ -77,44 +73,95 @@ test("custom settings are checked and used", async ({ page }) => {
   expect((await download(page, "Download PDF")).bytes.length).toBeLessThan(100_000);
 });
 
-test("cancelling deletes the file from the server", async ({ page }) => {
+/** One picture of each kind, on a page of its own. Each has 1200 x 900 points, for a place where 625 x 469 are enough. */
+async function kinds() {
+  const [width, height] = [1200, 900];
+  const plane = (from: number) => Uint8Array.from({ length: width * height }, (_, i) => from + (i % width) / 20 + Math.random() * 40);
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const dict = { Type: "XObject", Subtype: "Image", Width: width, Height: height, BitsPerComponent: 8 };
+  const picture = (bytes: Uint8Array, more: Record<string, unknown>) => context.register(context.stream(bytes, { ...dict, ...more } as Parameters<typeof context.stream>[1]));
+  const [cyan, magenta, yellow, black] = [plane(10), plane(150), plane(60), plane(0)];
+  const mixed = Uint8Array.from({ length: width * height * 3 }, (_, i) => [cyan, magenta, yellow][i % 3][Math.floor(i / 3)]);
+  const edges = context.register(context.flateStream(plane(120), { ...dict, ColorSpace: "DeviceGray" }));
+  const pictures = {
+    gray: picture(jpegOf([plane(90)], width, height), { ColorSpace: "DeviceGray", Filter: "DCTDecode" }),
+    inks: picture(jpegOf([cyan, magenta, yellow, black], width, height), { ColorSpace: "DeviceCMYK", Filter: "DCTDecode" }),
+    "inverted inks": picture(jpegOf([cyan, magenta, yellow, black].map((ink) => ink.map((value) => 255 - value)), width, height), { ColorSpace: "DeviceCMYK", Filter: "DCTDecode", Decode: [1, 0, 1, 0, 1, 0, 1, 0] }),
+    "soft edges": picture(mixed, { ColorSpace: "DeviceRGB", SMask: edges }),
+    "exact colors": picture(mixed, { ColorSpace: "DeviceRGB", Mask: [0, 1, 0, 1, 0, 1] }),
+  };
+  for (const ref of Object.values(pictures)) {
+    const page = doc.addPage([400, 300]);
+    page.node.set(PDFName.of("Resources"), context.obj({ XObject: { P: ref } }));
+    page.node.set(PDFName.of("Contents"), context.register(context.stream("q 300 0 0 225 50 40 cm /P Do Q")));
+  }
+  return { names: Object.keys(pictures), file: { name: "kinds.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) } };
+}
+/** The picture on each page, as "width color-space", and that of its soft edges. */
+async function picturesIn(bytes: Uint8Array) {
+  const doc = await PDFDocument.load(bytes);
+  const about = ({ dict }: PDFRawStream) => `${dict.get(PDFName.of("Width"))} ${dict.get(PDFName.of("ColorSpace"))}`;
+  return doc.getPages().map((page) => {
+    const picture = page.node.Resources()!.lookup(PDFName.of("XObject"), PDFDict).lookup(PDFName.of("P")) as PDFRawStream;
+    const edges = picture.dict.lookup(PDFName.of("SMask"));
+    return [about(picture), ...(edges instanceof PDFRawStream ? [about(edges)] : [])].join(", ");
+  });
+}
+
+test("every kind of picture gets smaller and keeps its kind of color", async ({ page }) => {
   await page.goto("/tools/compress-pdf");
-  await choose(page, await scan(page));
-  await page.route("**/api/v1/jobs/*-*-*-*", (route) => (route.request().method() === "GET" ? route.fulfill({ json: { state: "running", ahead: 0, progress: { stage: "pictures", step: 0, steps: 9, attempt: 1 }, result: null, error: null } }) : route.continue()));
-  const gone = deleted(page);
+  const { names, file } = await kinds();
+  await choose(page, file);
   await act(page, "Compress PDF");
-  await expect(page.getByText("Compressing picture 1 of 9")).toBeVisible();
-  await act(page, "Cancel");
-  await gone;
-  await expect(page.getByRole("button", { name: "Compress PDF" })).toBeEnabled();
+  // If a color came out wrong, the tool's own check would have put the old pictures back, and the widths would be 1200.
+  const made = await picturesIn((await download(page, "Download PDF")).bytes);
+  expect(Object.fromEntries(names.map((name, i) => [name, made[i]]))).toEqual({
+    gray: "625 /DeviceGray",
+    inks: "625 /DeviceCMYK",
+    "inverted inks": "625 /DeviceCMYK",
+    "soft edges": "625 /DeviceRGB, 625 /DeviceGray",
+    "exact colors": "1200 /DeviceRGB",
+  });
 });
 
-test("problems on the server are explained", async ({ page }) => {
+test("a color mistake never reaches the visitor", async ({ page }) => {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (...rest) {
+      const context = this.getContext("2d")!;
+      context.fillStyle = "#0f0";
+      context.fillRect(0, 0, this.width, this.height);
+      real.apply(this, rest);
+    };
+  });
   await page.goto("/tools/compress-pdf");
+  await choose(page, await scan(page));
+  await act(page, "Compress PDF");
+  await expect(page.getByText("This setting can't make your PDF any smaller.")).toBeVisible({ timeout: 20_000 });
+});
+
+test("cancelling stops the work, and a file that can't get smaller is explained", async ({ page }) => {
+  await page.goto("/tools/compress-pdf");
+  await choose(page, (await kinds()).file);
+  await act(page, "Compress PDF");
+  await expect(page.getByText(/^Compressing picture/)).toBeVisible();
+  await act(page, "Cancel");
+  await expect(page.getByRole("button", { name: "Compress PDF" })).toBeEnabled();
+  await act(page, "Change file");
+
   const doc = await PDFDocument.create();
   doc.addPage();
   await doc.attach(new Uint8Array(randomBytes(100_000)), "fixed.bin");
   await choose(page, { name: "text.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
   await act(page, "Compress PDF");
   await expect(page.getByText("This setting can't make your PDF any smaller.")).toBeVisible({ timeout: 20_000 });
-
-  await page.route("**/api/v1/jobs/compress-pdf*", (route) => route.fulfill({ status: 503, json: { error: { code: "busy", message: "Our server is busy right now. Please try again in a minute." } } }));
-  await act(page, "Compress PDF");
-  await expect(page.getByText("Our server is busy right now.")).toBeVisible();
-  await page.route("**/api/v1/jobs/compress-pdf*", (route) => route.abort());
-  await act(page, "Compress PDF");
-  await expect(page.getByText("We couldn't reach our server.")).toBeVisible();
 });
 
-test.describe("without an upload", () => {
-  test.use({ uploads: false });
-  test("files that can't be compressed never leave the device", async ({ page }) => {
-    await page.goto("/tools/compress-pdf");
-    await choose(page, await makePdf("locked.pdf", { pages: 1, width: 210, password: "x" }));
-    await expect(page.getByText("This PDF is password-protected.")).toBeVisible();
-    await choose(page, { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\nnothing useful") });
-    await expect(page.getByText("This PDF is damaged and can't be read.")).toBeVisible();
-    await choose(page, await makePdf("fine.pdf", { pages: 1, width: 210 }));
-    await expect(page.getByRole("button", { name: "Compress PDF" })).toBeEnabled();
-  });
+test("files that can't be opened are explained", async ({ page }) => {
+  await page.goto("/tools/compress-pdf");
+  await choose(page, await makePdf("locked.pdf", { pages: 1, width: 210, password: "x" }));
+  await expect(page.getByText("This PDF is password-protected.")).toBeVisible();
+  await choose(page, { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.7\nnothing useful") });
+  await expect(page.getByText("This PDF is damaged and can't be read.")).toBeVisible();
 });
