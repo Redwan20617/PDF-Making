@@ -169,20 +169,37 @@ const FROM_OFFICE: Record<string, LiveContent> = {
     ["merge-pdf", "compress-pdf", "add-page-numbers"],
   ),
 };
+const PRINT = [
+  {
+    q: "How exact is it?",
+    a: "Clear print is read well, in Bangla and in English, also when the page is a bit crooked, sideways or in a shadow. No reader is perfect: blurry pictures, decorative letters, stamps over words and tables cause mistakes. The tool says which pages were hard to read, so that you can check those first.",
+  },
+  { q: "Can it read handwriting?", a: "No. It reads printed text only. Handwriting comes out as nonsense or not at all." },
+  { q: "What if a page has both Bangla and English?", a: "Keep the language on Bangla and English. If a document has only Bangla, choosing Only Bangla makes slightly fewer mistakes." },
+];
 const ocr = (title: string, formats: string, first: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   title,
   formats,
+  limit: `Up to ${LIMITS.scanPages} pages or pictures at a time, ${total} in total`,
+  privacy,
+  steps: [first, "Choose the language, then select Read text. A full page takes a few seconds, or longer on an older phone.", last],
+  faqs: [
+    UPLOADED,
+    ...faqs,
+    ...PRINT,
+    { q: "Why does the first page take longer?", a: "Your browser first fetches the part that reads text, up to 6 MB. Usually it keeps that for the next time. Your own file isn't sent anywhere." },
+  ],
+  related,
+});
+const scanTo = (name: string, title: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
+  title,
+  formats: "PDF, JPG, PNG",
   limit: `Up to ${SERVER.ocrPages} pages or pictures at a time, ${formatBytes(SERVER.uploadBytes)} in total`,
   privacy: "This tool uploads your file to our server. It's deleted as soon as you have the result.",
-  steps: [first, "Choose the language, then select Read text. A full page takes a few seconds.", last],
+  steps: ["Drop your scan on the page, or choose photos of the pages from your phone.", `Choose the language and the pages. A page takes a few seconds to turn into ${name}.`, last],
   faqs: [
     ...faqs,
-    {
-      q: "How exact is it?",
-      a: "Clear print is read well, in Bangla and in English, also when the page is a bit crooked, sideways or in a shadow. No reader is perfect: blurry pictures, decorative letters, stamps over words and tables cause mistakes. The tool says which pages were hard to read, so that you can check those first.",
-    },
-    { q: "Can it read handwriting?", a: "No. It reads printed text only. Handwriting comes out as nonsense or not at all." },
-    { q: "What if a page has both Bangla and English?", a: "Keep the language on Bangla and English. If a document has only Bangla, choosing Only Bangla makes slightly fewer mistakes." },
+    ...PRINT,
     {
       q: "What happens to my file on the server?",
       a: `A program reads the pages. No AI service sees your document, and it isn't used to train anything. The upload is deleted when the work ends, and the result as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. The file name is never sent.`,
@@ -190,10 +207,6 @@ const ocr = (title: string, formats: string, first: string, last: string, faqs: 
   ],
   related,
 });
-const scanTo = (name: string, title: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => {
-  const content = ocr(title, "PDF, JPG, PNG", "Drop your scan on the page, or choose photos of the pages from your phone.", last, faqs, related);
-  return { ...content, steps: [content.steps[0], `Choose the language and the pages. A page takes a few seconds to turn into ${name}.`, last] };
-};
 const SAME_LOOK = {
   q: "Does the PDF look different afterwards?",
   a: "No. The words are added invisibly over the picture of the page, so you can search, select and copy them. The pages themselves aren't changed. Existing digital signatures won't be valid after any change.",
@@ -212,7 +225,7 @@ const OCR: Record<string, LiveContent> = {
       },
       LOCKED,
     ],
-    ["scanned-pdf-to-word", "bangla-ocr", "compress-pdf"],
+    ["bangla-ocr", process.env.SERVER_TOOLS ? "scanned-pdf-to-word" : "image-to-text", "pdf-to-text"],
   ),
   "bangla-ocr": ocr(
     "Read printed Bangla from a scan or photo",
@@ -237,6 +250,8 @@ const OCR: Record<string, LiveContent> = {
     [{ q: "How do I take a good photo of a page?", a: "Lay it flat, in even light, and hold the phone straight above it so that the page fills the picture. Tap the page to focus before you take the photo." }],
     ["bangla-ocr", "ocr-pdf", "jpg-to-pdf"],
   ),
+};
+const FROM_SCAN: Record<string, LiveContent> = {
   "scanned-pdf-to-word": scanTo(
     "Word",
     "Turn a scan or photos into a Word file that you can edit",
@@ -459,14 +474,15 @@ export const LIVE: Record<string, LiveContent> = {
     faqs: [
       UPLOADED,
       { q: "Does Bangla text come out right?", a: "Yes, when the PDF was typed in Unicode, for example with Avro. PDFs in an old font such as SutonnyMJ hold other letters than they show. The result warns you about those pages." },
-      { q: "Can it read a scan or a photo?", a: `No. A scan is a picture of a page, with no text in it. ${process.env.SERVER_TOOLS ? "Use OCR PDF, which reads the picture." : "A tool that reads pictures is planned."}` },
+      { q: "Can it read a scan or a photo?", a: "No. A scan is a picture of a page, with no text in it. Use OCR PDF, which reads the picture." },
       { q: "What happens to the layout?", a: "Lines are joined into paragraphs, so the text flows when you paste it into Word or an email. Columns are read one after another, and the cells of a table row are separated by tabs. Fonts, colors and pictures are left out. A page with a complicated layout can come out in another order than you'd read it." },
       { q: "Are answers in a form included?", a: "Yes, next to their labels. Ticks in boxes are often drawings rather than text, and those are left out." },
       LOCKED,
     ],
     related: ["ocr-pdf", "pdf-to-word", "pdf-to-jpg"],
   },
-  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...OCR, ...TO_OFFICE, ...FROM_OFFICE } : {}),
+  ...OCR,
+  ...(process.env.SERVER_TOOLS ? { "compress-pdf": COMPRESS, ...FROM_SCAN, ...TO_OFFICE, ...FROM_OFFICE } : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",
@@ -591,6 +607,37 @@ export const LIVE: Record<string, LiveContent> = {
       LOCKED,
     ],
     related: ["organize-pdf-pages", "redact-pdf", "compress-pdf"],
+  },
+  "change-pdf-page-size": {
+    ...onePdf,
+    title: "Change the page size of a PDF to A4, Letter or your own size",
+    privacy,
+    steps: [CHOOSE, "Pick the new size. The preview shows the real result on the first page you change.", "Select Change size, then download the new PDF."],
+    faqs: [
+      UPLOADED,
+      { q: "Is anything cut off or stretched?", a: "Not with Grows or shrinks to fit. Everything keeps its shape, and where the new page has other proportions, two edges stay white. With Keeps its size, whatever doesn't fit on a smaller page is hidden, but not deleted from the file." },
+      { q: "Can I still select and search the text?", a: "Yes. Text stays text, and drawings stay sharp. Nothing is turned into a picture." },
+      { q: "Do links, comments and form fields still work?", a: "Yes. They move and grow with the page, and so do the places that bookmarks lead to. Existing digital signatures won't be valid after any change." },
+      { q: "Can I change only some pages?", a: "Yes. Type their numbers, for example 1-3, 5. The others stay as they are." },
+      LOCKED,
+    ],
+    related: ["crop-pdf", "grayscale-pdf", "organize-pdf-pages"],
+  },
+  "grayscale-pdf": {
+    ...onePdf,
+    title: "Make a color PDF gray, without uploading it",
+    privacy,
+    steps: [CHOOSE, "Select Make it gray. Every page is changed and then checked for color that's left.", "Compare the pages with your original, then download the new PDF."],
+    faqs: [
+      UPLOADED,
+      { q: "Does this save color ink?", a: "The file has shades of gray in place of colors. Some printers still mix gray from color ink, so also choose black and white, or grayscale, in the print window." },
+      { q: "Is the result only black and white?", a: "It has all shades of gray, so photos and charts stay readable. Two colors that are equally bright can look the same, though, for example in a chart." },
+      { q: "Can I still select and search the text?", a: "Yes. Text stays text, and links, bookmarks and form fields stay as they were. Existing digital signatures won't be valid after any change." },
+      { q: "Can I get the colors back?", a: "Not from the new file. Your original isn't changed, so keep it if you may need the colors." },
+      { q: "Do pictures lose quality?", a: "Only their color, in nearly all files. Pictures above 16 megapixels, such as scans at 600 dpi, are made a little smaller." },
+      LOCKED,
+    ],
+    related: ["change-pdf-page-size", "crop-pdf", "watermark-pdf"],
   },
   "pdf-links-and-bookmarks": {
     ...onePdf,

@@ -6,13 +6,24 @@ Last updated: 27 December 2026
 |---|---|
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
-| 2. Core PDF tools | Done. All 12 priority tools work |
+| 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
 | 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
 | 5 to 8 | Not started |
-| 9. Production readiness | Started: the 36 browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
+| 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-48 tools are live. Twelve of them need our server, and the server needs hosting before the public can use them.
+50 tools work. 41 of them run in the browser. Nine need our server, and the server needs hosting before the public can use them.
+
+## Latest: five more tools without a server
+
+- **Change Page Size:** A4, A3, A5, Letter, Legal or your own size in millimeters, for all pages or some. What's on the page grows or shrinks to fit, or keeps its size, which adds margins. Links, comments, form fields and bookmarks move along.
+- **Grayscale PDF:** text, drawings and pictures become gray. Text stays text. The result can be compared with the original, and pages that still have color are named.
+- **OCR PDF, Bangla OCR and Image to Text now read on the visitor's device.** They needed our server before. The file isn't uploaded, it costs us nothing, and it makes fewer mistakes: in 100 letters, 0.7 wrong in Bangla (1.1 on the server) and 2.1 in Bangla with English (4.4). The limit rose from 50 to 200 pages.
+- **The first time, the browser fetches 5.8 MB** to read with. A full page takes a few seconds, up to 11 when it's packed with small text. That was 3 on the server.
+- **Files created:** `frontend/lib/pdf/page-size.ts`, `grayscale.ts` and `read-scan.ts`, `frontend/lib/gray-jpeg.ts`, `frontend/lib/scan-picture.ts`, `frontend/components/tools/page-size-tool.tsx` and `grayscale-tool.tsx`.
+- **Files changed, mainly:** `frontend/lib/pdf/content.ts` (reads every drawing command, not only text), `read-page.ts`, `preview.ts`, `live-tools.ts`, `scan-form.tsx`, `ocr-tool.tsx`, `scripts/copy-assets.mjs`, and the privacy page. `frontend/lib/ocr.ts` is gone.
+- **New packages:** `tesseract.js` and its data for Bangla and English. Free for commercial use.
+- **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/ocr-pdf` still works, but the site doesn't use it anymore.
 
 ## Going live: the setups are ready
 
@@ -20,15 +31,15 @@ Last updated: 27 December 2026
 
 ### Free, on GitHub Pages
 
-- **Live since 27 December 2026,** with the 36 browser tools, at https://redwan20617.github.io/PDF-Making/. GitHub builds and publishes the site after each change to `main`.
+- **Live since 27 December 2026,** with the browser tools, at https://redwan20617.github.io/PDF-Making/. GitHub builds and publishes the site after each change to `main`.
 - **For showing and trying only.** GitHub doesn't allow online businesses there.
-- **Tested** below that address, on phone and computer sizes, with a stand-in for GitHub Pages: 208 browser tests passed. One more, on each size, ends in OCR PDF, which isn't in this version. On the live site itself, 85 browser tests passed and every link works.
+- **Tested** below that address, on phone and computer sizes, with a stand-in for GitHub Pages: 232 browser tests passed. On the first live version, 85 browser tests passed and every link worked.
 - **Files created:** `.github/workflows/pages.yml`. **Database and API changes:** none.
 
 ### Free, on Cloudflare
 
-- **The 36 browser tools, without uploads.** The other 12 stay marked "Soon". The rented server can follow later.
-- **Tested** in Cloudflare's own test program, on phone and computer sizes: 208 browser tests passed. One more, on each size, ends in OCR PDF, which isn't in this version. The full version with our server still passes all of its tests.
+- **The 41 browser tools, without uploads.** The other 9 stay marked "Soon". The rented server can follow later.
+- **Tested** in Cloudflare's own test program, on phone and computer sizes: 208 browser tests passed. That was before the five newest tools. The full version with our server still passes all of its tests.
 - **Files created:** `frontend/wrangler.jsonc`, `frontend/scripts/write-headers.mjs`. **Database and API changes:** none.
 - **Still needed:** a Cloudflare account. It hasn't run on a real one yet. Cloudflare publishes the branch `main`, so work goes there only when it's finished.
 
@@ -182,7 +193,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Shows each page next to its text,** and says which pages were hard to read, had no words, or had text already.
 - **Old Bangla fonts:** a PDF in SutonnyMJ or a similar font is read by how it looks, so its text comes out as Unicode.
 - Scans that hold text from an earlier reading can be read again. The old words are replaced.
-- 50 pages at a time. A full page takes about three seconds.
+- 50 pages at a time. A full page takes about three seconds. (Now 200 pages, on the visitor's device. See the top of this page.)
 - **Also fixed:** two editor tests sometimes failed on a busy machine, because the page was still scrolling when they took their picture. The editor itself was right.
 - **Files created:** `backend/app/ocr.py`, `backend/tests/test_ocr.py`, `frontend/lib/ocr.ts`, `frontend/components/tools/ocr-tool.tsx`, `frontend/tests/ocr.spec.ts`.
 - **Database changes:** none. **APIs created:** `POST /v1/jobs/ocr-pdf` and `GET /v1/jobs/{id}/text`. **APIs changed:** none.
@@ -216,7 +227,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 
 ## Test results
 
-`npm test`: 262 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
+`npm test`: 278 passed, 2 skipped (a mouse-only test on the phone profile, and a touch-only test on the desktop one). Run on Chromium, desktop and phone sizes.
 
 Server tests (`pytest` in `backend/`): 116 passed. Too little memory in Office to PDF was also tried 143 times on a busy machine, with good and damaged files: every answer was right.
 
@@ -274,7 +285,13 @@ Checked separately, on a cloud machine:
 | Cover every word on the first page of 75 sample PDFs, 3 Bangla PDFs and 3 turned and cropped pages | The 19 pages where the most ink touched the edge of a box, and all six others, were looked at by eye. It was table lines, colored backgrounds and logos. Letters stick out only on a scan, where the stored words don't stand exactly over the picture. The tool warns about such pages |
 | 600-page PDF in Redact | Opens in 0.9 s. Search takes 7 s, and results show as they come. Ten covered pages are saved in 5 s |
 | Merge 14 forms with another PDF: six from open-source projects, two of our own, and six that our tool filled in | Every answer still shows in PDFium. The only differences are arrows of dropdowns, lists without an answer, and borders that PDFium draws itself |
-| OCR: 26 printed pages that we made to look scanned, in six Bangla fonts and two English ones | Wrong letters in 100: Bangla 0.8, Bangla with English 3.3, English 0. Worst: 11, in the font Ani |
+| Change Page Size: all 175 pages of 75 sample PDFs, to A4 | Every page has the right size. In PDFium they look as before, only a little softer where they were scaled |
+| Grayscale: the same 75 PDFs, and a page with every kind of color in the PDF standard | 82 of 175 pages had color, and no page has any left. No text changed. Exception: small note icons, which the PDF reader draws itself. Slowest: 10 s for 14 full-page photos |
+| OCR in the browser: 26 printed pages that we made to look scanned, in six Bangla fonts and two English ones | Wrong letters in 100: Bangla 0.7, Bangla with English 2.1, English 0. Worst: 8.4, in the font Ani |
+| OCR in the browser: the server's own tests, run against the web page | All 14 that apply passed: crooked, sideways and upside-down pages, shadows, turned pages, old Bangla fonts, text from an earlier reading, blank and noisy pages |
+| OCR in the browser: the 75 sample PDFs | Pages with text were left alone, two files with pictures of text were read, and the rest had nothing that can be read. One picture book in Chinese took more than 90 s before that was clear |
+| OCR in the browser: six pages packed with small text | 46 s, two pages at a time |
+| OCR on the server: the same 26 pages | Wrong letters in 100: Bangla 0.8, Bangla with English 3.3, English 0. Worst: 11, in the font Ani |
 | OCR: read doubtful words a second time as Bangla, on the same pages | Each word that changed was wrong before, and no page got worse. With every word of three English pages doubted on purpose, one changed ("a") |
 | OCR in the container: two files of 50 full pages (30 MB each) at the same time | 156 s for both. Less than 0.5 GB of memory in total, no way to the internet, and another visitor's key gets nothing |
 | OCR: blank pages, dust, noise and patterns | No invented words |
@@ -340,12 +357,16 @@ Checked separately, on a cloud machine:
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Only the browser tools are public. The twelve server tools need a rented server, which costs money each month.
+- Only the browser tools are public. The nine server tools need a rented server, which costs money each month.
 
-- **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 11 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
+- **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 8 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.
 - A PDF in an old Bangla font keeps its old letters next to the new ones. Searching works, but copying from the PDF can still give the old letters. The text on the result page and in the text file is right. For a Word file, use Scanned PDF to Word.
 - OCR reads Bangla and English only.
+- **OCR in the browser is slower than on the server,** and an old phone needs longer still. It hasn't been tried on a real phone. Pages full of drawings or patterns can take a minute. Cancel works at any time.
+- When a page lies upside down, Chrome copies the words of its lines in the wrong order. Other readers get them right, and so does Chrome once the page is turned.
+- **Grayscale:** the small icons of notes stay yellow in some readers, because the reader draws them. Pictures stored as JPEG 2000 become JPG, so such a file can grow. Pictures above 16 megapixels get smaller.
+- **Change Page Size** can't be undone from the new file, and what doesn't fit on a smaller page is only hidden, not deleted.
 - **A scan turned into Word or Excel must be checked.** Every reading mistake of OCR is in it too. In some Bangla fonts, points and commas inside numbers go missing (৭.৮৫ became ৭৮৫), so compare every amount with the scan.
 - Scanned PDF to Word uses four common fonts for English and one for Bangla, chosen by how the letters look. Italics are lost, table lines are always black, and bold is missed where a whole page is bold. Highlighting and other pale colors behind text are kept only in tables, and technical drawings can lose parts of lines.
 - Text that runs up or down the page stays a picture or comes out wrong, and boxes to tick can become letters such as "[1".

@@ -11,7 +11,7 @@ The browser uses `/api/v1/…` on the site, which passes the request to `/v1/…
 | `POST /v1/jobs/compress-pdf` | Send a PDF and start. The request body is the file itself. Returns `202` with `{ "id": "…", "token": "…" }` |
 | `POST /v1/jobs/word-to-pdf`, `…/excel-to-pdf`, `…/powerpoint-to-pdf` | The same, with one DOCX or DOC, XLSX or XLS, PPTX or PPT file |
 | `POST /v1/jobs/pdf-to-word`, `…/pdf-to-excel`, `…/pdf-to-powerpoint` | The same, with one PDF |
-| `POST /v1/jobs/ocr-pdf` | The same, with one PDF. Used by OCR PDF, Bangla OCR and Image to Text |
+| `POST /v1/jobs/ocr-pdf` | The same, with one PDF. Not used by the site since 27 December 2026, because the browser reads scans now. Kept for the planned API |
 | `POST /v1/jobs/scan-to-word`, `…/scan-to-excel` | The same, with one PDF of scans or photos |
 | `GET /v1/jobs/{id}` | How far the work is |
 | `GET /v1/jobs/{id}/result` | The new file |

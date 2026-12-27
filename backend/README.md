@@ -27,7 +27,7 @@ python3 -m venv .venv
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these twelve tools stay marked "Soon".
+Then put `API_URL=http://localhost:8000` in `frontend/.env.local` and start the site. Without `API_URL`, these nine tools stay marked "Soon".
 
 ## Test it
 

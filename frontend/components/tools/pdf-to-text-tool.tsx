@@ -96,11 +96,10 @@ const Missing = ({ file, made: { empty, wrong } }: { file: File; made: TextRead 
   </div>
 );
 
-/** OCR reads how a page looks. It needs our server, which not every copy of the site has. */
-const ReadScan = ({ file }: { file: File }) =>
-  process.env.SERVER_TOOLS ? (
-    <Link href="/tools/ocr-pdf" onClick={() => handOff([file])} className={`${buttonClass({ variant: "secondary" })} justify-self-start`}>
-      <ScanText className="size-4" aria-hidden />
-      Read it with OCR PDF
-    </Link>
-  ) : null;
+/** OCR reads how a page looks. */
+const ReadScan = ({ file }: { file: File }) => (
+  <Link href="/tools/ocr-pdf" onClick={() => handOff([file])} className={`${buttonClass({ variant: "secondary" })} justify-self-start`}>
+    <ScanText className="size-4" aria-hidden />
+    Read it with OCR PDF
+  </Link>
+);

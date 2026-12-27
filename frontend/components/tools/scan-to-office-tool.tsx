@@ -16,6 +16,7 @@ export function ScanToOfficeTool({ tool }: { tool: FromScanTool }) {
   const name = excel ? "Excel" : "Word";
   return (
     <ScanForm
+      kind="server"
       title={`Your ${name} file is ready`}
       action={`Convert to ${name}`}
       options={() => excel && <ExcelOptions options={options} onChange={setOptions} />}

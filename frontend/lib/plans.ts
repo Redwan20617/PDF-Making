@@ -25,7 +25,7 @@ export const PLANS: Plan[] = [
     features: [
       "Larger files and higher limits for tools that run on our servers",
       "Batch processing and saved workflows",
-      "OCR and advanced conversion",
+      "Scans to Word and Excel, and advanced conversion",
       "AI chat, summaries and translation",
       "Priority processing, no ads",
     ],

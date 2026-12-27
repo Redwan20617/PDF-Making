@@ -24,3 +24,9 @@ for (const file of ["index.mjs", "harfbuzz.js", "harfbuzz.wasm", "harfbuzz-subse
   cpSync(new URL(`harfbuzzjs/dist/${file}`, modules), new URL(`harfbuzz/${file}`, to));
 }
 cpSync(new URL("harfbuzzjs/LICENSE", modules), new URL("harfbuzz/LICENSE.txt", to));
+
+// Reads the text in scans. Browsers load the first of the three that they can run.
+for (const file of ["relaxedsimd-lstm", "simd-lstm", "lstm"].map((kind) => `tesseract-core-${kind}.wasm.js`)) cpSync(new URL(`tesseract.js-core/${file}`, modules), new URL(`ocr/${file}`, to));
+for (const file of ["worker.min.js", "worker.min.js.LICENSE.txt"]) cpSync(new URL(`tesseract.js/dist/${file}`, modules), new URL(`ocr/${file}`, to));
+for (const language of ["ben", "eng"]) cpSync(new URL(`@tesseract.js-data/${language}/4.0.0_best_int/${language}.traineddata.gz`, modules), new URL(`ocr/${language}.traineddata.gz`, to));
+cpSync(new URL("tesseract.js-core/LICENSE", modules), new URL("ocr/LICENSE.txt", to)); // the same for the languages

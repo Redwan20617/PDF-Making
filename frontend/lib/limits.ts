@@ -6,6 +6,7 @@ export const LIMITS = {
   images: 100,
   splitFiles: 500,
   imagePages: 200,
+  scanPages: 200,
 };
 
 // Tools that run on our server. The server decides; these only save a visitor a wasted upload. Keep them the same as

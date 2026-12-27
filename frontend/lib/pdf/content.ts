@@ -19,10 +19,14 @@ const DELIMITER = new Set([..."()<>[]{}/%"].map((char) => char.charCodeAt(0)));
 const code = (char: string) => char.charCodeAt(0);
 const isWord = (byte: number | undefined) => byte !== undefined && !SPACE.has(byte) && !DELIMITER.has(byte);
 
-/** Finds every command that writes text in a page's contents, in order. Text inside embedded forms isn't included. */
-export function findShows(bytes: Uint8Array, context: PDFContext): Show[] {
-  const text = ({ start, end }: Span) => String.fromCharCode(...bytes.subarray(start, Math.min(end, start + 64)));
-  const parse = ({ start, end }: Span) => PDFObjectParser.forBytes(bytes.subarray(start, end), context).parseObject();
+export const wordAt = (bytes: Uint8Array, { start, end }: Span) => String.fromCharCode(...bytes.subarray(start, Math.min(end, start + 64)));
+
+/** One drawing command. `picture` is what lies between ID and EI in a picture that's stored between the commands. */
+export type Command = Span & { operator: string; operands: Span[]; picture?: Span };
+
+/** Every command in a page's contents, in order. */
+export function* commandsOf(bytes: Uint8Array): Generator<Command> {
+  const text = (span: Span) => wordAt(bytes, span);
 
   function skipSpace(at: number) {
     while (at < bytes.length && (SPACE.has(bytes[at]) || bytes[at] === code("%"))) {
@@ -63,10 +67,6 @@ export function findShows(bytes: Uint8Array, context: PDFContext): Show[] {
     return at;
   }
 
-  const shows: Show[] = [];
-  const fonts: (string | undefined)[] = [];
-  const marks: Show["actual"][] = [];
-  let font: string | undefined;
   let operands: Span[] = [];
   for (let start = skipSpace(0); start < bytes.length; start = skipSpace(start)) {
     const end = endOf(start);
@@ -76,7 +76,27 @@ export function findShows(bytes: Uint8Array, context: PDFContext): Show[] {
       operands.push(span);
       continue;
     }
-    const operator = text(span);
+    const command: Command = { start: operands[0]?.start ?? span.start, end, operator: text(span), operands };
+    if (command.operator === "BI") {
+      for (start = skipSpace(start); start < bytes.length && text({ start, end: start + 2 }) !== "ID"; start = skipSpace(endOf(start))) command.operands.push({ start, end: endOf(start) });
+      command.picture = { start: start + 3, end: endOfPicture(start + 3) - 2 };
+      start = command.end = command.picture.end + 2;
+    }
+    yield command;
+    operands = [];
+  }
+}
+
+/** Finds every command that writes text in a page's contents, in order. Text inside embedded forms isn't included. */
+export function findShows(bytes: Uint8Array, context: PDFContext): Show[] {
+  const text = (span: Span) => wordAt(bytes, span);
+  const parse = ({ start, end }: Span) => PDFObjectParser.forBytes(bytes.subarray(start, end), context).parseObject();
+
+  const shows: Show[] = [];
+  const fonts: (string | undefined)[] = [];
+  const marks: Show["actual"][] = [];
+  let font: string | undefined;
+  for (const { start, end, operator, operands } of commandsOf(bytes)) {
     const last = operands.at(-1);
     if (operator === "q") fonts.push(font);
     else if (operator === "Q") font = fonts.length ? fonts.pop() : font;
@@ -87,17 +107,13 @@ export function findShows(bytes: Uint8Array, context: PDFContext): Show[] {
       const actual = properties instanceof PDFDict ? properties.lookup(PDFName.of("ActualText")) : undefined;
       marks.push(actual instanceof PDFString || actual instanceof PDFHexString ? { ...last!, text: actual.decodeText() } : undefined);
     } else if (operator === "EMC") marks.pop();
-    else if (operator === "BI") {
-      while (start < bytes.length && text({ start, end: start + 2 }) !== "ID") start = skipSpace(endOf(start));
-      start = endOfPicture(start + 3);
-    } else if (["Tj", "TJ", "'", '"'].includes(operator) && last) {
+    else if (["Tj", "TJ", "'", '"'].includes(operator) && last) {
       const value = parse(last);
       const parts = (value instanceof PDFArray ? value.asArray() : [value]).flatMap((part) => (part instanceof PDFString || part instanceof PDFHexString ? [part.asBytes()] : []));
       const codes = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
       parts.reduce((at, part) => (codes.set(part, at), at + part.length), 0);
-      shows.push({ start: operands[0].start, end, operator, operands, codes, font, actual: marks.find(Boolean) });
+      shows.push({ start, end, operator, operands, codes, font, actual: marks.find(Boolean) });
     }
-    operands = [];
   }
   return shows;
 }
@@ -117,6 +133,11 @@ export function withoutShows(bytes: Uint8Array, context: PDFContext, gaps: Map<n
     properties.delete(PDFName.of("ActualText"));
     swaps.set(actual.start, { end: actual.end, by: encode(properties.toString()) });
   });
+  return swap(bytes, swaps);
+}
+
+/** The same commands with some parts replaced. The keys say where each part starts. */
+export function swap(bytes: Uint8Array, swaps: Map<number, { end: number; by: Uint8Array }>) {
   const parts: Uint8Array[] = [];
   let at = 0;
   for (const [start, { end, by }] of [...swaps].sort(([a], [b]) => a - b)) {
@@ -132,12 +153,24 @@ function join(parts: Uint8Array[]) {
   return result;
 }
 
+/** The commands or data of a stream, unpacked. */
+export const unpacked = (stream: PDFStream) => (stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : stream.getContents());
+
 /** A page's drawing commands as one piece. */
 export function readContents(page: PDFPage) {
   const { node, doc } = page;
   const contents = node.Contents();
   const streams = contents instanceof PDFArray ? contents.asArray().map((part) => doc.context.lookup(part)) : [contents];
-  return join(streams.flatMap((stream) => (stream instanceof PDFStream ? [stream instanceof PDFRawStream ? decodePDFRawStream(stream).decode() : stream.getContents(), Uint8Array.of(10)] : [])));
+  return join(streams.flatMap((stream) => (stream instanceof PDFStream ? [unpacked(stream), Uint8Array.of(10)] : [])));
+}
+
+/** Replaces the commands of something drawn like a small page, such as a form. */
+export function rewrite(context: PDFContext, ref: PDFRef, { dict: old }: PDFStream, bytes: Uint8Array) {
+  const dict = old.clone(context);
+  for (const key of ["Filter", "DecodeParms"]) dict.delete(PDFName.of(key));
+  const packed = context.flateStream(bytes);
+  for (const [key, value] of packed.dict.entries()) dict.set(key, value);
+  context.assign(ref, PDFRawStream.of(dict, packed.contents));
 }
 
 /** Replaces a page's drawing commands. The old ones leave the file, unless another page uses them too. */

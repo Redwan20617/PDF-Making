@@ -1,10 +1,11 @@
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString } from "@cantoo/pdf-lib";
+import { cmyk, degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFString, rgb } from "@cantoo/pdf-lib";
 import { unzipSync } from "fflate";
 import type { Page } from "@playwright/test";
 import { insert, move, shift, without, type Bookmark } from "@/lib/bookmarks";
+import { grayJpeg, stepsOf } from "@/lib/gray-jpeg";
 import { addressOf, readable } from "@/lib/links";
 import { emptyMargins, pulled } from "@/lib/margins";
-import { act, choose, contains, download, expect, makePdf, on, pageTexts, pick, sheet, test, wholePage } from "./fixtures";
+import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, sheet, test, wholePage } from "./fixtures";
 
 const asFile = (name: string, bytes: Uint8Array) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(bytes) });
 const name = PDFName.of;
@@ -35,6 +36,115 @@ async function placed(bytes: Uint8Array) {
     }),
   );
 }
+
+// ---- Page size ----
+
+test("everything moves along when turned pages get another size", async ({ page }) => {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  /** The first text, the link around it and the place it leads to, as seen on each page. */
+  const look = async (bytes: Uint8Array) => {
+    const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+    return Promise.all(
+      Array.from({ length: doc.numPages }, async (_, i) => {
+        const one = await doc.getPage(i + 1);
+        const view = one.getViewport({ scale: 1 });
+        const [item] = (await one.getTextContent()).items;
+        const [{ rect, dest }] = await one.getAnnotations();
+        const at = "transform" in item ? item.transform.slice(4) : [];
+        const points = [at, rect.slice(0, 2), rect.slice(2), dest.slice(2, 4)].map(([x, y]) => view.convertToViewportPoint(x, y));
+        return { size: [view.width, view.height], points };
+      }),
+    );
+  };
+  const doc = await PDFDocument.load((await turnedPages()).buffer);
+  for (const one of doc.getPages()) {
+    one.drawText("Here", { x: 150, y: 200, size: 10 });
+    const link = doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [145, 195, 180, 212], Border: [0, 0, 0], Dest: [one.ref, "XYZ", 150, 200, null] });
+    one.node.addAnnot(doc.context.register(link));
+  }
+  const file = asFile("turned.pdf", await doc.save());
+
+  await page.goto("/tools/change-pdf-page-size");
+  await choose(page, file);
+  await page.getByLabel("Pages to change").fill("2-4");
+  await expect(page.getByAltText("Preview of page 2")).toBeVisible();
+  await act(page, "Change size");
+  const { name, bytes } = await download(page, "Download PDF");
+  expect(name).toBe("turned-resized.pdf");
+  const [before, after] = [await look(file.buffer), await look(bytes)];
+  expect(after[0]).toEqual(before[0]);
+  const scale = 595.276 / 300; // A4 on its side is wider than these pages, so white stays on the left and right
+  for (const i of [1, 2, 3]) {
+    expect(after[i].size.map(Math.round)).toEqual([842, 595]);
+    const moved = before[i].points.map(([x, y]) => [x * scale + (841.89 - 400 * scale) / 2, y * scale]);
+    expect(after[i].points.flat().map(Math.round)).toEqual(moved.flat().map(Math.round));
+  }
+});
+
+test("your own page size can add margins without changing what's on the page", async ({ page }) => {
+  await page.goto("/tools/change-pdf-page-size");
+  await choose(page, await makePdf("small.pdf", { pages: 1, width: 300 }));
+  await page.getByLabel("New size").selectOption("Your own size");
+  const button = page.getByRole("button", { name: "Change size" });
+  await expect(button).toBeDisabled();
+  await page.getByLabel("Width (mm)").fill("5");
+  await expect(page.getByText("Enter a number from 10 to 5080.")).toBeVisible();
+  await page.getByLabel("Width (mm)").fill("২৫৪"); // ten inches
+  await page.getByLabel("Height (mm)").fill("254");
+  await page.getByLabel("What's on the page").selectOption("Keeps its size");
+  await button.click();
+  const [{ size, texts }] = await placed((await download(page, "Download PDF")).bytes);
+  expect(size).toEqual([720, 720]);
+  expect(texts[0].at).toEqual([20 + (720 - 300) / 2, 50 + (720 - 400) / 2]);
+});
+
+// ---- Grayscale ----
+
+test("text, drawings and pictures become gray, and the text stays text", async ({ page }) => {
+  await page.goto("/tools/grayscale-pdf");
+  const doc = await PDFDocument.create();
+  const colored = doc.addPage([300, 400]);
+  colored.drawRectangle({ x: 20, y: 300, width: 80, height: 80, color: rgb(0.9, 0.1, 0.1) });
+  colored.drawRectangle({ x: 110, y: 300, width: 80, height: 80, color: cmyk(1, 0.2, 0, 0) });
+  colored.drawText("Red words", { x: 20, y: 250, color: rgb(1, 0, 0) });
+  colored.drawImage(await doc.embedJpg(await makeImage(page, "image/jpeg")), { x: 20, y: 100, width: 160, height: 96 });
+  colored.drawImage(await doc.embedPng(await makeImage(page, "image/png")), { x: 20, y: 20, width: 80, height: 48 });
+  doc.addPage([300, 400]).drawText("Black words", { x: 20, y: 250 });
+  await choose(page, asFile("colors.pdf", await doc.save()));
+  await act(page, "Make it gray");
+  await expect(page.getByRole("heading", { name: "Compare the pages" })).toBeVisible();
+  const { name, bytes } = await download(page, "Download PDF");
+  expect(name).toBe("colors-gray.pdf");
+  expect(await pageTexts(bytes)).toEqual([["Red words"], ["Black words"]]);
+
+  await page.goto("/tools/pdf-to-png"); // shows the new file as a reader does
+  await choose(page, asFile("gray.pdf", bytes));
+  await page.getByLabel("Pages", { exact: true }).first().fill("1");
+  await act(page, "Convert to PNG");
+  const image = await download(page, "Download image");
+  const { most, shades } = await page.evaluate(async (data) => {
+    const picture = await createImageBitmap(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type: "image/png" }));
+    const context = new OffscreenCanvas(picture.width, picture.height).getContext("2d")!;
+    context.drawImage(picture, 0, 0);
+    const { data: colors } = context.getImageData(0, 0, picture.width, picture.height);
+    let most = 0;
+    for (let i = 0; i < colors.length; i += 4) most = Math.max(most, Math.max(colors[i], colors[i + 1], colors[i + 2]) - Math.min(colors[i], colors[i + 1], colors[i + 2]));
+    const at = (x: number, y: number) => context.getImageData((x * picture.width) / 300, ((400 - y) * picture.height) / 400, 1, 1).data[0];
+    return { most, shades: [at(60, 340), at(40, 170), at(160, 170), at(40, 120), at(160, 120), at(30, 60), at(80, 60)] };
+  }, Buffer.from(image.bytes).toString("base64"));
+  expect(most).toBe(0); // no color anywhere
+  // Red, then the red, green, blue and yellow of the JPG, then the red and green of the PNG: as light as the eye sees them.
+  for (const [i, shade] of [89, 76, 150, 29, 226, 76, 150].entries()) expect(Math.abs(shades[i] - shade), `${i}: ${shades[i]}`).toBeLessThan(5);
+});
+
+test("a gray JPG keeps its shades", () => {
+  const [width, height] = [37, 21]; // not whole blocks of 8
+  const jpeg = Buffer.from(grayJpeg(Uint8Array.from({ length: width * height }, (_, i) => (i % width) * 6), width, height));
+  expect([...jpeg.subarray(0, 2), ...jpeg.subarray(-2)]).toEqual([0xff, 0xd8, 0xff, 0xd9]);
+  const frame = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+  expect([jpeg.readUInt16BE(frame + 5), jpeg.readUInt16BE(frame + 7), jpeg[frame + 9]]).toEqual([height, width, 1]); // one channel
+  expect(stepsOf(jpeg)).toHaveLength(64);
+});
 
 // ---- Header and footer ----
 

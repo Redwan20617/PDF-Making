@@ -9,6 +9,7 @@ import { CompressTool } from "@/components/tools/compress-tool";
 import { CropTool } from "@/components/tools/crop-tool";
 import { EditorTool } from "@/components/tools/editor-tool";
 import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
+import { GrayscaleTool } from "@/components/tools/grayscale-tool";
 import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { RedactTool } from "@/components/tools/redact-tool";
@@ -19,6 +20,7 @@ import { OcrTool } from "@/components/tools/ocr-tool";
 import { OfficeToPdfTool } from "@/components/tools/office-to-pdf-tool";
 import { OrganizeTool } from "@/components/tools/organize-tool";
 import { PageNumbersTool } from "@/components/tools/page-numbers-tool";
+import { PageSizeTool } from "@/components/tools/page-size-tool";
 import { PdfToImagesTool } from "@/components/tools/pdf-to-images-tool";
 import { PdfToOfficeTool } from "@/components/tools/pdf-to-office-tool";
 import { PdfToTextTool } from "@/components/tools/pdf-to-text-tool";
@@ -75,6 +77,8 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-header-footer": <HeaderFooterTool />,
   "add-page-numbers": <PageNumbersTool />,
   "crop-pdf": <CropTool />,
+  "change-pdf-page-size": <PageSizeTool />,
+  "grayscale-pdf": <GrayscaleTool />,
   "pdf-links-and-bookmarks": <LinksTool />,
   "redact-pdf": <RedactTool />,
   "attach-files-to-pdf": <AttachTool />,

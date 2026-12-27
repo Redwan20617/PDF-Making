@@ -55,12 +55,12 @@ Then the smaller ones:
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
 - **Redact, later:** finding phone numbers, email addresses and ID numbers by itself, the same box on every page, keeping bookmarks, and searchable text on redacted pages, read from the finished picture (needs OCR, Phase 4).
-- **Optimize (S):** smaller fonts and black-and-white scans in Compress PDF, repair, flatten, grayscale, optimize for web.
+- **Optimize (S):** smaller fonts and black-and-white scans in Compress PDF, repair, flatten, optimize for web.
 - **Inspect:** page size, orientation, fonts, PDF/A check.
 
 ## Phase 4: OCR and extraction
 
-**Done (part 1):** OCR PDF, Bangla OCR and Image to Text. How they work and what we measured is in TECHNICAL_ARCHITECTURE.md.
+**Done (part 1):** OCR PDF, Bangla OCR and Image to Text, since 27 December 2026 in the browser. How they work and what we measured is in TECHNICAL_ARCHITECTURE.md.
 
 **Done (part 2):** PDF to Text, in the browser.
 

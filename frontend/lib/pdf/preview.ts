@@ -1,5 +1,5 @@
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
-import type { DocumentInitParameters } from "pdfjs-dist/types/src/display/api";
+import type { DocumentInitParameters, RenderParameters } from "pdfjs-dist/types/src/display/api";
 import { BASE_PATH } from "@/lib/site";
 
 /** Phones can't make a larger canvas, and some return an empty picture instead of an error. */
@@ -30,8 +30,8 @@ export async function openForDrawing(file: Blob, password?: string, options?: Pi
   }
 }
 
-/** Draws one page, counted from 0. `scaleFor` gets the page's size in points and returns the scale to draw at. `turn` is added to the page's own rotation. */
-export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (width: number, height: number) => number, turn = 0) {
+/** Draws one page, counted from 0. `scaleFor` gets the page's size in points and returns the scale to draw at. `turn` is added to the page's own rotation, and `more` goes to PDF.js. */
+export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (width: number, height: number) => number, turn = 0, more?: Partial<RenderParameters>) {
   const page = await doc.getPage(index + 1);
   const rotation = (page.rotate + turn) % 360;
   const { width, height } = page.getViewport({ scale: 1, rotation });
@@ -39,7 +39,8 @@ export async function drawPage(doc: PDFDocumentProxy, index: number, scaleFor: (
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(viewport.width));
   canvas.height = Math.max(1, Math.round(viewport.height));
-  await page.render({ canvas, viewport }).promise;
+  if (more?.background) canvas.getContext("2d"); // the first call decides, and PDF.js asks for one that can't be see-through
+  await page.render({ canvas, viewport, ...more }).promise;
   page.cleanup();
   return canvas;
 }

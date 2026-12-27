@@ -27,7 +27,7 @@ type Piece = {
 };
 /** A letter, or letters that can't be told apart, where it stands on the page. `piece` is missing for a gap between words. */
 export type Cell = { text: string; box: Box; piece?: number; /** Runs up or down the page. */ turned?: boolean; /** Which comment or form field it belongs to. */ field?: number };
-export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Why search can't find all of its words: it has none, or some or most are stored as other letters than the ones that show. */ unclear?: "empty" | "some" | "wrong" };
+export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Which commands write letters that don't show, as on a scan that was read before. */ hidden: boolean[]; /** How much of the page is covered by pictures, from 0 to 1. */ pictured: number; /** Why search can't find all of its words: it has none, or some or most are stored as other letters than the ones that show. */ unclear?: "empty" | "some" | "wrong" };
 /** What else to read. `fields`: words in form fields and comments. `everything`: also what comments say when they're opened, and hidden words wider than they are, because those of a scan stand only roughly over the ones that show. */
 export type Also = "fields" | "everything";
 /** The letters each font has shown so far, on any page. */
@@ -54,7 +54,7 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
   const saved: (typeof now)[] = [];
   const fresh = now;
   let [text, line]: Matrix[] = [[], []];
-  let [forms, shows, fields] = [0, 0, 0];
+  let [forms, shows, fields, pictured] = [0, 0, 0, 0];
   let field: number | undefined;
   const pieces: Piece[] = [];
   const gaps: number[] = [];
@@ -105,6 +105,8 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
         else if (key === "ca") now.clear = value < 1;
         else if (key === "LW") now.line = value;
       }
+    } else if (command === OPS.paintImageXObject || command === OPS.paintInlineImageXObject || command === OPS.paintImageMaskXObject) {
+      pictured += Math.abs(now.matrix[0] * now.matrix[3] - now.matrix[1] * now.matrix[2]) / (view.width * view.height);
     } else if (command === OPS.showText) {
       const { size } = now;
       const unit = (page.commonObjs.has(now.font) && page.commonObjs.get(now.font)?.fontMatrix?.[0]) || 0.001; // some fonts count in units of their own
@@ -129,7 +131,7 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
       text = times(text, [1, 0, 0, 1, x * now.wide, 0]);
     }
   });
-  return { pieces, gaps, shows };
+  return { pieces, gaps, shows, pictured };
 }
 
 /** What comments say, who wrote them, and where links lead. Readers show these on request, not on the page. */
@@ -187,7 +189,7 @@ export function styleOf(font: PDFDict): Style {
 
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
 export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, also?: Also): Promise<PageText> {
-  const { pieces, gaps, shows: count } = await readPieces(page, also);
+  const { pieces, gaps, shows: count, pictured } = await readPieces(page, also);
   const everything = also === "everything";
   // The hidden words of a scan were guessed from its picture, and stand only roughly over the words that show.
   const guessed = everything && pieces.some(({ hidden }) => hidden);
@@ -303,7 +305,7 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   }
   const wrong = new Set(sense ? [] : [...fonts].flatMap(([font, chars]) => (hasBangla(chars) ? [font] : [])));
 
-  return { cells, gaps, shows: pieces.map(({ show }) => show), unclear, lines: findLines() };
+  return { cells, gaps, shows: pieces.map(({ show }) => show), hidden: pieces.map(({ hidden }) => hidden), pictured, unclear, lines: findLines() };
 
   /** Letters side by side in one font, size and color become a line that can be changed. */
   function findLines() {

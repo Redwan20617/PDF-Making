@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 48 tools. 36 work in the browser with no upload: the PDF editor, annotate, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG, PNG and text, watermark, stamp, header and footer, page numbers, crop, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, and inspect permissions. Twelve use a small server, which deletes each file after the work: Compress PDF, Word, Excel and PowerPoint to PDF and back, OCR PDF, Bangla OCR and Image to Text, and Scanned PDF to Word and Excel. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 50 tools. 41 work in the browser with no upload: the PDF editor, annotate, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG and PNG to PDF, PDF to JPG, PNG and text, watermark, stamp, header and footer, page numbers, crop, change page size, grayscale, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, inspect permissions, and OCR PDF, Bangla OCR and Image to Text. Nine use a small server, which deletes each file after the work: Compress PDF, Word, Excel and PowerPoint to PDF and back, and Scanned PDF to Word and Excel. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 
@@ -16,7 +16,7 @@ npm run dev
 
 Then open http://localhost:3000.
 
-Those twelve tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
+Those nine tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
 
 ## Check a change
 
@@ -32,7 +32,7 @@ npm test                          # builds the site, then tests it on desktop an
 
 Copy `frontend/.env.example` to `frontend/.env.local`. `NEXT_PUBLIC_SITE_URL` must be the real address before the site goes public, because canonical links and the sitemap use it.
 
-Without `API_URL`, `npm run build` makes a site of plain files in `frontend/out/`, with the 36 browser tools. See [GO_LIVE](docs/GO_LIVE.md).
+Without `API_URL`, `npm run build` makes a site of plain files in `frontend/out/`, with the 41 browser tools. See [GO_LIVE](docs/GO_LIVE.md).
 
 ## Documents
 

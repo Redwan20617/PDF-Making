@@ -1,4 +1,4 @@
-import type { OcrOptions } from "./ocr";
+import type { OcrOptions } from "./pdf/read-scan";
 import type { WorkOptions } from "./pdf/document";
 import { runOnServer } from "./server-job";
 

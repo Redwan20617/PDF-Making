@@ -60,6 +60,7 @@ test("the homepage recommends only tools that work", async ({ page }) => {
 });
 
 test("live tools work and unfinished tools say so", async ({ page }) => {
+  test.slow(); // opens every tool
   await page.goto("/sitemap.xml");
   const sitemap = await page.content();
   for (const tool of TOOLS.filter((item) => item.live || POPULAR.includes(item.slug))) {

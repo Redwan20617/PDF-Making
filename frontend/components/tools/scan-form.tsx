@@ -3,26 +3,23 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { baseName, formatBytes, plural } from "@/lib/format";
-import { SERVER } from "@/lib/limits";
-import type { OcrOptions } from "@/lib/ocr";
+import { LIMITS, SERVER } from "@/lib/limits";
 import { formatRanges } from "@/lib/pages";
 import type { WorkOptions } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
+import type { OcrOptions } from "@/lib/pdf/read-scan";
 import { FileList, useFileList, type Kind } from "./file-list";
 import { IMAGES } from "./images-to-pdf-tool";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob, type Output } from "./job";
 import { openLater, pageChoice, PageGrid, PagesField } from "./page-grid";
 
-const MOST = SERVER.ocrPages;
 const isPdf = (file: File) => file.type === "application/pdf" || /\.pdf$/i.test(file.name);
 
 type Info = { pages: number; detail: string };
-export const PICTURES: Kind<Info> = {
+const PICTURES: Kind<Info> = {
   ...IMAGES,
   name: "photos and screenshots (JPG, PNG)",
-  max: MOST,
-  maxBytes: SERVER.uploadBytes,
-  place: "They're uploaded to our server when you start, and deleted as soon as you have the result.",
+  max: LIMITS.scanPages,
   async read(file) {
     const { width, height } = await IMAGES.read(file);
     return { pages: 1, detail: `${width} × ${height}` };
@@ -42,6 +39,8 @@ const SCANS: Kind<Info> = {
   picture: async (file, info) => (isPdf(file) ? (await import("@/lib/pdf/preview")).drawFirstPage(file) : PICTURES.picture!(file, info)),
 };
 
+const ON_SERVER: Kind<Info> = { ...SCANS, max: SERVER.ocrPages, maxBytes: SERVER.uploadBytes, place: "They're uploaded to our server when you start, and deleted as soon as you have the result." };
+
 const LANGUAGES: Record<OcrOptions["language"], { name: string; hint: string }> = {
   both: { name: "Bangla and English", hint: "Also works for pages with only one of them." },
   bangla: { name: "Only Bangla", hint: "Makes slightly fewer mistakes, but English words come out wrong." },
@@ -60,7 +59,8 @@ export type Scans = {
   unit: "page" | "picture";
 };
 type Props = {
-  kind?: Kind<Info>;
+  /** `server`: scans, which are sent to our server. The others are read here. */
+  kind?: "scans" | "pictures" | "server";
   title: string;
   action: string;
   /** More to choose, next to the language. */
@@ -71,7 +71,9 @@ type Props = {
 };
 
 /** What all tools for scans share: choosing either one PDF and its pages, or pictures, and the language. */
-export function ScanForm({ kind = SCANS, title, action, options, work, children }: Props) {
+export function ScanForm({ kind: which = "scans", title, action, options, work, children }: Props) {
+  const kind = { scans: SCANS, pictures: PICTURES, server: ON_SERVER }[which];
+  const { max, maxBytes = LIMITS.totalBytes } = kind;
   const list = useFileList(kind);
   const runner = useJob();
   const [language, setLanguage] = useState<OcrOptions["language"]>("both");
@@ -82,7 +84,7 @@ export function ScanForm({ kind = SCANS, title, action, options, work, children 
   const pdf = items.find(({ file }) => isPdf(file));
   const mixed = !!pdf && items.length > 1;
   const count = pdf?.info?.pages ?? 0;
-  const choice = pageChoice(count, (pdf && typed[pdf.id]) ?? (count === 1 ? "1" : `1-${Math.min(count, MOST)}`), (text) => pdf && setTyped({ ...typed, [pdf.id]: text }));
+  const choice = pageChoice(count, (pdf && typed[pdf.id]) ?? (count === 1 ? "1" : `1-${Math.min(count, max)}`), (text) => pdf && setTyped({ ...typed, [pdf.id]: text }));
   const pages = [...choice.pages].sort((a, b) => a - b);
   const thumbnails = useMemo(() => pdf && openLater(pdf.file), [pdf?.file]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => thumbnails?.close(), [thumbnails]);
@@ -92,7 +94,7 @@ export function ScanForm({ kind = SCANS, title, action, options, work, children 
       const name = baseName(items[0].file.name);
       if (pdf) return work({ file: pdf.file, name, language, chosen: pages, pages: formatRanges(pages).replaceAll(" ", ""), count, unit: "page" }, options);
       const { blob } = await (await import("@/lib/pdf/from-images")).imagesToPdf(items.map(({ file }) => file), { size: "a4", margin: 0 }, options);
-      if (blob.size > SERVER.uploadBytes) throw new PdfError(`These pictures are larger than ${formatBytes(SERVER.uploadBytes)} together, the most this tool can handle. Use fewer at a time.`);
+      if (blob.size > maxBytes) throw new PdfError(`These pictures are larger than ${formatBytes(maxBytes)} together, the most this tool can handle. Use fewer at a time.`);
       const file = new File([blob], "pictures.pdf", { type: blob.type });
       return work({ file, name, language, chosen: items.map((_, index) => index), pages: "", count: items.length, unit: "picture" }, options);
     });
@@ -112,7 +114,7 @@ export function ScanForm({ kind = SCANS, title, action, options, work, children 
   );
   if (isBusyOrDone(runner)) return <Panel>{view}</Panel>;
 
-  const tooMany = pages.length > MOST;
+  const tooMany = pages.length > max;
   const content = (
     <FileList list={list} describe={({ detail }) => detail}>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -127,7 +129,7 @@ export function ScanForm({ kind = SCANS, title, action, options, work, children 
       </div>
       {!mixed && count > 1 && (
         <>
-          <PagesField label="Pages" hint={count > MOST ? `Up to ${MOST} at a time. Type page numbers, or select pages below.` : "Type page numbers, or select pages below."} choice={choice} />
+          <PagesField label="Pages" hint={count > max ? `Up to ${max} at a time. Type page numbers, or select pages below.` : "Type page numbers, or select pages below."} choice={choice} />
           <PageGrid count={count} thumbnails={thumbnails} onToggle={choice.toggle} look={(page) => ({ tone: choice.has(page) ? "brand" : "plain" })} />
         </>
       )}
@@ -137,10 +139,12 @@ export function ScanForm({ kind = SCANS, title, action, options, work, children 
           {mixed
             ? "Choose one PDF, or only pictures."
             : tooMany
-              ? `Choose up to ${MOST} pages at a time.`
+              ? `Choose up to ${max} pages at a time.`
               : pdf?.info && !pages.length
                 ? "No pages selected."
-                : `Uploads ${items.length === 1 ? "your file" : "your files"} to our server, then deletes ${items.length === 1 ? "it" : "them"}.`}
+                : which === "server"
+                  ? `Uploads ${items.length === 1 ? "your file" : "your files"} to our server, then deletes ${items.length === 1 ? "it" : "them"}.`
+                  : "Reads on your device. The first time, your browser fetches up to 6 MB for that."}
         </p>
         <Button size="lg" onClick={start} disabled={!ready || mixed || (!!pdf && !pages.length) || tooMany}>
           {!ready && !broken ? "Checking files" : action}

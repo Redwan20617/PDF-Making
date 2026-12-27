@@ -33,7 +33,7 @@ const REASONS = [
   { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and checked before you can download it." },
   { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
   { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
-  { icon: Languages, title: "Bangla that works", text: "Add Bangla text to a PDF with its joined letters intact. It can still be searched and copied afterwards." },
+  { icon: Languages, title: "Bangla that works", text: "Add Bangla text with its joined letters intact, still searchable. Printed Bangla in scans and photos can be read too." },
   { icon: Gift, title: "Free, without an account", text: "Every tool that runs in your browser is free, as often as you like." },
 ];
 
@@ -50,7 +50,7 @@ const FAQS = [
   { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
   { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
   { q: "Is my document private?", a: toolBySlug("compress-pdf")?.live
-      ? "Most tools never upload your file. A few jobs, such as compressing, reading scans or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
+      ? "Most tools never upload your file. A few jobs, such as compressing or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
       : "Yes. Every tool that works today runs in your browser, so your file is never uploaded." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
   { q: "How good will PDF to Word and Excel be?", a: toolBySlug("pdf-to-word")?.live

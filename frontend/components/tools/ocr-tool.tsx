@@ -4,13 +4,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { plural } from "@/lib/format";
-import { readScan, type Reading } from "@/lib/ocr";
 import { formatRanges } from "@/lib/pages";
+import type { Reading } from "@/lib/pdf/read-scan";
 import { Comparison } from "./comparison";
 import { CopyText, wholeText } from "./read-text";
-import { PICTURES, ScanForm } from "./scan-form";
+import { ScanForm } from "./scan-form";
 
-type Made = Reading & { texts: string[]; pdf: Blob; pages: number; name: string };
+type Made = Reading & { pdf: Blob; pages: number; name: string };
 
 /** `textOnly`: the visitor wants the words, not a new PDF. */
 export function OcrTool({ textOnly }: { textOnly?: boolean }) {
@@ -18,7 +18,7 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
   const [made, setMade] = useState<Made>();
   return (
     <ScanForm
-      kind={textOnly ? PICTURES : undefined}
+      kind={textOnly ? "pictures" : "scans"}
       title={textOnly ? "Your text is ready" : "Your searchable PDF is ready"}
       action="Read text"
       options={(hasPdf) =>
@@ -34,9 +34,10 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
       </Select>
         )
       }
-      work={async ({ file, name, language, pages, count, unit }, options) => {
+      work={async ({ file, name, language, chosen, count, unit }, options) => {
         setMade(undefined);
-        const { blob, ...result } = await readScan(file, { language, again, pages }, options);
+        const { readScan } = await import("@/lib/pdf/read-scan");
+        const { blob, ...result } = await readScan(file, chosen, { language, again }, options);
         const made = { ...result, pdf: blob, pages: count, name };
         setMade(made);
         const detail = `${plural(made.read.length, unit)} read`;
