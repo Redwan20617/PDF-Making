@@ -53,7 +53,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       const results: Made[] = [];
       const { outputs, failed } = await convertEach(items, work, ending, async (file, work, info) => {
         if (!one && info.pages > MOST) throw new PdfError(`It has more than ${MOST} pages. Convert it by itself, and choose up to ${MOST} pages at a time.`);
-        const { blob, ...result } = await (await import("@/lib/pdf/to-office")).pdfToOffice(tool, file, { ...options, pages: one ? formatRanges(pages).replaceAll(" ", "") : "" }, work);
+        const { blob, ...result } = await (await import("@/lib/pdf/to-office")).toOffice(tool, file, { ...options, pages: one ? formatRanges(pages).replaceAll(" ", "") : "" }, work);
         results.push({ ...result, name: file.name });
         const from = plural(result.pages, unit);
         return { blob, detail: result.tables === undefined ? from : `${plural(result.tables, "table")} from ${from}` };

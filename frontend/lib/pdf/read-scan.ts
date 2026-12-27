@@ -14,7 +14,7 @@ import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
 import { readPage, type Fonts } from "./read-page";
 import { nameFor, viewOf } from "./stamp";
 
-// The same steps as in backend/app/ocr.py, which reads scans for Word and Excel. docs/TECHNICAL_ARCHITECTURE.md has the measurements.
+// The same steps as in backend/app/tess.py, which reads scans for Word and Excel. docs/TECHNICAL_ARCHITECTURE.md has the measurements.
 const LANGUAGES = { both: ["ben", "eng"], bangla: ["ben"], english: ["eng"] };
 const DPI = 200;
 const [NOTHING, UNSURE] = [50, 80]; // how sure Tesseract is of the words on a page, out of 100
@@ -146,16 +146,26 @@ async function startReader(language: OcrOptions["language"], signal: AbortSignal
   try {
     const worker = await Promise.race([starting, stopped]);
     await worker.setParameters({ tessedit_pageseg_mode: PSM.AUTO, user_defined_dpi: String(DPI) });
+    const readOnce = async (picture: Blob): Promise<Word[]> => {
+      // shortcut: a pattern that looks like thousands of letters can take minutes. Add a time limit if visitors meet that. Cancel works at any time.
+      const { data: page } = await Promise.race([worker.recognize(picture, {}, { text: false, blocks: true }), stopped]);
+      const lines = (page.blocks ?? []).flatMap(({ paragraphs }, block) => paragraphs.flatMap(({ lines }) => lines.map(({ words, bbox }) => ({ words, bbox, block }))));
+      return lines.flatMap(({ words, bbox, block }, line) =>
+        words.filter(({ text }) => text.trim()).map(({ text, confidence, bbox: { x0, x1 } }) => ({ text, sure: confidence, block, line, left: x0, right: x1, top: bbox.y0, bottom: bbox.y1 })),
+      );
+    };
+    const letters = (words: Word[], sure = 0) => words.reduce((sum, word) => sum + (word.sure >= sure ? word.text.length : 0), 0);
     return {
       close,
+      /** The language data for Bangla has Tesseract cut words apart below their top line before it looks for lines. It can miss short lines then, so a page with few words is read again without that. */
       async read({ data, width, height }: Gray): Promise<Word[]> {
         const picture = new Blob([`P5\n${width} ${height}\n255\n`, data as Uint8Array<ArrayBuffer>]); // the plainest kind of picture file
-        // shortcut: a pattern that looks like thousands of letters can take minutes. Add a time limit if visitors meet that. Cancel works at any time.
-        const { data: page } = await Promise.race([worker.recognize(picture, {}, { text: false, blocks: true }), stopped]);
-        const lines = (page.blocks ?? []).flatMap(({ paragraphs }, block) => paragraphs.flatMap(({ lines }) => lines.map(({ words, bbox }) => ({ words, bbox, block }))));
-        return lines.flatMap(({ words, bbox, block }, line) =>
-          words.filter(({ text }) => text.trim()).map(({ text, confidence, bbox: { x0, x1 } }) => ({ text, sure: confidence, block, line, left: x0, right: x1, top: bbox.y0, bottom: bbox.y1 })),
-        );
+        const words = await readOnce(picture);
+        if (language === "english" || letters(words) >= 200) return words;
+        await worker.setParameters({ pageseg_devanagari_split_strategy: "0" });
+        const again = await readOnce(picture);
+        await worker.setParameters({ pageseg_devanagari_split_strategy: "1" });
+        return letters(again, UNSURE) > letters(words, UNSURE) ? again : words;
       },
     };
   } catch (error) {
@@ -192,14 +202,20 @@ async function look(picture: Gray, read: (picture: Gray) => Promise<Word[]>, sig
   const { tilt, sideways } = tiltOf(flat);
   const straight = turned(flat, tilt);
   let best: Seen | undefined;
+  let wrong: number | undefined;
   for (const [i, turn] of (sideways ? [90, 270, 0, 180] : [0, 180, 90, 270]).entries()) {
     signal.throwIfAborted();
+    if (turn % 180 === wrong) continue;
     const upright = turned(straight, turn);
     const words = await read(upright);
+    // Tesseract also reads words that stand on their side, such as a table's when its columns were taken for lines, and is just as sure of them.
+    const long = words.filter(({ text }) => text.length > 2);
+    const onSide = 2 * long.filter(({ left, right, top, bottom }) => bottom - top > right - left).length > long.length;
+    if (onSide || !words.length) wrong = turn % 180; // then the other way up can't be right either
     const letters = words.reduce((sum, { text }) => sum + text.length, 0);
     const sure = words.reduce((sum, { text, sure }) => sum + sure * text.length, 0) / letters;
     // A drawing on its side can look like a few letters.
-    if (sure >= NOTHING && !(turn && letters <= 10) && !(best && sure <= best.sure)) {
+    if (!onSide && sure >= NOTHING && !(turn && letters <= 10) && !(best && sure <= best.sure)) {
       const sizes = [straight, upright].map(({ width, height }) => ({ width, height }));
       best = { words: fullStops(words), sure, turn: tilt + turn, width, place: (x, y) => before(tilt, { width, height }, sizes[0], ...before(turn, sizes[0], sizes[1], x, y)) };
     }

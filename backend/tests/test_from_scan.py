@@ -14,7 +14,8 @@ from app import fonts
 from app.jobs import ROOT
 from app.layout import Layout
 from app.reader import Box, Page, Shape, open_document
-from app.scan import Scan
+from app.scan import Scan, belongs
+from app.tess import Word
 from tests import office_samples as samples
 
 OPEN = {"word": docx.Document, "excel": openpyxl.load_workbook}
@@ -177,3 +178,12 @@ def test_words_in_a_drawing_stay_in_its_picture(typed):
     page.shapes.append(Shape(Box(late.box.x0 - 9, late.box.y0 - 9, late.box.x1 + 9, late.box.y1 + 9), "diagram"))
     written = Layout(page).words
     assert late not in written and late not in page.pieces and len(page.pieces) > 10
+
+
+def test_a_digit_outside_the_box_of_its_word():
+    """Tesseract's box can miss the first digit, which then counts as unread. It must not come twice, and a number that's really apart must stay."""
+    digit = lambda text, left: Word(text, 95, (0, 1), left, 100, 20, 36)
+    row = [type("Row", (), {"words": [Word("১৫,৫০০", 93, (1, 1, 1, 1), 130, 98, 150, 40)]})]
+    assert not belongs(digit("২", 104), row) and not belongs(digit("১", 60), row) and not belongs(digit("১", 104)._replace(top=200), row)
+    assert belongs(digit("১", 104), row) and row[0].words[0][3:] == (104, 98, 176, 40)
+    assert belongs(digit("০", 285), row) and row[0].words[0].text == "১৫,৫০০"

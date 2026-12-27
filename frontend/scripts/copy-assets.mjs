@@ -31,6 +31,8 @@ cpSync(new URL("harfbuzzjs/LICENSE", modules), new URL("harfbuzz/LICENSE.txt", t
 for (const file of ["relaxedsimd-lstm", "simd-lstm", "lstm"].map((kind) => `tesseract-core-${kind}.wasm.js`)) cpSync(new URL(`tesseract.js-core/${file}`, modules), new URL(`ocr/${file}`, to));
 for (const file of ["worker.min.js", "worker.min.js.LICENSE.txt"]) cpSync(new URL(`tesseract.js/dist/${file}`, modules), new URL(`ocr/${file}`, to));
 for (const language of ["ben", "eng"]) cpSync(new URL(`@tesseract.js-data/${language}/4.0.0_best_int/${language}.traineddata.gz`, modules), new URL(`ocr/${language}.traineddata.gz`, to));
+// Ubuntu's tesseract-ocr-eng 4.1.0 (Apache-2.0), for Scanned PDF to Word and Excel. It loses fewer decimal points. npm doesn't have it.
+cpSync(new URL("../assets/eng-fast.traineddata.gz", import.meta.url), new URL("ocr/eng-fast.traineddata.gz", to));
 cpSync(new URL("tesseract.js-core/LICENSE", modules), new URL("ocr/LICENSE.txt", to)); // the same for the languages
 
 // Puts a PDF in the order that lets it open while it's still loading.
@@ -43,7 +45,7 @@ for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "pytho
 cpSync(new URL("python-worker.js", import.meta.url), new URL("python/worker.js", to));
 writeFileSync(new URL("python/LICENSE.txt", to), "Pyodide, under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/), unchanged. Source: https://github.com/pyodide/pyodide\nIt holds Python, under the PSF License. The licences of the packages are inside the .whl files, which are ZIP files.\n");
 const engine = new URL("../../backend/app/", import.meta.url);
-writeFileSync(new URL("python/app.whl", to), zipSync(Object.fromEntries(["__init__", "excel", "fonts", "in_browser", "layout", "pages", "powerpoint", "reader", "word", "worker"].map((name) => [`app/${name}.py`, readFileSync(new URL(`${name}.py`, engine))]))));
+writeFileSync(new URL("python/app.whl", to), zipSync(Object.fromEntries(["__init__", "excel", "fonts", "in_browser", "layout", "pages", "powerpoint", "reader", "scan", "tess", "word", "worker"].map((name) => [`app/${name}.py`, readFileSync(new URL(`${name}.py`, engine))]))));
 
 const { info, packages } = JSON.parse(readFileSync(new URL("pyodide/pyodide-lock.json", modules), "utf8"));
 const { version } = JSON.parse(readFileSync(new URL("pyodide/package.json", modules), "utf8"));

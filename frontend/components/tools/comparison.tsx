@@ -10,8 +10,6 @@ type Props = {
   after: Blob;
   pages: number;
   start?: number;
-  /** Which page of `before` belongs to a page of `after`. The same one when left out. */
-  match?: (page: number) => number;
   /** What the new version is called: under the slider, and to people who can't see it. */
   name?: string;
   alt?: string;
@@ -20,7 +18,7 @@ type Props = {
 };
 
 /** The same page from two versions of a document, with a slider that moves the border between them. */
-export function Comparison({ title = "Compare the quality", before, after, pages, start = 0, match = (page) => page, name = "Compressed", alt = "the new PDF", beside }: Props) {
+export function Comparison({ title = "Compare the quality", before, after, pages, start = 0, name = "Compressed", alt = "the new PDF", beside }: Props) {
   const [page, setPage] = useState(start);
   const [drawn, setDrawn] = useState<{ page: number; pictures?: string[] }>();
   const [split, setSplit] = useState(50);
@@ -31,17 +29,16 @@ export function Comparison({ title = "Compare the quality", before, after, pages
     if (view.current) view.current.scrollLeft = (view.current.scrollWidth - view.current.clientWidth) / 2;
   }, [zoomed]);
 
-  const original = match(page);
   useEffect(() => {
     let current = true;
-    void draw([...(before ? [{ file: before, page: original }] : []), { file: after, page }]).then(
+    void draw([...(before ? [{ file: before, page }] : []), { file: after, page }]).then(
       (pictures) => current && setDrawn({ page, pictures }),
       () => current && setDrawn({ page }),
     );
     return () => {
       current = false;
     };
-  }, [before, after, page, original]);
+  }, [before, after, page]);
 
   const pictures = drawn?.pictures;
   if (drawn && !pictures) return <p>The pages couldn&apos;t be drawn. You can still download the file.</p>;
@@ -72,7 +69,7 @@ export function Comparison({ title = "Compare the quality", before, after, pages
         <div ref={view} tabIndex={0} role="group" aria-label={before ? "Page, before and after" : "Page"} className="h-[28rem] overflow-auto rounded-control border border-line bg-canvas">
           {pictures && (
             <div className={`relative mx-auto ${zoomed ? "w-[250%]" : "w-full"} ${drawn.page === page ? "" : "opacity-50"}`}>
-              {before && <img src={pictures[0]} alt={`Page ${match(drawn.page) + 1} of your original`} className="w-full" />}
+              {before && <img src={pictures[0]} alt={`Page ${drawn.page + 1} of your original`} className="w-full" />}
               <img
                 src={pictures.at(-1)}
                 alt={`Page ${drawn.page + 1} of ${alt}`}

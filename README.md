@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 69 tools. 64 work in the browser with no upload: the PDF editor, annotate, sign, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG, PNG, text and Markdown to PDF, PDF to Word, Excel, PowerPoint, JPG, PNG, text, Markdown, HTML, EPUB, JSON and CSV, extract tables, images and links, compare, repair, compress, optimize for web, flatten, watermark, stamp, header and footer, page numbers, crop, change page size, grayscale, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, inspect permissions, fonts, page direction and accessibility, validate signatures, and OCR PDF, Bangla OCR and Image to Text. Five use a small server, which deletes each file after the work: Word, Excel and PowerPoint to PDF, and Scanned PDF to Word and Excel. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 69 tools. 66 work in the browser with no upload: the PDF editor, annotate, sign, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG, PNG, text and Markdown to PDF, PDF to Word, Excel, PowerPoint, JPG, PNG, text, Markdown, HTML, EPUB, JSON and CSV, extract tables, images and links, compare, repair, compress, optimize for web, flatten, watermark, stamp, header and footer, page numbers, crop, change page size, grayscale, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, inspect permissions, fonts, page direction and accessibility, validate signatures, and OCR PDF, Bangla OCR, Image to Text, and Scanned PDF to Word and Excel. Three use a small server, which deletes each file after the work: Word, Excel and PowerPoint to PDF. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 
@@ -16,7 +16,7 @@ npm run dev
 
 Then open http://localhost:3000.
 
-Those five tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
+Those three tools stay marked "Soon" until you also run the server. [backend/README.md](backend/README.md) explains how, and how to start everything at once with Docker.
 
 ## Check a change
 

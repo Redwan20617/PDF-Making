@@ -1,4 +1,3 @@
-import type { OcrOptions } from "./pdf/read-scan";
 import type { WorkOptions } from "./pdf/document";
 import { runOnServer } from "./server-job";
 
@@ -33,19 +32,9 @@ export type MadeOffice = {
 
 export type FromScanTool = "scanned-pdf-to-word" | "scanned-pdf-to-excel";
 export type MadeFromScan = Omit<MadeOffice, "recognized"> & {
-  size: number;
   /** Pages that were read, but probably with many mistakes. */
   unsure: number[];
-  /** How many pages the new file takes when it's drawn. 0 when it was too large to draw. */
-  preview: number;
 };
-
-export const scanToOffice = (tool: FromScanTool, file: File, { language, pages, text, sheets }: ToOfficeOptions & Pick<OcrOptions, "language">, work: Required<WorkOptions>) =>
-  runOnServer<MadeFromScan>(`${tool.replace("scanned-pdf", "scan")}?${new URLSearchParams({ language, pages, text: String(text), sheets })}`, file, work, {
-    describe: ({ stage, step = 0, steps }) =>
-      stage === "reading" ? { step, steps, label: `Reading page ${step + 1} of ${steps}` } : { label: stage === "checking" ? "Opening the new file to check it" : stage ? "Writing the new file" : "Opening the file" },
-    wantsPreview: (result) => result.preview > 0,
-  });
 
 /** Old Bangla fonts that draw Bangla in place of English letters. Without the font, only the English letters are left. */
 export const isBijoy = (font: string) => /(?<!O)MJ$|\bANSI$/i.test(font);

@@ -65,7 +65,7 @@ const office = (name: string, files: string, title: string, middle: string, faqs
   related,
 });
 
-const toOffice = (name: string, title: string, step: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
+const toOffice = (name: string, title: string, step: string, scans: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   title,
   formats: "PDF",
   limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${SERVER.convertPages} pages at a time`,
@@ -74,7 +74,7 @@ const toOffice = (name: string, title: string, step: string, faqs: LiveContent["
   faqs: [
     UPLOADED,
     ...faqs,
-    { q: "Can it convert a scan?", a: "In two steps. A scan is a picture of a page, with no text in it. Open it in OCR PDF first, then use the new file here. Check the result closely: spaces, tables and columns of a scan often need repair." },
+    { q: "Can it convert a scan?", a: `A scan is a picture of a page, with no text in it. ${scans}` },
     {
       q: "Does Bangla text come out right?",
       a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode, because it reads how the page looks.",
@@ -89,16 +89,18 @@ const TO_OFFICE: Record<string, LiveContent> = {
     "Word",
     "Convert PDF to Word without uploading it",
     "Choose the pages you need. All of them are selected at first.",
+    "Use Scanned PDF to Word, which reads the words from the picture.",
     [
       { q: "What does the Word file keep?", a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over." },
       { q: "Will it look the same as my PDF?", a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking." },
     ],
-    ["ocr-pdf", "pdf-to-excel", "compress-pdf"],
+    ["scanned-pdf-to-word", "pdf-to-excel", "compress-pdf"],
   ),
   "pdf-to-excel": toOffice(
     "Excel",
     "Move tables from a PDF into Excel, with real numbers, without uploading it",
     "Choose the pages. Then choose whether you want only the tables or all the text too, and how many sheets.",
+    "Use Scanned PDF to Excel, which reads the numbers from the picture.",
     [
       {
         q: "Can I calculate with the numbers?",
@@ -112,6 +114,7 @@ const TO_OFFICE: Record<string, LiveContent> = {
     "PowerPoint",
     "Turn PDF pages into slides that you can edit, without uploading them",
     "Choose the pages you need. Each one becomes a slide.",
+    "Open it in OCR PDF first, then use the new file here. Check the result closely, because the layout of a scan often needs repair.",
     [
       {
         q: "What can I edit on the slides?",
@@ -180,16 +183,14 @@ const ocr = (title: string, formats: string, first: string, last: string, faqs: 
 const scanTo = (name: string, title: string, last: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   title,
   formats: "PDF, JPG, PNG",
-  limit: `Up to ${SERVER.ocrPages} pages or pictures at a time, ${formatBytes(SERVER.uploadBytes)} in total`,
-  privacy: "This tool uploads your file to our server. It's deleted as soon as you have the result.",
-  steps: ["Drop your scan on the page, or choose photos of the pages from your phone.", `Choose the language and the pages. A page takes a few seconds to turn into ${name}.`, last],
+  limit: `Up to ${LIMITS.scanPages} pages or pictures at a time, ${total} in total`,
+  privacy,
+  steps: ["Drop your scan on the page, or choose photos of the pages from your phone.", `Choose the language and the pages. A page takes a few seconds to turn into ${name}, and longer on a phone.`, last],
   faqs: [
+    UPLOADED,
     ...faqs,
     ...PRINT,
-    {
-      q: "What happens to my file on the server?",
-      a: `A program reads the pages. No AI service sees your document, and it isn't used to train anything. The upload is deleted when the work ends, and the result as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. The file name is never sent.`,
-    },
+    { q: "Why does the first file take longer?", a: "Your browser first fetches the converter and the program that reads the words, about 21 MB. After that they're kept, and only your own device does the work. For long documents, a computer is much faster than a phone." },
   ],
   related,
 });
@@ -211,7 +212,7 @@ const OCR: Record<string, LiveContent> = {
       },
       LOCKED,
     ],
-    ["bangla-ocr", process.env.SERVER_TOOLS ? "scanned-pdf-to-word" : "image-to-text", "pdf-to-text"],
+    ["bangla-ocr", "scanned-pdf-to-word", "pdf-to-text"],
   ),
   "bangla-ocr": ocr(
     "Read printed Bangla from a scan or photo",
@@ -241,7 +242,7 @@ const FROM_SCAN: Record<string, LiveContent> = {
   "scanned-pdf-to-word": scanTo(
     "Word",
     "Turn a scan or photos into a Word file that you can edit",
-    "Select Convert to Word, compare the pages with your scan, then download the file.",
+    "Select Convert to Word, download the file, and look through it next to your scan.",
     [
       {
         q: "Will it look like my scan?",
@@ -254,7 +255,7 @@ const FROM_SCAN: Record<string, LiveContent> = {
   "scanned-pdf-to-excel": scanTo(
     "Excel",
     "Turn scanned tables into Excel, in Bangla and English",
-    "Choose whether you want only the tables or all the text too. Then select Convert to Excel, check the numbers and download the file.",
+    "Choose whether you want only the tables or all the text too. Then select Convert to Excel, download the file, and check the numbers.",
     [
       {
         q: "Can I calculate with the numbers?",
@@ -464,7 +465,8 @@ export const LIVE: Record<string, LiveContent> = {
   },
   ...TO_OFFICE,
   ...OCR,
-  ...(process.env.SERVER_TOOLS ? { ...FROM_SCAN, ...FROM_OFFICE } : {}),
+  ...FROM_SCAN,
+  ...(process.env.SERVER_TOOLS ? FROM_OFFICE : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",

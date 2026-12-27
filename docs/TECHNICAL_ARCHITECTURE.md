@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 64 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDF to Word, Excel and PowerPoint)
+   └── PDF work for 66 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
-Five tools use the server: Word, Excel and PowerPoint to PDF, and Scanned PDF to Word and Excel.
+Three tools use the server: Word, Excel and PowerPoint to PDF.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -30,8 +30,8 @@ Five tools use the server: Word, Excel and PowerPoint to PDF, and Scanned PDF to
 | Compression on the server | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller. For the planned API only: the site does this in the browser |
 | PDF to Office | Our own layout engine on pypdfium2, with python-docx, openpyxl and python-pptx (MIT) to write the files | The ready-made choices are under the AGPL, cost money, or did much worse on our samples. See below |
 | Office files | LibreOffice 24.2 (MPL-2.0) | Free, reads all six Office formats, and Ubuntu supplies it with security updates |
-| Reading scans in the browser | Tesseract 5 through `tesseract.js` 7 (Apache-2.0), with Bangla and English data from `@tesseract.js-data/*` (packages MIT, data Apache-2.0) | The file stays on the device, and it costs us nothing. `scripts/copy-assets.mjs` serves all parts from our own address, with their licences. See below |
-| Reading scans on the server | Tesseract 5.3 with its Bangla and English data (Apache-2.0) | For Scanned PDF to Word and Excel. Free, reads Bangla well, needs no graphics card, and Ubuntu supplies it |
+| Reading scans in the browser | Tesseract 5 through `tesseract.js` 7 (Apache-2.0), with Bangla and English data from `@tesseract.js-data/*` (packages MIT, data Apache-2.0). Scanned PDF to Word and Excel use Ubuntu's English data instead (`assets/`, Apache-2.0) | The file stays on the device, and it costs us nothing. `scripts/copy-assets.mjs` serves all parts from our own address, with their licences. See below |
+| Reading scans on the server | Tesseract 5.3 with its Bangla and English data (Apache-2.0) | For the planned API only. Free, reads Bangla well, needs no graphics card, and Ubuntu supplies it |
 | Fonts on the server | Liberation, Carlito, Noto (OFL-1.1), Caladea (Apache-2.0) | Liberation, Carlito and Caladea stand in for Arial, Times New Roman, Courier New, Calibri and Cambria at exactly the same size. Noto covers Bangla and most other scripts |
 | Color check | pypdfium2 (BSD-3-Clause / Apache-2.0) | Draws pages before and after, the way Chrome does |
 | Tests | Playwright, pytest | Run real files through the production build and the server |
@@ -193,7 +193,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work, copying text, OCR, compression, PDF to Word, Excel and PowerPoint | Office files to PDF, scans to Office. AI later |
+| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office | Office files to PDF. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
@@ -215,6 +215,7 @@ Browser → site → FastAPI: checks size and type → waits for a free place �
 | `sandbox.py` | Limits on time, memory and output, no network, and no other files, for the program that opens the file |
 | `worker.py` | What those programs share: limits first, then the work, then one line of JSON |
 | `compress.py`, `office.py`, `from_pdf.py`, `ocr.py`, `from_scan.py` | The work itself. Each runs as its own program, once for each file |
+| `tess.py` | Straightens a scan and has Tesseract read it |
 | `reader.py`, `scan.py`, `layout.py` | What's on a typed or a scanned page: letters, lines and pictures, then paragraphs, columns and tables |
 | `word.py`, `excel.py`, `powerpoint.py` | Write each kind of file from that layout |
 | `fonts.py` | Which fonts people have, what to use for others, and how wide text gets |
@@ -294,19 +295,34 @@ The missing 6% are mostly words inside drawings, which are kept as pictures.
 - **Fonts to measure with:** the editor's own, which are as wide as those on the server. Python fetches each one when it's first needed. Cambria and Arial Narrow can't be measured, so lines in them keep ordinary spacing.
 - **Chinese, Japanese and Korean fonts that aren't in the PDF:** PDFium asks the computer for them, and a browser has none. It then leaves out each letter that stands alone. So `in_browser.py` answers PDFium's question itself, and stops with a message when it's asked for one.
 
+#### Scans to Word and Excel in the browser
+
+The same worker also reads scans, with the same `tess.py` and `scan.py` as our server. `read_with` in `in_browser.py` replaces the two things that Python can't do there:
+
+- **Starting Tesseract.** `scripts/python-worker.js` loads Tesseract beside Python and hands it one picture after the other. It doesn't go through `tesseract.js`, because Python has to wait for the answer.
+- **Joining the letters of a Bangla word.** Python's picture library can't do that in a browser. So the browser's own canvas draws the word, to measure how large its letters are.
+
+**English data:** these two tools take the faster kind from Ubuntu, kept in `frontend/assets/`, instead of the more exact kind that OCR PDF uses. The exact kind loses decimal points, which is worse in a table. On five pages with 1,540 numbers, the exact kind got 1,282 right and this one 1,369. In plain text that mixes Bangla and English, it makes more mistakes (3.7 wrong letters in 100 instead of 2.8), so OCR PDF keeps the exact kind.
+
+| Compared on | In the browser | On the server |
+|---|---|---|
+| 74 PDFs from open-source projects, made to look scanned: words that are right | 18,829 of 23,012 | 18,823 |
+| The same: numbers that are right | 3,597 of 4,257 | 3,606 |
+| Bangla number tables, 132 numbers in each of six fonts: wrong ones | 61 of 792 | 97 |
+
 ### How scans are read
 
 There are two programs with the same steps:
 
 - **In the browser,** `lib/pdf/read-scan.ts` and `lib/scan-picture.ts` do this for OCR PDF, Bangla OCR and Image to Text. Photos become one A4 PDF first.
-- **On the server,** `ocr.py` does steps 1 to 6 for Scanned PDF to Word and Excel. It can also make the searchable PDF itself (`POST /v1/jobs/ocr-pdf`). The site doesn't use that anymore.
+- **In Python,** `backend/app/tess.py` does steps 1 to 6 for Scanned PDF to Word and Excel, and `scan.py` finds the lines, pictures and tables. Both run in the browser, see "Scans to Word and Excel in the browser". On the server, `ocr.py` also makes a searchable PDF with them (`POST /v1/jobs/ocr-pdf`), but the site doesn't use that.
 
 1. Look at each page. One that has usable text already is left alone, except a scan when the visitor asks to read it again. Text that's stored with wrong letters, or in an old Bijoy font, counts as unreadable: such a page is read by how it looks.
 2. Draw the page at 200 dots per inch, in shades of gray, without its typed text.
 3. Even out the light, so that shadows and gray paper don't hide the words.
-4. Straighten the page, and turn it the right way up.
-5. Tesseract reads it. It gets only our picture, never the visitor's file. Two pages are read at a time, but one on phones, to save memory.
-6. On the server only: words that look English but that Tesseract doubts are read once more as Bangla. The second reading counts only if it's surer and holds nothing but Bangla.
+4. Straighten the page, and turn it the right way up. The server asks Tesseract how the page lies. A browser can't, so it tries each way. When most words come out taller than wide, the page lies on its side, however sure Tesseract is of them.
+5. Tesseract reads it. It gets only our picture, never the visitor's file. Two pages are read at a time, but one on phones, to save memory. In the browser, a page with fewer than 200 letters is read a second time without `pageseg_devanagari_split_strategy`. The exact Bangla data turns that on, and Tesseract then misses short lines on some pages. Turning it off for every page isn't better: mixed Bangla and English got 5.3 instead of 3.7 wrong letters in 100 in the scan tools.
+6. In Python only: words that look English but that Tesseract doubts are read once more as Bangla. The second reading counts only if it's surer and holds nothing but Bangla.
 7. The words go over the original page, invisible, each on its place. The page itself isn't touched. On a crooked page the words stand upright at their crooked places, because Chrome otherwise mixes up the lines when you copy them.
 8. For the text, lines are joined into paragraphs by where they lie: the gap to the next line, and whether the next word would still have fitted.
 9. Open the new PDF and check that the words are in it.
@@ -339,7 +355,7 @@ The worst results came from one font, Ani: 7 in one Bangla text, and 11 in the m
 | Tesseract's normal data, not the larger set | The larger one was no better here (1.1 to 1.6) |
 | 50 and 80 as limits for how sure Tesseract is | Pages that were nonsense scored below 45, so below 50 a page counts as empty. Between 76 and 79 there were 4 to 9 wrong letters in 100. From 80 on, mostly fewer than 6. So below 80 the visitor is told that the page was hard to read |
 
-**These are clean, printed pages that we made ourselves.** Real scans and phone photos will do worse. A published study of 216 real Bangla documents found 11.5 wrong letters in 100 for Tesseract and 9.0 for EasyOCR ([paper](https://arxiv.org/pdf/2612.02779)). We couldn't try PaddleOCR, EasyOCR or Surya here, because their data can't be downloaded from our development machine. If real documents turn out badly, compare those next. Only `read` in `ocr.py`, and `startReader` in `read-scan.ts`, would change.
+**These are clean, printed pages that we made ourselves.** Real scans and phone photos will do worse. A published study of 216 real Bangla documents found 11.5 wrong letters in 100 for Tesseract and 9.0 for EasyOCR ([paper](https://arxiv.org/pdf/2612.02779)). We couldn't try PaddleOCR, EasyOCR or Surya here, because their data can't be downloaded from our development machine. If real documents turn out badly, compare those next. Only `read` in `tess.py`, `startReader` in `python-worker.js`, and `startReader` in `read-scan.ts`, would change.
 
 ### How a PDF becomes gray
 
@@ -356,7 +372,7 @@ The worst results came from one font, Ani: 7 in one Bangla text, and 11 in the m
 
 ### How a scan becomes a Word or Excel file
 
-Nearly everything is shared with the two sections above. `from_scan.py` lets `ocr.py` read the pages. `scan.py` then describes each page the way `reader.py` describes a typed one, so `layout.py` and the writers don't know the difference.
+Nearly everything is shared with the two sections above. `tess.py` reads the pages. `scan.py` then describes each page the way `reader.py` describes a typed one, so `layout.py` and the writers don't know the difference.
 
 What a typed PDF says and a scan doesn't, `scan.py` works out from the straightened picture:
 
@@ -385,7 +401,7 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 
 ### The site without our server
 
-When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the five server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
+When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the three server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
 
 The site can stand below the top of its address, as on GitHub Pages. The path comes from `NEXT_PUBLIC_SITE_URL`. Next.js adds it to links, and our own code adds `BASE_PATH` from `lib/site.ts` to files in `public/` and to the API. With `API_URL`, the site is built for Next.js's own server as before.
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { baseName, formatBytes, plural } from "@/lib/format";
-import { LIMITS, SERVER } from "@/lib/limits";
+import { LIMITS } from "@/lib/limits";
 import { formatRanges } from "@/lib/pages";
 import type { WorkOptions } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
@@ -39,8 +39,6 @@ const SCANS: Kind<Info> = {
   picture: async (file, info) => (isPdf(file) ? (await import("@/lib/pdf/preview")).drawFirstPage(file) : PICTURES.picture!(file, info)),
 };
 
-const ON_SERVER: Kind<Info> = { ...SCANS, max: SERVER.ocrPages, maxBytes: SERVER.uploadBytes, place: "They're uploaded to our server when you start, and deleted as soon as you have the result." };
-
 const LANGUAGES: Record<OcrOptions["language"], { name: string; hint: string }> = {
   both: { name: "Bangla and English", hint: "Also works for pages with only one of them." },
   bangla: { name: "Only Bangla", hint: "Makes slightly fewer mistakes, but English words come out wrong." },
@@ -52,28 +50,29 @@ export type Scans = {
   file: File;
   name: string;
   language: OcrOptions["language"];
-  /** What to read, counted from 0, and the same for our server. */
+  /** What to read, counted from 0, and the same as text. */
   chosen: number[];
   pages: string;
   count: number;
   unit: "page" | "picture";
 };
 type Props = {
-  /** `server`: scans, which are sent to our server. The others are read here. */
-  kind?: "scans" | "pictures" | "server";
+  kind?: "scans" | "pictures";
+  /** How much is fetched for the first file, in MB. */
+  fetches?: number;
   title: string;
   action: string;
   /** More to choose, next to the language. */
   options?: (hasPdf: boolean) => ReactNode;
   work: (scans: Scans, options: Required<WorkOptions>) => Promise<{ outputs: Output[]; note?: ReactNode }>;
   /** Shown under a finished result. */
-  children: ReactNode;
+  children?: ReactNode;
 };
 
 /** What all tools for scans share: choosing either one PDF and its pages, or pictures, and the language. */
-export function ScanForm({ kind: which = "scans", title, action, options, work, children }: Props) {
-  const kind = { scans: SCANS, pictures: PICTURES, server: ON_SERVER }[which];
-  const { max, maxBytes = LIMITS.totalBytes } = kind;
+export function ScanForm({ kind: which = "scans", fetches = 6, title, action, options, work, children }: Props) {
+  const kind = { scans: SCANS, pictures: PICTURES }[which];
+  const { max } = kind;
   const list = useFileList(kind);
   const runner = useJob();
   const [language, setLanguage] = useState<OcrOptions["language"]>("both");
@@ -94,7 +93,7 @@ export function ScanForm({ kind: which = "scans", title, action, options, work, 
       const name = baseName(items[0].file.name);
       if (pdf) return work({ file: pdf.file, name, language, chosen: pages, pages: formatRanges(pages).replaceAll(" ", ""), count, unit: "page" }, options);
       const { blob } = await (await import("@/lib/pdf/from-images")).imagesToPdf(items.map(({ file }) => file), { size: "a4", margin: 0 }, options);
-      if (blob.size > maxBytes) throw new PdfError(`These pictures are larger than ${formatBytes(maxBytes)} together, the most this tool can handle. Use fewer at a time.`);
+      if (blob.size > LIMITS.totalBytes) throw new PdfError(`These pictures are larger than ${formatBytes(LIMITS.totalBytes)} together, the most this tool can handle. Use fewer at a time.`);
       const file = new File([blob], "pictures.pdf", { type: blob.type });
       return work({ file, name, language, chosen: items.map((_, index) => index), pages: "", count: items.length, unit: "picture" }, options);
     });
@@ -142,9 +141,7 @@ export function ScanForm({ kind: which = "scans", title, action, options, work, 
               ? `Choose up to ${max} pages at a time.`
               : pdf?.info && !pages.length
                 ? "No pages selected."
-                : which === "server"
-                  ? `Uploads ${items.length === 1 ? "your file" : "your files"} to our server, then deletes ${items.length === 1 ? "it" : "them"}.`
-                  : "Reads on your device. The first time, your browser fetches up to 6 MB for that."}
+                : `Reads on your device. The first time, your browser fetches up to ${fetches} MB for that.`}
         </p>
         <Button size="lg" onClick={start} disabled={!ready || mixed || (!!pdf && !pages.length) || tooMany}>
           {!ready && !broken ? "Checking files" : action}

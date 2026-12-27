@@ -8,9 +8,9 @@ import pikepdf
 import pypdfium2
 import pytest
 from pikepdf import Array, Dictionary, Name
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-from app import ocr
+from app import fonts, ocr, tess
 from app.jobs import ROOT
 from tests import office_samples as samples
 
@@ -188,28 +188,42 @@ def test_limits(typed, run):
     assert run(typed.with_name("huge.pdf"), pages="2")[1]["read"] == [2]
 
 
+def test_which_way_up_without_being_told(typed, tmp_path, monkeypatch):
+    """A browser can't ask Tesseract how a page lies, so each way is tried. A table's columns can look like lines on their side."""
+    monkeypatch.setattr(tess, "way_up", lambda path: None)
+    page = pypdfium2.PdfDocument(scanned(typed))[1].render(scale=200 / 72).to_pil().convert("L")
+    for lies in (0, 90, 180, 270):
+        words, _, turned, _ = tess.read(page.rotate(lies, expand=True), tmp_path / "page.pgm", "ben+eng")
+        assert round(turned) % 360 == -lies % 360 and wrong(" ".join(word.text for word in words), ENGLISH) < 2
+    table, font = Image.new("L", (1200, 1300), 255), ImageFont.truetype(str(fonts.files()["LiberationSans-Regular.ttf"]), 28)
+    for n in range(125):
+        ImageDraw.Draw(table).text((170 + 200 * (n // 25), 160 + 38 * (n % 25)), str(100 + n), 0, font)
+    words, _, turned, _ = tess.read(table, tmp_path / "table.pgm", "ben+eng")
+    assert round(turned) == 0 and len({word.text for word in words} & {str(100 + n) for n in range(125)}) > 110
+
+
 def test_bangla_that_was_taken_for_english(typed, tmp_path):
     """Doubtful English words are read again as Bangla. Real ones stay, also when Tesseract wasn't sure of them."""
     picture = pypdfium2.PdfDocument(typed)[0].render(scale=200 / 72).to_pil().convert("L")
-    words, *_ = ocr.read(picture, tmp_path / "page.pgm", "ben")
+    words, *_ = tess.read(picture, tmp_path / "page.pgm", "ben")
     spoiled = [word._replace(text="AAS!", sure=60) if word.text == "প্রশাসন" else word for word in words]
-    assert spoiled != words and [word.text for word in ocr.look_again(picture, spoiled, tmp_path / "again.pgm")] == [word.text for word in words]
+    assert spoiled != words and [word.text for word in tess.look_again(picture, spoiled, tmp_path / "again.pgm")] == [word.text for word in words]
     picture = pypdfium2.PdfDocument(typed)[1].render(scale=200 / 72).to_pil().convert("L")
-    words = [word._replace(sure=40) for word in ocr.read(picture, tmp_path / "page.pgm", "ben+eng")[0]]
-    assert [word.text for word in ocr.look_again(picture, words, tmp_path / "english.pgm")] == [word.text for word in words]
-    assert [word.text for word in ocr.full_stops([word._replace(text=text) for word, text in zip(words, ("ঢাকা", "|", "Home", "|", "About"))])] == ["ঢাকা", "।", "Home", "|", "About"]
+    words = [word._replace(sure=40) for word in tess.read(picture, tmp_path / "page.pgm", "ben+eng")[0]]
+    assert [word.text for word in tess.look_again(picture, words, tmp_path / "english.pgm")] == [word.text for word in words]
+    assert [word.text for word in tess.full_stops([word._replace(text=text) for word, text in zip(words, ("ঢাকা", "|", "Home", "|", "About"))])] == ["ঢাকা", "।", "Home", "|", "About"]
 
 
 def test_numbers_that_look_like_letters(tmp_path, monkeypatch):
     """Where Bangla has Bangla numbers, "be" is ৮৫ if it stands alone. In a line of English it's a word."""
-    monkeypatch.setattr(ocr, "look", lambda *_: [])  # reading it again doesn't help
+    monkeypatch.setattr(tess, "look", lambda *_: [])  # reading it again doesn't help
     lines = ["রহিম উদ্দিন ৭৮", "be", "to be sure", "80", "সালমা খাতুন ৭২", "ফাতেমা বেগম"]
-    words = [ocr.Word(text, 60, (1, 1, 1, line), 40 * n, 40 * line, 30, 20) for line, texts in enumerate(lines) for n, text in enumerate(texts.split())]
-    again = ocr.look_again(Image.new("L", (400, 400), 255), words, tmp_path / "page.pgm")
+    words = [tess.Word(text, 60, (1, 1, 1, line), 40 * n, 40 * line, 30, 20) for line, texts in enumerate(lines) for n, text in enumerate(texts.split())]
+    again = tess.look_again(Image.new("L", (400, 400), 255), words, tmp_path / "page.pgm")
     assert " ".join(word.text for word in again) == " ".join(lines).replace("be", "৮৫", 1)
-    mixed = [ocr.Word(text, 80, (1, 1, 1, n), 0, 40 * n, 30, 20) for n, text in enumerate(["ফলাফল", "Result", "GPA", "Year", "¢.00"])]
-    monkeypatch.setattr(ocr, "look_at", lambda parts, *_: [[ocr.Word("৫.০০", 39, (1, 1), 0, 0, 30, 20)]])
-    assert ocr.look_again(Image.new("L", (400, 400), 255), mixed, tmp_path / "mixed.pgm")[-1].text == "৫.০০"
+    mixed = [tess.Word(text, 80, (1, 1, 1, n), 0, 40 * n, 30, 20) for n, text in enumerate(["ফলাফল", "Result", "GPA", "Year", "¢.00"])]
+    monkeypatch.setattr(tess, "look_at", lambda parts, *_: [[tess.Word("৫.০০", 39, (1, 1), 0, 0, 30, 20)]])
+    assert tess.look_again(Image.new("L", (400, 400), 255), mixed, tmp_path / "mixed.pgm")[-1].text == "৫.০০"
 
 
 def test_lines_become_paragraphs():
@@ -220,7 +234,7 @@ def test_lines_become_paragraphs():
         for number, (line, left, top) in enumerate(lines):
             for word in line.split(" "):
                 if word:
-                    words.append(ocr.Word(word, 90, (1, left // 900, number, 1), left, top, 10 * len(word), 20))
+                    words.append(tess.Word(word, 90, (1, left // 900, number, 1), left, top, 10 * len(word), 20))
                 left += 10 * len(word) + 10
         return ocr.plain(words)
 

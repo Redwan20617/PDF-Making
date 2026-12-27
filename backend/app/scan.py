@@ -7,6 +7,7 @@ here, in the straightened picture that it read.
 import math
 import re
 import statistics
+from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
 from itertools import groupby, pairwise
@@ -15,8 +16,9 @@ from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFilter, ImageFont
 
 from . import fonts
 from .layout import clusters
-from .ocr import BANGLA, DPI, Word
-from .reader import Box, Piece, Rule, Shape, Style, around
+from .reader import Box, Page, Piece, Rule, Shape, Style, around
+from .tess import BANGLA, DPI, LANGUAGES, UNSURE, Word, draw, has_text, look_at, read, wrong_letters
+from .worker import Refused, say
 
 LIGHT = "FFFFFF"  # letters on a dark ground
 BANGLA_FONT = "Nirmala UI"  # comes with Windows
@@ -85,7 +87,7 @@ class Scan:
         lines = [line for line in lines if line.words and sure(line.words) >= 45]
         single = [[word] for line in lines for word in line.words]
         loose = [box for box in pictures_in(ink, single, rules, photos, shadow) if not any(outline(word).touches(box, 0.03 * DPI) for word in single)]
-        lines += missed(picture, loose, rules, look, bangla > 0.5)
+        lines += [new for new in missed(picture, loose, rules, look, bangla > 0.5) if not belongs(new.words[0], lines)]
         dark = ImageOps.invert(picture)
         for rule in rules:  # they'd make the letters next to them look thicker
             ImageDraw.Draw(dark).rectangle(rule, fill=0)
@@ -172,7 +174,7 @@ class Scan:
 
     def size(self, words, bold):
         """The size of the letters in pixels, by how wide the words are."""
-        return median([(size_of(word, self.latin, bold), len(word.text)) for word in words if natural(word, self.latin, bold)])
+        return median([(size_of(word, self.latin, bold), len(word.text)) for word in words if natural(word.text, self.latin, bold)])
 
     def write(self, part):
         size = max(4, round(part.size / self.unit * 2.04) / 2)  # the picture's edges are soft, so words look 2% narrower
@@ -213,7 +215,7 @@ class Scan:
 
 @lru_cache(1)
 def drawn(page, scale, angle):
-    picture = page.page.render(scale=scale).to_pil().convert("RGB")
+    picture = page.document[page.index].render(scale=scale).to_pil().convert("RGB")
     paper = [max(range(128, 256), key=picture.getchannel(band).histogram().__getitem__) for band in "RGB"]  # its usual color, which becomes white
     picture = picture.point([min(255, round(shade * 255 / white)) for white in paper for shade in range(256)])
     return picture.rotate(angle, Image.Resampling.BICUBIC, expand=True, fillcolor="white")
@@ -287,27 +289,31 @@ def face_of(bangla, font, bold, size):
     return face and face.font_variant(size=size)
 
 
-def natural(word, font, bold=False):
+def written(text, font, bold, size):
+    """A picture of a word in white on black, as large as its ink and 4 pixels more on each side. None without a font for it."""
+    if not (face := face_of(bool(BANGLA.search(text)), font, bold, size)):
+        return None
+    x0, y0, x1, y1 = map(round, face.getbbox(text))
+    picture = Image.new("L", (x1 - x0 + 8, y1 - y0 + 8))
+    ImageDraw.Draw(picture).text((4 - x0, 4 - y0), text, 255, face)
+    return picture
+
+
+@lru_cache(10_000)
+def natural(text, font, bold=False):
     """How wide the ink of a word is at a size of one point, or how high for a single letter."""
-    face = face_of(bool(BANGLA.search(word.text)), font, bold, 100)
-    if not face:
-        return 0
-    x0, y0, x1, y1 = face.getbbox(word.text)
-    return (x1 - x0 if len(word.text) > 1 else y1 - y0) / 100
+    picture = written(text, font, bold, 100)
+    return ((picture.width if len(text) > 1 else picture.height) - 8) / 100 if picture else 0
 
 
 def size_of(word, font, bold=False):
-    return (word.width if len(word.text) > 1 else word.height) / natural(word, font, bold)
+    return (word.width if len(word.text) > 1 else word.height) / natural(word.text, font, bold)
 
 
 def drawn_stem(text, font, size):
     """What `stem` is for a word in letters that aren't bold."""
-    if not (face := face_of(bool(BANGLA.search(text)), font, False, max(8, size))):
-        return 0
-    x0, y0, x1, y1 = face.getbbox(text)
-    picture = Image.new("L", (round(x1 - x0) + 8, round(y1 - y0) + 8))
-    ImageDraw.Draw(picture).text((4 - x0, 4 - y0), text, 255, face)
-    return stem(picture.filter(ImageFilter.GaussianBlur(0.8)))
+    picture = written(text, font, False, max(8, size))
+    return stem(picture.filter(ImageFilter.GaussianBlur(0.8))) if picture else 0
 
 
 def font_of(words, dark):
@@ -315,17 +321,14 @@ def font_of(words, dark):
     words = sorted((word for word in words if len(word.text) > 3 and word.sure > 85), key=lambda word: -len(word.text))[:40]
 
     def alike(font):
-        return sum(likeness(dark.crop(tuple(outline([word]))), word.text, face_of(False, font, False, 48)) for word in words)
+        return sum(likeness(dark.crop(tuple(outline([word]))), written(word.text, font, False, 48)) for word in words)
 
     return max(("Times New Roman", "Arial", "Calibri", "Courier New"), key=alike) if fonts.opened("Arial", False, False) else "Times New Roman"
 
 
-def likeness(found, text, face):
-    x0, y0, x1, y1 = map(round, face.getbbox(text))
-    drawn = Image.new("L", (x1 - x0 + 8, y1 - y0 + 8))
-    ImageDraw.Draw(drawn).text((4 - x0, 4 - y0), text, 255, face)
+def likeness(found, drawn):
     found = found.crop(found.point(lambda shade: 255 * (shade > 90)).getbbox())
-    pair = [picture.filter(ImageFilter.GaussianBlur(2)) for picture in (drawn, ImageOps.expand(found.resize((x1 - x0, y1 - y0)), 4))]
+    pair = [picture.filter(ImageFilter.GaussianBlur(2)) for picture in (drawn, ImageOps.expand(found.resize((drawn.width - 8, drawn.height - 8)), 4))]
     both, one, two = (ImageStat.Stat(picture) for picture in (ImageChops.multiply(*pair), *pair))
     return (255 * both.mean[0] - one.mean[0] * two.mean[0]) / max(1, one.stddev[0] * two.stddev[0])  # how they go together, at most 1
 
@@ -423,6 +426,19 @@ def missed(picture, boxes, rules, look, bangla):
     ]
 
 
+def belongs(digit, lines):
+    """Whether a word that was read has this digit already, and only its box is too small, such as for the ১ of ১৫,৫০০. Then the box grows."""
+    middle = outline([digit]).middle[1]
+    for line in lines:
+        for n, word in enumerate(line.words):
+            gap, same = (word.left - digit.left - digit.width, word.text.startswith) if digit.left < word.left else (digit.left - word.left - word.width, word.text.endswith)
+            if gap < 0.3 * word.height and word.top < middle < word.top + word.height and same(digit.text):
+                x0, y0, x1, y1 = outline([word, digit])
+                line.words[n] = word._replace(left=x0, top=y0, width=x1 - x0, height=y1 - y0)
+                return True
+    return False
+
+
 def pictures_in(ink, lines, rules, photos, shadow):
     """What's left when the words and lines are gone: photos, logos, stamps, signatures and drawn bullets."""
     left = ink.copy()
@@ -470,3 +486,42 @@ def heading(box, rules):
 
 def starts_line(box, lines):
     return any(0 < line[0].left - box.x1 < 0.4 * DPI and line[0].top < box.middle[1] < line[0].top + line[0].height for line in lines)
+
+
+def read_scans(folder, language, document, chosen, pool, at_once):
+    """Like pages.read, but reads the words of pages that are pictures. `pool` does that for `at_once` pages while others are drawn."""
+    pages, notes, waiting = [], {"pictures": [], "unsure": [], "fonts": set()}, deque()
+
+    def finish():
+        place, page, width, path, reading = waiting.popleft()
+        words, sure, turned, picture = reading.result()
+        if words:
+            look = lambda parts, bangla: look_at(parts, "ben" if bangla else "eng", path)
+            pages[place] = Scan(page, words, picture, page.width / width, turned, path.with_suffix(".hocr").read_text("utf-8"), look)
+            if sure < UNSURE:
+                notes["unsure"].append(page.index + 1)
+        if not words or not pages[place].pieces:
+            page.pieces, page.scanned, pages[place] = [], True, page
+            notes["pictures"].append(page.index + 1)
+        else:  # an open page keeps its pictures in memory, about 14 MB. `drawn` opens it again
+            page.textpage.close()
+            page.page.close()
+
+    for step, number in enumerate(chosen):
+        say(stage="reading", step=step - len(waiting), steps=len(chosen))
+        page = Page(document, number)
+        pages.append(page)
+        typed = has_text(page, True)
+        if typed and not wrong_letters(page):
+            notes["fonts"].update(page.replaced)
+            continue
+        picture, path = draw(page, with_text=typed), folder / f"page{number}.pgm"
+        waiting.append((step, page, picture.width, path, pool.submit(read, picture, path, LANGUAGES[language], "hocr")))
+        if len(waiting) > at_once:
+            finish()
+    while waiting:
+        say(stage="reading", step=len(chosen) - len(waiting), steps=len(chosen))
+        finish()
+    if not any(page.pieces for page in pages):
+        raise Refused("nothing_read")
+    return pages, notes

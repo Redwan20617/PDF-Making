@@ -64,7 +64,7 @@ Then the smaller ones:
 
 **Done (part 2):** PDF to Text, in the browser.
 
-**Done (part 3):** Scanned PDF to Word and Scanned PDF to Excel.
+**Done (part 3):** Scanned PDF to Word and Scanned PDF to Excel, since 27 December 2026 in the browser.
 
 **Done (part 4):** PDF to Markdown, HTML, EPUB, JSON and CSV, and extraction of tables, images and links, all in the browser.
 
