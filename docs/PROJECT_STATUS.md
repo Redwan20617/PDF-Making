@@ -24,6 +24,8 @@ Last updated: 27 December 2026
 - **Files created, mainly:** in `frontend/lib/pdf/`: `structure.ts`, `tables.ts`, `write-out.ts`, `write-excel.ts`, `signatures.ts`, `repair.ts`, `web.ts`, `compare.ts`, `compose.ts`, `accessibility.ts`, `find-links.ts`, `pictures.ts`; also `frontend/lib/diff.ts`, `frontend/scripts/qpdf-worker.js`, and in `frontend/components/tools/`: `check-tools.tsx`, `extract-tools.tsx`, `flatten-tool.tsx`, `structure-tools.tsx`, `repair-tools.tsx`, `signatures-tool.tsx`, `compare-tool.tsx`, `compose-tool.tsx`. Tests: `structure-tools`, `file-tools`, `compare`, `compose` and others.
 - **Files changed, mainly:** `frontend/lib/pdf/typeset.ts`, `read-page.ts`, `to-text.ts`, `frontend/lib/live-tools.ts`, `frontend/lib/tools.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/scripts/copy-assets.mjs`.
 - **New packages:** `@neslinesli93/qpdf-wasm`, `pkijs`, `asn1js`, `marked`. Free for commercial use.
+- **Tested:** 352 browser tests passed on phone and computer sizes, and 306 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before.
+- **Not public yet.** They go live when `main` is updated.
 - **Database changes:** none. **APIs created or changed:** none.
 
 ### What's left
@@ -312,6 +314,7 @@ Checked separately, on a cloud machine:
 | Validate Signatures: files signed with OpenSSL (RSA, elliptic curve, SHA-1, time stamps) | An unchanged file, an addition, and a change of one letter were each told apart |
 | Compare Documents: a text of 6,600 words with four edits that moved every line | Exactly the four edits, in 2 s. Seven PDFs saved again by another program: no changes found |
 | Markdown to PDF: 14 real files from open-source projects | All made and the pages of four looked at by eye |
+| Detect Page Orientation: 75 sample PDFs | 62 all upright and one mostly written sideways, all right. The other 12 have no words that it can read, and it says so. A Chinese scan of 14 pages took 93 s before that was clear |
 | Text to PDF: 2 MB in English and Bangla | 294 pages in 11 s |
 | Grayscale: the same 75 PDFs, and a page with every kind of color in the PDF standard | 82 of 175 pages had color, and no page has any left. No text changed. Exception: small note icons, which the PDF reader draws itself. Slowest: 10 s for 14 full-page photos |
 | OCR in the browser: 26 printed pages that we made to look scanned, in six Bangla fonts and two English ones | Wrong letters in 100: Bangla 0.7, Bangla with English 2.1, English 0. Worst: 8.4, in the font Ani |

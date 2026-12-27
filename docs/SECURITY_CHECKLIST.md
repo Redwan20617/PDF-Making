@@ -48,7 +48,7 @@ Nine tools send files to a server: Compress PDF, Word, Excel and PowerPoint to P
 - **Passwords stay in the browser.** They're used in memory and never sent, stored or logged. Protect PDF uses AES-256 and refuses to offer a file that opens without its password.
 - **Remove Metadata deletes, it doesn't hide.** A test plants names in seven places, including an unused object and a photo's camera details, and searches every object in the output for them.
 - Security headers: `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, no framing.
-- `npm audit`: no known vulnerabilities on 26 December 2026.
+- `npm audit`: no known vulnerabilities on 27 December 2026.
 
 ## The server, checked by tests
 
