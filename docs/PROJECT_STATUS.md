@@ -27,6 +27,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 - **New package:** `pyodide`. Building the site also fetches five Python packages from PyPI and jsDelivr, and refuses them if their fingerprint is wrong. All free for commercial use.
 - **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/compress-pdf` and `pdf-to-word` still work, but the site doesn't use them anymore.
 - **Tested:** 360 browser tests passed on phone and computer sizes, and 334 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. Three of these ran out of time in the full run, where eight tests share one machine, and passed after they got smaller pictures or more time. The server's own 116 tests passed too. The container for the site wasn't built again, only its files and settings were checked.
+- **Live since 27 December 2026.** On the live site, all 28 browser tests of the two tools passed, and all 75 pages in its sitemap open. The first PDF took 11 seconds to become a Word file there, with a download of 14 MB.
 
 | Checked | Result |
 |---|---|
