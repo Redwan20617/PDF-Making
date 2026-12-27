@@ -27,6 +27,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 - **New packages in the browser:** openpyxl, et_xmlfile and python-pptx (MIT), and XlsxWriter (BSD-2-Clause). They're fetched from PyPI when the site is built, and refused if their fingerprint is wrong.
 - **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/pdf-to-excel` and `pdf-to-powerpoint` still work, but the site doesn't use them anymore.
 - **Tested:** 358 browser tests passed on phone and computer sizes, and 338 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. The server's own 116 tests passed too. The container for the site wasn't built again. Nothing was opened in Microsoft Excel or PowerPoint.
+- **Live since 27 December 2026.** On the live site, all 18 browser tests of the three converters passed, and all 77 pages in its sitemap open. The first PDF took 10 seconds there, with a download of 15 MB. The next two tools downloaded nothing more.
 
 | Checked | Result |
 |---|---|
