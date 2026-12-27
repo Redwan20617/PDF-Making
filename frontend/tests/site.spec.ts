@@ -46,6 +46,19 @@ test("search looks through every category", async ({ page }) => {
   await expect(search).toHaveValue("");
 });
 
+test("the homepage recommends only tools that work", async ({ page }) => {
+  await page.goto("/");
+  const popular = page.locator("section", { has: page.locator("#popular") });
+  await expect(popular.getByRole("listitem")).toHaveCount(8);
+  await expect(popular.getByText("Soon")).toHaveCount(0);
+  const uses = page.locator("section", { has: page.locator("#use-cases") });
+  for (const tab of await uses.getByRole("tab").all()) {
+    await tab.click();
+    await expect(uses.getByRole("listitem")).toHaveCount(3);
+    await expect(uses.getByText("Soon")).toHaveCount(0);
+  }
+});
+
 test("live tools work and unfinished tools say so", async ({ page }) => {
   await page.goto("/sitemap.xml");
   const sitemap = await page.content();

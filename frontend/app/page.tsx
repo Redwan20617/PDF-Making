@@ -1,4 +1,4 @@
-import { Bot, FileCheck, Laptop, MousePointerClick, Sparkles, Tag } from "lucide-react";
+import { FileCheck, Gift, Languages, Laptop, MousePointerClick, Tag } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { AiPreview } from "@/components/ai-preview";
@@ -33,23 +33,25 @@ const REASONS = [
   { icon: FileCheck, title: "Checked results", text: "Every new PDF is reopened and checked before you can download it." },
   { icon: MousePointerClick, title: "One job per page", text: "Each tool has its own page with the options for that job and nothing else." },
   { icon: Tag, title: "Honest labels", text: "If a tool isn't finished it says “Soon”. You won't find buttons that do nothing." },
-  { icon: Sparkles, title: "Room to go further", text: "Digital signatures and saved workflows are planned on the same foundation." },
-  { icon: Bot, title: "Answers with sources", text: "The planned AI assistant will point to the page behind each answer, in English and Bangla." },
+  { icon: Languages, title: "Bangla that works", text: "Add Bangla text to a PDF with its joined letters intact. It can still be searched and copied afterwards." },
+  { icon: Gift, title: "Free, without an account", text: "Every tool that runs in your browser is free, as often as you like." },
 ];
 
 const USE_CASES = [
-  { name: "Students", text: "Put lecture notes, readings and assignments into one file before a deadline, then turn them into study material.", tools: ["merge-pdf", "pdf-question-generator", "explain-pdf"] },
-  { name: "Teachers", text: "Bundle worksheets for a class, build question papers and share them as a single document.", tools: ["merge-pdf", "pdf-question-generator", "create-pdf-form"] },
-  { name: "Researchers", text: "Save just the pages you need from a long paper, pull out tables, and find the page that supports a claim.", tools: ["extract-pdf-pages", "extract-pdf-tables", "chat-with-pdf"] },
-  { name: "Businesses", text: "Combine invoices and reports, number the pages, and send customers a smaller file.", tools: ["merge-pdf", "add-page-numbers", "compress-pdf"] },
-  { name: "Freelancers", text: "Send a proposal, contract and portfolio as one PDF, then get the contract signed.", tools: ["merge-pdf", "sign-pdf", "watermark-pdf"] },
-  { name: "Legal professionals", text: "Assemble case files in order, compare contract versions and remove confidential details for good.", tools: ["organize-pdf-pages", "compare-pdf", "redact-pdf"] },
+  { name: "Students", text: "Put lecture notes, readings and assignments into one file before a deadline, and highlight what matters.", tools: ["merge-pdf", "annotate-pdf", "extract-pdf-pages"] },
+  { name: "Teachers", text: "Bundle worksheets for a class, number the pages, and make a form that students can fill in.", tools: ["merge-pdf", "add-page-numbers", "create-pdf-form"] },
+  { name: "Researchers", text: "Save just the pages you need from a long paper, add your comments, and copy out the text.", tools: ["extract-pdf-pages", "annotate-pdf", "pdf-to-text"] },
+  { name: "Businesses", text: "Combine invoices and reports, number the pages, and put a password on what you send.", tools: ["merge-pdf", "add-page-numbers", "protect-pdf"] },
+  { name: "Freelancers", text: "Send a proposal, contract and portfolio as one PDF, with your logo on the pages and hidden details removed.", tools: ["merge-pdf", "watermark-pdf", "remove-pdf-metadata"] },
+  { name: "Legal professionals", text: "Assemble case files in order, stamp drafts, and remove confidential details for good.", tools: ["organize-pdf-pages", "stamp-pdf", "redact-pdf"] },
 ];
 
 const FAQS = [
   { q: "Which tools work today?", a: `${LIVE_TOOLS.map(({ name }) => name).join(", ")}. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
   { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
-  { q: "Is my document private?", a: "Most tools never upload your file. A few jobs, such as compressing, reading scans or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result." },
+  { q: "Is my document private?", a: toolBySlug("compress-pdf")?.live
+      ? "Most tools never upload your file. A few jobs, such as compressing, reading scans or converting to and from Word, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
+      : "Yes. Every tool that works today runs in your browser, so your file is never uploaded." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },
   { q: "How good will PDF to Word and Excel be?", a: toolBySlug("pdf-to-word")?.live
       ? "Text, headings, lists, tables, links and pictures become real Word or Excel content, and you can compare each Word page with your PDF before you download it. Scans have their own two tools, and complicated layouts need checking."
@@ -66,7 +68,7 @@ export default function Home() {
         <div className="container-page grid items-center gap-10 py-14 lg:grid-cols-[1.05fr_1fr] lg:gap-16 lg:py-24">
           <div className="grid gap-6">
             <h1 className="text-4xl leading-[1.08] sm:text-5xl lg:text-[3.4rem]">{TAGLINE}</h1>
-            <p className="max-w-xl text-lg text-pretty text-muted">Edit, convert, compress, organize and understand your documents with powerful PDF tools and AI.</p>
+            <p className="max-w-xl text-lg text-pretty text-muted">Merge, split, edit, fill in and protect your PDFs, right in your browser. It&apos;s free, and you don&apos;t need an account.</p>
             <Link href="/tools" className={`${buttonClass({ variant: "secondary", size: "lg" })} justify-self-start`}>
               See all tools
             </Link>
@@ -78,7 +80,7 @@ export default function Home() {
 
       <Section id="popular" title="Popular tools">
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {pick(POPULAR).map((tool) => (
+          {pick(POPULAR).filter((tool) => tool.live).slice(0, 8).map((tool) => (
             <li key={tool.slug}>
               <ToolCard tool={tool} />
             </li>
