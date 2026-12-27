@@ -7,6 +7,7 @@ import { Notice } from "@/components/ui/notice";
 import { StatePanel } from "@/components/ui/state-panel";
 import { toast } from "@/components/ui/toast";
 import { baseName, formatBytes, plural } from "@/lib/format";
+import { saveFile } from "@/lib/save-file";
 import { LIMITS } from "@/lib/limits";
 import type { Attached } from "@/lib/pdf/attachments";
 import { explain } from "@/lib/pdf/error";
@@ -48,9 +49,7 @@ async function saveFiles({ file, password }: OnePdf, ids: number[]) {
   try {
     const files = await (await import("@/lib/pdf/attachments")).readAttached(file, ids, password);
     const { name, blob } = files.length === 1 ? files[0] : { name: `${baseName(file.name)}-attachments.zip`, blob: await (await import("@/lib/zip")).zip(files) };
-    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+    saveFile(name, blob);
   } catch (error) {
     toast(explain(error, "This file couldn't be saved."), "error");
   }

@@ -6,6 +6,8 @@ import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { AttachmentViewer, AttachTool, RemoveAttachmentsTool } from "@/components/tools/attachment-tools";
 import { AccessibilityTool, DirectionTool, FontsTool } from "@/components/tools/check-tools";
+import { CompareTool } from "@/components/tools/compare-tool";
+import { ComposeTool } from "@/components/tools/compose-tool";
 import { CompressTool } from "@/components/tools/compress-tool";
 import { CropTool } from "@/components/tools/crop-tool";
 import { EditorTool, SignTool } from "@/components/tools/editor-tool";
@@ -15,6 +17,7 @@ import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
 import { GrayscaleTool } from "@/components/tools/grayscale-tool";
 import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
+import { RepairTool, WebTool } from "@/components/tools/repair-tools";
 import { RedactTool } from "@/components/tools/redact-tool";
 import { LinksTool } from "@/components/tools/links-tool";
 import { MergeTool } from "@/components/tools/merge-tool";
@@ -30,6 +33,7 @@ import { PdfToTextTool } from "@/components/tools/pdf-to-text-tool";
 import { ExtractTool, RemoveTool } from "@/components/tools/pick-pages-tool";
 import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
 import { ScanToOfficeTool } from "@/components/tools/scan-to-office-tool";
+import { SignaturesTool } from "@/components/tools/signatures-tool";
 import { SplitTool } from "@/components/tools/split-tool";
 import { StampTool } from "@/components/tools/stamp-tool";
 import { ExtractTablesTool, PdfToCsvTool, PdfToEpubTool, PdfToHtmlTool, PdfToJsonTool, PdfToMarkdownTool } from "@/components/tools/structure-tools";
@@ -44,6 +48,12 @@ import { CATEGORIES, categoryBySlug, toolBySlug, TOOLS, toolsIn, type Category, 
 /** The working part of each live tool. Its text is in lib/live-tools.ts. */
 const WORKSPACES: Record<string, ReactNode> = {
   "merge-pdf": <MergeTool />,
+  "repair-pdf": <RepairTool />,
+  "text-to-pdf": <ComposeTool kind="text" />,
+  "markdown-to-pdf": <ComposeTool kind="markdown" />,
+  "compare-pdf": <CompareTool />,
+  "validate-pdf-signatures": <SignaturesTool />,
+  "optimize-pdf-for-web": <WebTool />,
   "add-pages-to-pdf": <MergeTool pagesFirst />,
   "split-pdf": <SplitTool />,
   "extract-pdf-pages": <ExtractTool />,

@@ -38,6 +38,9 @@ Nine tools send files to a server: Compress PDF, Word, Excel and PowerPoint to P
 - **Old answers and deleted fields leave the file.** After a form is filled in or changed, everything that's no longer used is deleted from it. A test plants answers, replaces one and deletes the other, and searches every object in the output for them.
 - **Deleted links and attached files leave the file.** A removed attachment goes from the list, the page, its pop-up and every place that names it, and its contents are deleted. Tests search every object in the output for them.
 - **Links can only open a website, an email or a phone call, or a page of the same PDF.** Typed addresses that would run a script or open a file are refused.
+- **Checking signatures never says more than it knows.** The page says that it can't confirm who signed. A signature that covers only part of the file is reported as such, and the version that was signed can be saved. Tests use files signed with OpenSSL: unchanged, changed by one letter, added to, and with something hidden in the gap.
+- **Nothing in a Markdown file runs or is fetched.** Its HTML is taken apart for its words only, pictures aren't loaded, and only links to websites, email addresses, phone numbers and headings are kept.
+- **Pages and e-books made from a PDF contain no scripts,** and the preview of an HTML page is shown in a closed frame.
 - **Attached files are never opened here.** They're only saved, with any folder names taken off, and the page warns that they can be harmful.
 - **Cropping doesn't pretend to remove anything.** The page and the result say that what's cut off is hidden and can be brought back.
 - **Scripts in a form never run here.** Our code reads fields and answers only. Scripts already in the file stay in it, for the apps that people use later, and the page says so.

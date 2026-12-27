@@ -115,7 +115,6 @@ export const TOOLS: Tool[] = [
     ["summarize-pdf", "Summarize PDF", "Get a short version of a long document.", ListChecks],
     ["translate-pdf", "Translate PDF", "Translate between English, Bangla and more.", Languages],
     ["extract-pdf-data", "Extract Data", "Collect names, dates, amounts and your own structured fields.", FileSearch],
-    ["compare-pdf", "Compare Documents", "See what changed between two versions.", FileDiff],
     ["pdf-question-generator", "Question Generator", "Make quizzes, flashcards and study notes.", GraduationCap],
     ["explain-pdf", "Explain PDF", "Turn difficult text into simple English or Bangla.", BookOpenCheck],
   ]),
@@ -129,6 +128,7 @@ export const TOOLS: Tool[] = [
     ["request-signatures", "Request Signatures", "Send a document to others and track who has signed.", UserPen],
   ]),
   ...listed("document-tools", [
+    ["compare-pdf", "Compare Documents", "See what changed between two versions.", FileDiff],
     ["pdf-metadata-viewer", "Metadata Viewer", "See page count, file information and hidden metadata.", Info],
     ["change-pdf-page-size", "Change Page Size", "Resize pages to A4, Letter or your own size.", Scaling],
     ["pdf-accessibility-checker", "Accessibility Checker", "Find what makes a PDF hard to use with a screen reader.", Accessibility],

@@ -7,14 +7,34 @@ Last updated: 27 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
-| 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
-| 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
+| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing. Left: HTML to PDF and PDF/A, which need a server |
+| 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, and extracting tables, images and links |
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-50 tools work. 41 of them run in the browser. Nine need our server, and the server needs hosting before the public can use them.
+69 of 79 tools work. 60 of them run in the browser. Nine need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
 
-## Latest: five more tools without a server
+## Latest: 19 more tools without a server
+
+- **Sign and check:** Sign PDF (drawn, typed or a picture, with initials and date), Flatten PDF, Extract Images, Extract Links, Detect Page Orientation, Font Inspector, Accessibility Checker.
+- **Get content out:** PDF to Markdown, HTML, EPUB, JSON and CSV, and Extract Tables to Excel or CSV.
+- **Make, compare and repair:** Text to PDF, Markdown to PDF, Compare Documents, Repair PDF, Optimize for Web, Validate Signatures.
+- **Better in the editor and in forms:** a row with an emoji or a letter that our fonts don't have used to become one picture. Now only that letter does, and the words around it can be searched.
+- **Compare Documents** moved from AI PDF Tools to Document Tools, because it uses no AI. Its address is the same.
+- **Files created, mainly:** in `frontend/lib/pdf/`: `structure.ts`, `tables.ts`, `write-out.ts`, `write-excel.ts`, `signatures.ts`, `repair.ts`, `web.ts`, `compare.ts`, `compose.ts`, `accessibility.ts`, `find-links.ts`, `pictures.ts`; also `frontend/lib/diff.ts`, `frontend/scripts/qpdf-worker.js`, and in `frontend/components/tools/`: `check-tools.tsx`, `extract-tools.tsx`, `flatten-tool.tsx`, `structure-tools.tsx`, `repair-tools.tsx`, `signatures-tool.tsx`, `compare-tool.tsx`, `compose-tool.tsx`. Tests: `structure-tools`, `file-tools`, `compare`, `compose` and others.
+- **Files changed, mainly:** `frontend/lib/pdf/typeset.ts`, `read-page.ts`, `to-text.ts`, `frontend/lib/live-tools.ts`, `frontend/lib/tools.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/scripts/copy-assets.mjs`.
+- **New packages:** `@neslinesli93/qpdf-wasm`, `pkijs`, `asn1js`, `marked`. Free for commercial use.
+- **Database changes:** none. **APIs created or changed:** none.
+
+### What's left
+
+| Tool | What it needs |
+|---|---|
+| Chat with PDF, Summarize, Translate, Extract Data, Question Generator, Explain | An AI provider, which costs money for each use, and a server that keeps its key secret |
+| Request Signatures | Accounts, email and a server |
+| HTML to PDF, PDF to PDF/A, Validate PDF/A | More programs on our server |
+
+## Before that: five more tools without a server
 
 - **Change Page Size:** A4, A3, A5, Letter, Legal or your own size in millimeters, for all pages or some. What's on the page grows or shrinks to fit, or keeps its size, which adds margins. Links, comments, form fields and bookmarks move along.
 - **Grayscale PDF:** text, drawings and pictures become gray. Text stays text. The result can be compared with the original, and pages that still have color are named.
@@ -38,7 +58,7 @@ Last updated: 27 December 2026
 
 ### Free, on Cloudflare
 
-- **The 41 browser tools, without uploads.** The other 9 stay marked "Soon". The rented server can follow later.
+- **The browser tools, without uploads.** The other 9 stay marked "Soon". The rented server can follow later.
 - **Tested** in Cloudflare's own test program, on phone and computer sizes: 208 browser tests passed. That was before the five newest tools. The full version with our server still passes all of its tests.
 - **Files created:** `frontend/wrangler.jsonc`, `frontend/scripts/write-headers.mjs`. **Database and API changes:** none.
 - **Still needed:** a Cloudflare account. It hasn't run on a real one yet. Cloudflare publishes the branch `main`, so work goes there only when it's finished.
@@ -286,6 +306,13 @@ Checked separately, on a cloud machine:
 | 600-page PDF in Redact | Opens in 0.9 s. Search takes 7 s, and results show as they come. Ten covered pages are saved in 5 s |
 | Merge 14 forms with another PDF: six from open-source projects, two of our own, and six that our tool filled in | Every answer still shows in PDFium. The only differences are arrows of dropdowns, lists without an answer, and borders that PDFium draws itself |
 | Change Page Size: all 175 pages of 75 sample PDFs, to A4 | Every page has the right size. In PDFium they look as before, only a little softer where they were scaled |
+| The six converters (Markdown, HTML, EPUB, JSON, CSV, tables) on 75 sample PDFs | No errors. 74 e-books pass the official EPUB checker without a remark, and 35 Excel files open in a second program with real numbers |
+| Repair: 42 files that we damaged in different ways (cut off, holes, wrong index, missing start or end) | 39 opened again, with a note about what was wrong. Three hold nothing that can be read, and the tool says so. 25 healthy PDFs: nothing invented |
+| Optimize for Web: 75 sample PDFs | All 75 were made. Desktop qpdf confirmed the web order in 69 of the first 72; in the other three its version counts one hint table differently, and they open normally |
+| Validate Signatures: files signed with OpenSSL (RSA, elliptic curve, SHA-1, time stamps) | An unchanged file, an addition, and a change of one letter were each told apart |
+| Compare Documents: a text of 6,600 words with four edits that moved every line | Exactly the four edits, in 2 s. Seven PDFs saved again by another program: no changes found |
+| Markdown to PDF: 14 real files from open-source projects | All made and the pages of four looked at by eye |
+| Text to PDF: 2 MB in English and Bangla | 294 pages in 11 s |
 | Grayscale: the same 75 PDFs, and a page with every kind of color in the PDF standard | 82 of 175 pages had color, and no page has any left. No text changed. Exception: small note icons, which the PDF reader draws itself. Slowest: 10 s for 14 full-page photos |
 | OCR in the browser: 26 printed pages that we made to look scanned, in six Bangla fonts and two English ones | Wrong letters in 100: Bangla 0.7, Bangla with English 2.1, English 0. Worst: 8.4, in the font Ani |
 | OCR in the browser: the server's own tests, run against the web page | All 14 that apply passed: crooked, sideways and upside-down pages, shadows, turned pages, old Bangla fonts, text from an earlier reading, blank and noisy pages |
@@ -331,7 +358,7 @@ Checked separately, on a cloud machine:
 - PDF to Word refuses Bangla PDFs that hold only shapes, and points to Scanned PDF to Word. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
-- Emoji and scripts such as Arabic and Hindi are added as pictures, which can't be searched.
+- Emoji and letters of scripts such as Hindi and Chinese are added as small pictures, which can't be searched. Rows with Arabic become one picture.
 - The editor can't turn things by any angle, select several at once, or change comments that are already in a file.
 - **Finding blanks isn't perfect.** It works by shape, so unusual layouts, very faint scans and pages photographed at an angle can give wrong or missing fields. In a scan, blanks get plain names such as "Text 1", because its words can't be read until OCR (Phase 4).
 - Totals and other scripts in a form don't run in our tools. Those fields are marked, so that people can fill them in themselves.
@@ -349,11 +376,18 @@ Checked separately, on a cloud machine:
 - Comments haven't been opened in Adobe Acrobat. They follow the PDF standard and show in Chrome's PDF engine.
 - **Cropping hides, it doesn't delete.** The page and the result say so.
 - Headers and footers go on top of what's on the page. The tool doesn't check for text that's already there.
-- Links are invisible areas. Web addresses in the text aren't found automatically.
+- Links are invisible areas. Extract Links finds web addresses in the text, but doesn't turn them into links.
 - Bookmarks and attached files show in desktop readers, but not in many phone apps. The new files haven't been opened in Adobe Acrobat.
 - The server is one program on one machine. A restart ends the work in progress, and visitors must start again.
 - When a stream's length is stored separately, pdf-lib can drop the last byte of its checksum. Pages look the same, but strict checkers show a warning.
 - HEIC and WebP images aren't accepted.
+- **Sign PDF adds a picture of a signature,** not a digital signature, and we make no promise about what it means in law.
+- **Validate Signatures can't confirm who signed.** It has no list of trusted issuers and doesn't ask whether a certificate was withdrawn. It hasn't been tried on files signed by commercial services.
+- **Compare Documents** compares words in the order of the file. Text that moved shows as removed and added, and two scans can't be compared well. Pictures and colors are only compared on pages where no word changed or moved.
+- **Repair PDF can't bring back what's gone.** It names the pages that are damaged or empty.
+- **Markdown to PDF** shows pictures as their description, and leaves out what HTML tags do. Formulas and diagrams stay as text.
+- **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
+- The new Excel files and e-books haven't been opened in Microsoft Excel or on an e-reader.
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.

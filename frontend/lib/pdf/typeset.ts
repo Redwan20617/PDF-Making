@@ -53,16 +53,15 @@ export async function openTypesetter(doc: PDFDocument) {
     return face;
   }
 
-  /** Splits text where the font changes. Nothing when neither font has a letter, or for scripts that run from right to left. */
+  /** Splits text where the font changes. A part that neither font can write has no face. */
   function runsOf(text: string, style: Face[]) {
-    const runs: { face: Face; text: string }[] = [];
-    for (const char of text) {
-      const point = char.codePointAt(0)!;
-      const joiner = point === 0x200c || point === 0x200d; // belongs to the letters around it
-      const face = joiner && runs.length ? runs.at(-1)!.face : style.find(({ has }) => has.has(point));
-      if (!face || (point >= 0x590 && point < 0x900)) return undefined;
-      if (runs.at(-1)?.face === face) runs.at(-1)!.text += char;
-      else runs.push({ face, text: char });
+    const runs: { face?: Face; text: string }[] = [];
+    for (const { segment } of new Intl.Segmenter().segment(text)) {
+      const points = [...segment].map((char) => char.codePointAt(0)!);
+      const seen = points.filter((point) => point !== 0x200c && point !== 0x200d && point !== 0xfe0e && point !== 0xfe0f); // these only change the letters around them
+      const face = seen.length ? style.find(({ has }) => seen.every((point) => has.has(point))) : runs.at(-1)?.face;
+      if (runs.length && runs.at(-1)!.face === face) runs.at(-1)!.text += segment;
+      else runs.push({ face, text: segment });
     }
     return runs;
   }
@@ -82,16 +81,24 @@ export async function openTypesetter(doc: PDFDocument) {
     const scale = 6;
     const { png, width, height, descent } = await textPicture(text, size * scale, color, `${italic ? "italic " : ""}${bold ? 700 : 400}`, cssFamily(family));
     const { ref } = await doc.embedPng(png);
-    return `q ${[width / scale, 0, 0, height / scale, x, y - descent / scale].map((value) => value.toFixed(3)).join(" ")} cm ${nameFor("XObject", ref)} Do Q\n`;
+    const drawn = `q ${[width / scale, 0, 0, height / scale, x, y - descent / scale].map((value) => value.toFixed(3)).join(" ")} cm ${nameFor("XObject", ref)} Do Q\n`;
+    return { drawn, wide: width / scale };
   }
 
   return {
     /** The commands that write one row, starting at x,y. The color must be set already. */
     async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor) {
-      const runs = runsOf(text, await Promise.all(fontFiles(style).map(open)));
-      if (!runs) return picture(text, style, size, x, y, nameFor);
-      let result = "BT\n";
+      const faces = await Promise.all(fontFiles(style).map(open));
+      // Scripts that run from right to left change the order of the whole row.
+      const runs = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe]/.test(text) ? [{ face: undefined, text }] : runsOf(text, faces);
+      let result = "";
       for (const { face, text: run } of runs) {
+        if (!face) {
+          const { drawn, wide } = await picture(run, style, size, x, y, nameFor);
+          result += drawn;
+          x += wide;
+          continue;
+        }
         const buffer: Shaper = new Buffer();
         buffer.addText(run);
         buffer.guessSegmentProperties();
@@ -99,7 +106,7 @@ export async function openTypesetter(doc: PDFDocument) {
         const infos = buffer.getGlyphInfos();
         const places = buffer.getGlyphPositions();
         const starts = [...new Set(infos.map(({ cluster }) => cluster)), run.length];
-        result += `${nameFor("Font", face.ref)} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm `;
+        result += `BT\n${nameFor("Font", face.ref)} ${size} Tf 1 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)} Tm `;
         let [pen, drawn, rise] = [0, 0, 0]; // where the next letter belongs, and where the file would put it
         for (let i = 0; i < infos.length; ) {
           const { cluster } = infos[i];
@@ -122,10 +129,10 @@ export async function openTypesetter(doc: PDFDocument) {
           }
           result += noted ? "] TJ EMC " : "] TJ ";
         }
-        if (rise) result += "0 Ts ";
+        result += `${rise ? "0 Ts " : ""}ET\n`;
         x += (pen * size) / 1000;
       }
-      return `${result}ET\n`;
+      return result;
     },
 
     /** Puts the fonts in the file. */

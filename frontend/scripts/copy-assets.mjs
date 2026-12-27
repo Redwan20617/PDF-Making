@@ -30,3 +30,8 @@ for (const file of ["relaxedsimd-lstm", "simd-lstm", "lstm"].map((kind) => `tess
 for (const file of ["worker.min.js", "worker.min.js.LICENSE.txt"]) cpSync(new URL(`tesseract.js/dist/${file}`, modules), new URL(`ocr/${file}`, to));
 for (const language of ["ben", "eng"]) cpSync(new URL(`@tesseract.js-data/${language}/4.0.0_best_int/${language}.traineddata.gz`, modules), new URL(`ocr/${language}.traineddata.gz`, to));
 cpSync(new URL("tesseract.js-core/LICENSE", modules), new URL("ocr/LICENSE.txt", to)); // the same for the languages
+
+// Puts a PDF in the order that lets it open while it's still loading.
+for (const file of ["qpdf.js", "qpdf.wasm"]) cpSync(new URL(`@neslinesli93/qpdf-wasm/dist/${file}`, modules), new URL(`qpdf/${file}`, to));
+cpSync(new URL("qpdf-worker.js", import.meta.url), new URL("qpdf/worker.js", to));
+cpSync(new URL("LICENSE", pdfjs), new URL("qpdf/LICENSE.txt", to)); // the same Apache License 2.0

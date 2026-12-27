@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 41 of the 50 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images) and Tesseract (reading scans)
+   └── PDF work for 60 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images) and Tesseract (reading scans)
 ```
 
 Nine tools use the server: Compress PDF, Word, Excel and PowerPoint to PDF and back, and Scanned PDF to Word and Excel.
@@ -22,6 +22,9 @@ Nine tools use the server: Compress PDF, Word, Excel and PowerPoint to PDF and b
 | Fonts in the editor | Arimo, Carlito, Tinos, Cousine, Noto Sans and Serif Bengali through `@expo-google-fonts/*` (MIT and OFL-1.1) | The first four take exactly the same room as Arial, Calibri, Times New Roman and Courier New. The licences allow putting them in a PDF. `scripts/copy-assets.mjs` serves them from our own address, with their licences |
 | Shaping text | `harfbuzzjs` (MIT) | Puts Bangla letters in the right shapes and places, and stores only the letters used. The same engine as in Chrome |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
+| Optimize for Web | qpdf 12 through `@neslinesli93/qpdf-wasm` (ISC; qpdf itself is Apache-2.0) | Putting a file in web order is a well-known job of qpdf. It runs in a worker, from our own address |
+| Checking signatures | `pkijs` and `asn1js` (BSD-3-Clause) | They read the certificates. The sums themselves are done by the browser's own encryption |
+| Reading Markdown | `marked` (MIT) | Small and widely used. We only use its reader, never its HTML |
 | Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
 | Compression | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller |
 | PDF to Office | Our own layout engine on pypdfium2, with python-docx, openpyxl and python-pptx (MIT) to write the files | The ready-made choices are under the AGPL, cost money, or did much worse on our samples. See below |
@@ -163,6 +166,25 @@ It runs in the browser, on the same `readPage` that the editor and Redact PDF us
 **Why not on the server.** The layout engine behind PDF to Word finds more structure, but then every file would be uploaded and the tool would need hosting. On 73 documents, the order of the words agreed 0.83 with that engine and 0.80 with the program pdftotext. Those two agreed only 0.77 with each other (1 is the same). Text that we know letter by letter, five Bangla PDFs from Chrome and LibreOffice, came out exactly.
 
 **Order.** We trust the order of the file. That's right for almost everything that Word, Chrome, LibreOffice and LaTeX make, columns too. Charts, some forms and some tables that were filled column by column come out in another order than you'd read them.
+
+## Signing, checking and repairing
+
+- **Sign PDF** puts a picture of a signature on the page with the editor (`components/tools/editor/`). It isn't a digital signature, and the page says so.
+- **Validate Signatures** (`lib/pdf/signatures.ts`) reads each signature from the gap that its own byte range leaves, works out the sum of the rest again, and lets `pkijs` compare. If the range has more than one gap, or the gap holds anything but the signature, it isn't checked. It has no list of trusted issuers, so it never says that a person is who they claim to be.
+- **Repair PDF** (`lib/pdf/repair.ts`) looks for what's wrong with the start, the end, the index and each stream. Only when something is, it keeps the parts of the file that are whole, builds the index and the list of pages again, and draws every page to find empty ones.
+- **Optimize for Web** (`lib/pdf/web.ts`) gives the file to qpdf in a worker. This build of qpdf can't mend anything, so when it refuses a file, it gets a copy that pdf-lib wrote.
+
+## Getting the content out
+
+`lib/pdf/structure.ts` turns the pages into headings, paragraphs, lists, tables and pictures, on top of what PDF to Text uses. `lib/pdf/write-out.ts` and `write-excel.ts` write Markdown, HTML, EPUB, JSON, CSV and Excel from that, so all of them agree. `lib/pdf/tables.ts` finds tables by their lines, or by columns of words that line up.
+
+## Comparing two versions
+
+`lib/pdf/compare.ts` reads the words of both files in order, and `lib/diff.ts` finds the changes. Long texts are first tied together at groups of three words that both have only once. The changes go into the newer file as comments, through the same code as in the editor. Pages whose words are the same, in the same places, are also compared as pictures.
+
+## Text and Markdown to PDF
+
+`lib/pdf/compose.ts` places text on pages itself: rows, lists, tables that go on over several pages, quotes and code. It writes with the editor's fonts and shaping, so Bangla is real text. Nothing is loaded from other addresses, so pictures in Markdown show as their description. Letters that no font has, such as emoji, become small pictures. That's now so in the editor and in forms too, where the whole row used to become one picture.
 
 ## Browser or server?
 

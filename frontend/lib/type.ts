@@ -54,9 +54,10 @@ function addFonts() {
 }
 
 /** Waits for the fonts a text needs, so that measuring it is right. */
-export function loadFonts(item: TextItem) {
+export const loadFonts = (item: TextItem) => loadStyle(styleOf(item), item.text).then(() => (known = new WeakMap()));
+export function loadStyle(style: Style, text = "") {
   addFonts();
-  return document.fonts.load(cssFont(styleOf(item), 16), item.text || "a").then(() => (known = new WeakMap()));
+  return document.fonts.load(cssFont(style, 16), text || "a");
 }
 
 export type Row = { /** From the left of the box. */ x: number; /** The baseline, from the top of the box. */ y: number; text: string; /** Letters of the PDF's own font, when it has them all, with their places in this row's text. */ letters?: Placed[] };
@@ -79,7 +80,7 @@ export const styleOf = ({ family, line, bold, italic }: TextItem): Style => ({ f
 
 let pen: CanvasRenderingContext2D | undefined;
 /** The width of a text in letter heights. */
-function widthOf(text: string, style: Style) {
+export function widthOf(text: string, style: Style) {
   pen ??= document.createElement("canvas").getContext("2d")!;
   pen.font = cssFont(style, 100);
   return pen.measureText(text).width / 100;
@@ -143,7 +144,7 @@ export function ownLetters({ text: old, letters, known: seen, space }: Line, tex
 
 type Range = [from: number, to: number];
 /** Breaks a text into rows no wider than `room`. `measure` gives the width of a part of it. */
-function wrap(text: string, room: number, measure: (from: number, to: number) => number) {
+export function wrap(text: string, room: number, measure: (from: number, to: number) => number) {
   const rows: Range[] = [];
   const inked = (from: number, to: number) => from + text.slice(from, to).trimEnd().length;
   let from = 0;

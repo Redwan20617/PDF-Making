@@ -6,6 +6,7 @@ import { Select } from "@/components/ui/field";
 import { plural } from "@/lib/format";
 import { formatRanges } from "@/lib/pages";
 import type { Reading } from "@/lib/pdf/read-scan";
+import { saveFile } from "@/lib/save-file";
 import { Comparison } from "./comparison";
 import { CopyText, wholeText } from "./read-text";
 import { ScanForm } from "./scan-form";
@@ -53,7 +54,7 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
           <div className="flex flex-wrap justify-end gap-2">
             <CopyText made={made} />
             {!textOnly && (
-              <Button variant="secondary" onClick={() => save(`${made.name}.txt`, wholeText(made))}>
+              <Button variant="secondary" onClick={() => saveFile(`${made.name}.txt`, new Blob([wholeText(made)], { type: "text/plain" }))}>
                 <Download className="size-4" aria-hidden />
                 Download as text
               </Button>
@@ -63,14 +64,6 @@ export function OcrTool({ textOnly }: { textOnly?: boolean }) {
       )}
     </ScanForm>
   );
-}
-
-function save(name: string, text: string) {
-  const link = document.createElement("a");
-  link.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function PageText({ made: { read, texts, kept, empty }, page }: { made: Made; page: number }) {

@@ -45,6 +45,7 @@ next-env.d.ts
 /public/pdfjs/
 /public/fonts/
 /public/harfbuzz/
+/public/qpdf/
 /public/ocr/
 
 # playwright

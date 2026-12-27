@@ -42,9 +42,9 @@ async function open(file: File, maxBytes: number, password?: string): Promise<Om
 }
 
 /** Lets the visitor choose one PDF, checks it, and hands it to a tool. A new file starts the tool afresh. */
-type SingleProps = { locked?: Locked; maxBytes?: number; /** What happens to the file. */ place?: string; children: (pdf: OnePdf) => ReactNode };
+type SingleProps = { locked?: Locked; maxBytes?: number; /** What happens to the file. */ place?: string; /** Asks for the file. */ title?: string; children: (pdf: OnePdf) => ReactNode };
 
-export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, place = "It stays on your device.", children }: SingleProps) {
+export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, place = "It stays on your device.", title = "Drop your PDF here", children }: SingleProps) {
   const [state, setState] = useState<State>({ step: "choose" });
   const latest = useRef(0);
   useEffect(() => () => void (latest.current = -1), []);
@@ -93,7 +93,7 @@ export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, pla
       <div className="grid gap-4">
         {state.error && <Notice tone="error">{state.error}</Notice>}
         <Dropzone
-          title="Drop your PDF here"
+          title={title}
           buttonLabel="Choose a PDF"
           accept=".pdf,application/pdf"
           multiple={false}

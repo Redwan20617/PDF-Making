@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 34 of our 41 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 60 of our 69 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -50,13 +50,13 @@ In this order:
 
 Then the smaller ones:
 
-- **Other conversions:** HTML, Text and Markdown to PDF. PDF to HTML, EPUB and PDF/A.
-- **Page tools, later:** finding web addresses in the text and linking them, stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
+- **Other conversions. Mostly done (B):** Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. HTML to PDF and PDF/A need a server.
+- **Page tools, later:** stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
 - **Redact, later:** finding phone numbers, email addresses and ID numbers by itself, the same box on every page, keeping bookmarks, and searchable text on redacted pages, read from the finished picture (needs OCR, Phase 4).
-- **Optimize (S):** smaller fonts and black-and-white scans in Compress PDF, repair, flatten, optimize for web.
-- **Inspect:** page size, orientation, fonts, PDF/A check.
+- **Optimize:** Repair, Flatten and Optimize for Web are **done (B)**. Later: smaller fonts and black-and-white scans in Compress PDF (S).
+- **Inspect. Mostly done (B):** page direction, fonts and accessibility. The PDF/A check needs a server.
 
 ## Phase 4: OCR and extraction
 
@@ -66,7 +66,9 @@ Then the smaller ones:
 
 **Done (part 3):** Scanned PDF to Word and Scanned PDF to Excel.
 
-**Next:** PDF to Markdown, CSV and JSON, and extraction of tables, images and links. Later: searchable text on redacted pages, straightening the page itself, more languages.
+**Done (part 4):** PDF to Markdown, HTML, EPUB, JSON and CSV, and extraction of tables, images and links, all in the browser.
+
+Later: searchable text on redacted pages, straightening the page itself, more languages.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
 
@@ -76,7 +78,7 @@ Then the smaller ones:
 
 ## Phase 5: AI document intelligence
 
-Chat with PDF, summaries, translation, data extraction, comparison, question generator, explainer. Answers cite pages, and say so when the document doesn't contain the answer.
+Chat with PDF, summaries, translation, data extraction, question generator, explainer. Comparing two versions is done already, without AI. Answers cite pages, and say so when the document doesn't contain the answer.
 
 ## Phase 6: user workspace
 
@@ -92,7 +94,7 @@ Order of work: backend permission checks, then usage tracking, then payments, th
 
 ## Phase 8: advanced platform
 
-Batch processing, workflow builder, developer API, teams, signatures and signature validation, MCP server on the same services as the API.
+Batch processing, workflow builder, developer API, teams, asking others to sign, MCP server on the same services as the API.
 
 ## Phase 9: production readiness
 
