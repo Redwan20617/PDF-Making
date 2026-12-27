@@ -17,6 +17,7 @@ export const n = (value: number) => String(Math.round(value * 1000) / 1000);
 /** What the bits of a field's flags mean. */
 export const FLAGS = { fixed: 1, required: 2, multiline: 1 << 12, secret: 1 << 13, noneOff: 1 << 14, radio: 1 << 15, button: 1 << 16, dropdown: 1 << 17, open: 1 << 18, file: 1 << 20, several: 1 << 21, cells: 1 << 24, rich: 1 << 25 };
 const [HIDDEN, UNSEEN] = [2, 32]; // flags of a place
+export const isSeen = (dict: PDFDict) => !((get(dict, "F", PDFNumber)?.asNumber() ?? 0) & (HIDDEN | UNSEEN));
 
 type Kind<T> = Function & { prototype: T }; // not a constructor, because the library keeps those to itself
 export const as = <T>(value: PDFObject | undefined, kind: Kind<T>) => (value instanceof kind ? (value as T) : undefined);
@@ -87,7 +88,7 @@ export function widgetsOf(doc: PDFDocument): Widget[] {
         : kind === "Btn" ? (flags & FLAGS.button ? undefined : flags & FLAGS.radio ? "radio" : "check")
         : kind === "Sig" ? "signature" : undefined;
       const [a, b, c, d] = numbers(get(dict, "Rect", PDFArray));
-      const seen = !((get(dict, "F", PDFNumber)?.asNumber() ?? 0) & (HIDDEN | UNSEEN)) && Math.abs(c - a) >= 1 && Math.abs(d - b) >= 1;
+      const seen = isSeen(dict) && Math.abs(c - a) >= 1 && Math.abs(d - b) >= 1;
       if (!type || !seen) continue;
       const names = all.map((one) => textOf(one.lookup(key("T")))).filter(Boolean).reverse();
       const ref = list!.get(i);
@@ -380,6 +381,35 @@ function store(group: Widget[], { type, options }: Field, answer: Answer) {
   }
 }
 
+/** The commands that draw a field or comment on its page, where it's seen now. Nothing when it has no drawing. */
+export function stamped(page: PDFPage, dict: PDFDict) {
+  const looks = get(dict, "AP", PDFDict);
+  let shown = looks?.get(key("N"));
+  if (looks?.lookup(key("N")) instanceof PDFDict) shown = looks.lookup(key("N"), PDFDict).get(as(dict.lookup(key("AS")), PDFName) ?? key("Off"));
+  const drawing = as(dict.context.lookup(shown), PDFStream);
+  if (!drawing || !(shown instanceof PDFRef)) return undefined;
+  // Stretches the drawing over its place, the way the standard says.
+  const [a, b, c, d] = numbers(get(dict, "Rect", PDFArray));
+  const [left, bottom, right, top] = numbers(get(drawing.dict, "BBox", PDFArray));
+  const matrix = numbers(get(drawing.dict, "Matrix", PDFArray));
+  const corners = ([[left, bottom], [right, bottom], [left, top], [right, top]] as Point[]).map((corner) => apply((matrix.length === 6 ? matrix : [1, 0, 0, 1, 0, 0]) as Matrix, corner));
+  const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
+  const [x, y, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  if (!(w > 0 && h > 0)) return undefined;
+  const [sx, sy] = [Math.abs(c - a) / w, Math.abs(d - b) / h];
+  drawing.dict.set(key("Type"), key("XObject"));
+  drawing.dict.set(key("Subtype"), key("Form")); // some apps leave these out
+  return `q ${[sx, 0, 0, sy, Math.min(a, c) - x * sx, Math.min(b, d) - y * sy].map((value) => value.toFixed(5)).join(" ")} cm ${nameFor(page, "XObject", shown)} Do Q\n`;
+}
+
+/** Adds commands to a page, in its own measures and over everything that's there. */
+export function drawAfter(page: PDFPage, look: string) {
+  const { context } = page.doc;
+  const contents = page.node.Contents();
+  const own = contents instanceof PDFArray ? contents.asArray() : contents ? [page.node.get(key("Contents"))!] : [];
+  page.node.set(key("Contents"), context.obj([context.getPushGraphicsStateContentStream(), ...own, context.getPopGraphicsStateContentStream(), context.register(context.flateStream(look))]));
+}
+
 /** Makes what's drawn in the fields part of the pages, and takes the fields away. Those waiting for a digital signature stay. */
 function flatten(doc: PDFDocument) {
   const { context } = doc;
@@ -403,30 +433,11 @@ function flatten(doc: PDFDocument) {
         stays.add(all.at(-1)!);
         continue;
       }
-      if ((get(dict, "F", PDFNumber)?.asNumber() ?? 0) & (HIDDEN | UNSEEN)) continue;
-      const looks = get(dict, "AP", PDFDict);
-      let shown = looks?.get(key("N"));
-      if (looks?.lookup(key("N")) instanceof PDFDict) shown = looks.lookup(key("N"), PDFDict).get(as(dict!.lookup(key("AS")), PDFName) ?? key("Off"));
-      const drawing = as(context.lookup(shown), PDFStream);
-      if (!drawing || !(shown instanceof PDFRef)) continue;
-      // Stretches the drawing over its place, the way the standard says.
-      const [a, b, c, d] = numbers(get(dict, "Rect", PDFArray));
-      const [left, bottom, right, top] = numbers(get(drawing.dict, "BBox", PDFArray));
-      const matrix = numbers(get(drawing.dict, "Matrix", PDFArray));
-      const corners = ([[left, bottom], [right, bottom], [left, top], [right, top]] as Point[]).map((corner) => apply((matrix.length === 6 ? matrix : [1, 0, 0, 1, 0, 0]) as Matrix, corner));
-      const [xs, ys] = [corners.map(([x]) => x), corners.map(([, y]) => y)];
-      const [x, y, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
-      if (!(w > 0 && h > 0)) continue;
-      const [sx, sy] = [Math.abs(c - a) / w, Math.abs(d - b) / h];
-      look += `q ${[sx, 0, 0, sy, Math.min(a, c) - x * sx, Math.min(b, d) - y * sy].map((value) => value.toFixed(5)).join(" ")} cm ${nameFor(page, "XObject", shown)} Do Q\n`;
-      drawing.dict.set(key("Type"), key("XObject"));
-      drawing.dict.set(key("Subtype"), key("Form")); // some apps leave these out
+      if (!isSeen(dict!)) continue;
+      look += stamped(page, dict!) ?? "";
     }
     page.node.set(key("Annots"), context.obj(kept));
-    if (!look) continue;
-    const contents = page.node.Contents();
-    const own = contents instanceof PDFArray ? contents.asArray() : contents ? [page.node.get(key("Contents"))!] : [];
-    page.node.set(key("Contents"), context.obj([context.getPushGraphicsStateContentStream(), ...own, context.getPopGraphicsStateContentStream(), context.register(context.flateStream(look))]));
+    if (look) drawAfter(page, look);
   }
   if (!stays.size) return void doc.catalog.delete(key("AcroForm"));
   form.set(key("Fields"), context.obj(fields.asArray().filter((ref) => stays.has(context.lookup(ref)!))));

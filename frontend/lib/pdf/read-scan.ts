@@ -104,6 +104,26 @@ export async function readScan(file: File, chosen: number[], { language, again }
   }
 }
 
+/** Which way up pages are that hold no text to tell it: how far each has to be turned to the right. Nothing for one without words. `pages` count from 0. */
+export async function turnsOf(file: File, pages: number[], onEach: (step: number) => void, signal: AbortSignal) {
+  const { doc, close } = await openForDrawing(file);
+  let reader: Awaited<ReturnType<typeof startReader>> | undefined;
+  try {
+    reader = await startReader("both", signal);
+    const turns: (number | undefined)[] = [];
+    for (const [step, page] of pages.entries()) {
+      signal.throwIfAborted();
+      onEach(step);
+      const seen = await look(await draw(doc, page, false), reader.read, signal);
+      turns.push(seen && (360 - (Math.round(seen.turn / 90) * 90) % 360) % 360);
+    }
+    return turns;
+  } finally {
+    reader?.close();
+    close();
+  }
+}
+
 /** Phones read one page at a time, because their browsers close a page that takes much memory. */
 const atOnce = () => (navigator.hardwareConcurrency >= 4 && matchMedia("(pointer: fine)").matches ? 2 : 1);
 
@@ -171,16 +191,21 @@ async function look(picture: Gray, read: (picture: Gray) => Promise<Word[]>, sig
   const flat = even(picture);
   const { tilt, sideways } = tiltOf(flat);
   const straight = turned(flat, tilt);
-  for (const turn of sideways ? [90, 270, 0, 180] : [0, 180, 90, 270]) {
+  let best: Seen | undefined;
+  for (const [i, turn] of (sideways ? [90, 270, 0, 180] : [0, 180, 90, 270]).entries()) {
     signal.throwIfAborted();
     const upright = turned(straight, turn);
     const words = await read(upright);
     const letters = words.reduce((sum, { text }) => sum + text.length, 0);
     const sure = words.reduce((sum, { text, sure }) => sum + sure * text.length, 0) / letters;
-    if (!(sure >= NOTHING) || (turn && letters <= 10)) continue; // a drawing on its side can look like a few letters
-    const sizes = [straight, upright].map(({ width, height }) => ({ width, height }));
-    return { words: fullStops(words), sure, turn: tilt + turn, width, place: (x, y) => before(tilt, { width, height }, sizes[0], ...before(turn, sizes[0], sizes[1], x, y)) };
+    // A drawing on its side can look like a few letters.
+    if (sure >= NOTHING && !(turn && letters <= 10) && !(best && sure <= best.sure)) {
+      const sizes = [straight, upright].map(({ width, height }) => ({ width, height }));
+      best = { words: fullStops(words), sure, turn: tilt + turn, width, place: (x, y) => before(tilt, { width, height }, sizes[0], ...before(turn, sizes[0], sizes[1], x, y)) };
+    }
+    if (best && (best.sure >= UNSURE || i % 2)) break; // lines on their head can look like words too, but not this clearly
   }
+  return best;
 }
 
 /** A stroke on its own is a full stop in Bangla. */

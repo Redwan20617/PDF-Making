@@ -1,13 +1,12 @@
 "use client";
 import { Check, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
-import { StatePanel } from "@/components/ui/state-panel";
 import { baseName, plural } from "@/lib/format";
-import { explain } from "@/lib/pdf/error";
 import type { Description, Fact } from "@/lib/pdf/metadata";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
+import { Reading } from "./reading";
 import { FileBar, SinglePdf, type OnePdf } from "./single-pdf";
 
 export const MetadataTool = () => <SinglePdf locked="read">{(pdf) => <Inspect pdf={pdf} show={(about) => <AllFacts about={about} />} />}</SinglePdf>;
@@ -23,22 +22,9 @@ function Inspect({ pdf, show }: { pdf: OnePdf; show: (about: Description) => Rea
   );
 }
 
-function About({ pdf: { file, password }, show }: { pdf: OnePdf; show: (about: Description) => ReactNode }) {
-  const [about, setAbout] = useState<Description>();
-  const [error, setError] = useState<string>();
-  useEffect(() => {
-    let current = true;
-    import("@/lib/pdf/metadata")
-      .then(({ describePdf }) => describePdf(file, password))
-      .then((result) => current && setAbout(result))
-      .catch((problem) => current && setError(explain(problem, "The details of this PDF couldn't be read.")));
-    return () => {
-      current = false;
-    };
-  }, [file, password]);
-  if (error) return <Notice tone="error">{error}</Notice>;
-  return about ? show(about) : <StatePanel state="loading" title="Reading the details" />;
-}
+const About = ({ pdf, show }: { pdf: OnePdf; show: (about: Description) => ReactNode }) => (
+  <Reading pdf={pdf} read={async ({ file, password }) => (await import("@/lib/pdf/metadata")).describePdf(file, password)} failed="The details of this PDF couldn't be read." show={show} />
+);
 
 function Facts({ title, facts, empty }: { title: string; facts: Fact[]; empty?: string }) {
   return (

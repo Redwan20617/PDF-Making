@@ -18,7 +18,7 @@ type Job =
   | { state: "failed"; message: string }
   | { state: "done"; files: Link[]; archive?: Link; picture?: string; note?: ReactNode };
 
-const KINDS: Record<string, string> = { pdf: "PDF", docx: "Word file", xlsx: "Excel file", pptx: "PowerPoint file", txt: "text file" };
+const KINDS: Record<string, string> = { pdf: "PDF", docx: "Word file", xlsx: "Excel file", pptx: "PowerPoint file", txt: "text file", csv: "CSV file", md: "Markdown file", html: "web page", json: "JSON file", epub: "e-book" };
 const kindOf = (name: string) => KINDS[name.split(".").pop()!] ?? "image";
 const opensInBrowser = (name: string) => ["PDF", "image"].includes(kindOf(name));
 
@@ -114,8 +114,11 @@ export function JobView({ runner: { job, cancel, reset }, title, backLabel, onSt
             {files.map((file) => (
               <li key={file.name}>
                 <a href={file.url} download={file.name} className="flex min-h-11 items-center gap-3 px-3 py-2 hover:bg-brand-50">
-                  <span className="min-w-0 flex-1 break-all text-ink">{file.name}</span>
-                  <span className="shrink-0">{[file.detail, formatBytes(file.size)].filter(Boolean).join(" · ")}</span>
+                  {kindOf(file.name) === "image" && <img src={file.url} alt="" loading="lazy" decoding="async" className="size-12 shrink-0 rounded border border-line bg-white object-contain" />}
+                  <span className="grid min-w-0 flex-1 items-center gap-x-3 sm:grid-cols-[1fr_auto]">
+                    <span className="break-all text-ink">{file.name}</span>
+                    <span>{[file.detail, formatBytes(file.size)].filter(Boolean).join(" · ")}</span>
+                  </span>
                   <Download className="size-4 shrink-0" aria-hidden />
                 </a>
               </li>

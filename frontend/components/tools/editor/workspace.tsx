@@ -6,7 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { moveItem } from "@/components/ui/sortable";
 import { toast } from "@/components/ui/toast";
-import { isComment, turned, type Item, type Sheet } from "@/lib/editor";
+import { boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
 import { changeItem, commit, redo, removedIn, selectedIn, settle, undo, type State } from "@/lib/editing-state";
 import { baseName, plural } from "@/lib/format";
 import { keepsEveryPage } from "@/lib/pages";
@@ -20,14 +20,19 @@ import { FindBar, useFind } from "./find-bar";
 import { Opening } from "./opening";
 import { PagesPanel } from "./pages-panel";
 import { SheetView, type Looks, type Tool } from "./sheet-view";
+import { SignatureForm } from "./signature-form";
 import { Stage, useStage } from "./stage";
 import { IconButton, LookBar, ToolButtons, toolsFor } from "./tool-bar";
 import { useDraft } from "./use-draft";
 
-type Props = { pdf: OnePdf; annotating: boolean; onStartOver: () => void };
+/** `signing` offers only what's needed to sign, and leaves the pages alone. */
+type Props = { pdf: OnePdf; annotating: boolean; signing?: boolean; onStartOver: () => void };
 
 /** The editor, over the whole window. */
 export const Workspace = (props: Props) => <Opening pdf={props.pdf}>{(reader) => <Editor {...props} reader={reader} />}</Opening>;
+
+type Hand = "signature" | "initials";
+const SIGNED = "Your signature is now part of the page, like ink on paper. It doesn't come with a certificate that proves who signed, or that the file wasn't changed later.";
 
 const LOOKS: Looks = {
   text: { size: 14, color: "#000000", family: "sans", bold: false, italic: false, align: "left" },
@@ -37,7 +42,7 @@ const LOOKS: Looks = {
   note: { color: "#ffe14d" },
 };
 
-function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Editing }) {
+function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props & { reader: Editing }) {
   const { file, info, close } = pdf;
   const runner = useJob();
   const picker = useRef<HTMLInputElement>(null);
@@ -131,7 +136,16 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
 
   const urls = useRef<string[]>([]);
   useEffect(() => () => urls.current.forEach((url) => URL.revokeObjectURL(url)), []);
-  async function addImage(image?: File) {
+  /** Puts something new in the middle of what's on the screen. */
+  function placed(w: number, h: number) {
+    const [width, height] = turned(sheet.size, sheet.turn);
+    const view = scroller.current!.getBoundingClientRect();
+    const page = scroller.current!.querySelector(`[data-sheet="${sheet.id}"]`)!.getBoundingClientRect();
+    const middle = ([low, high]: number[], [from, to]: number[], size: number, whole: number) => Math.min(whole - size, Math.max(0, (Math.max(low, from) + Math.min(high, to)) / 2 / zoom - from / zoom - size / 2));
+    return { id: on.nextId(), sheet: sheet.id, turn: sheet.turn, x: middle([view.left, view.right], [page.left, page.right], w, width), y: middle([view.top, view.bottom], [page.top, page.bottom], h, height) };
+  }
+  /** `share` is the most it takes of the page's width and height. */
+  async function addImage(image?: File, share = [0.6, 0.6]) {
     if (!image) return;
     const url = URL.createObjectURL(image);
     urls.current.push(url);
@@ -140,14 +154,41 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
     const fits = ["image/jpeg", "image/png"].includes(image.type) && (await picture.decode().then(() => picture.naturalWidth > 0, () => false));
     if (!fits) return toast(`${image.name} isn't a JPG or PNG picture that can be opened.`, "error");
     const [width, height] = turned(sheet.size, sheet.turn);
-    const scale = Math.min(0.75, (width * 0.6) / picture.naturalWidth, (height * 0.6) / picture.naturalHeight);
+    const scale = Math.min(0.75, (width * share[0]) / picture.naturalWidth, (height * share[1]) / picture.naturalHeight);
     const [w, h] = [picture.naturalWidth * scale, picture.naturalHeight * scale];
-    // In the middle of what's on the screen.
-    const view = scroller.current!.getBoundingClientRect();
-    const page = scroller.current!.querySelector(`[data-sheet="${sheet.id}"]`)!.getBoundingClientRect();
-    const middle = ([low, high]: number[], [from, to]: number[], size: number, whole: number) => Math.min(whole - size, Math.max(0, (Math.max(low, from) + Math.min(high, to)) / 2 / zoom - from / zoom - size / 2));
-    on.add({ id: on.nextId(), sheet: sheet.id, turn: sheet.turn, kind: "image", file: image, url, w, h, x: middle([view.left, view.right], [page.left, page.right], w, width), y: middle([view.top, view.bottom], [page.top, page.bottom], h, height) }, "select");
+    on.add({ ...placed(w, h), kind: "image", file: image, url, w, h }, "select");
+    return url;
   }
+
+  // ---- Signing ----
+
+  const [making, setMaking] = useState<Hand>();
+  const [hands, setHands] = useState<Partial<Record<Hand, { file: File; url: string }>>>({});
+  async function sign(kind: Hand, picture: File) {
+    setMaking(undefined);
+    const url = await addImage(picture, kind === "initials" ? [0.12, 0.05] : [0.3, 0.08]);
+    if (url) setHands((now) => ({ ...now, [kind]: { file: picture, url } }));
+  }
+  const pickTool = (one: ReturnType<typeof toolsFor>[number]["tool"]) => {
+    if (one === "image") picker.current?.click();
+    else if (one === "signature" || one === "initials") setMaking(one);
+    else if (one === "date") {
+      const { size } = looks.text;
+      on.add({ ...looks.text, ...placed(size * 8, size * 1.35), kind: "text", text: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) }, "select");
+    } else choose(one);
+  };
+  /** At the same place on each page, or as near to it as a smaller page allows. */
+  const onEveryPage = () => {
+    if (!selected) return;
+    const { w, h } = boundsOf(selected, Infinity);
+    const copies = sheets.filter(({ id }) => id !== selected.sheet).map((one) => {
+      const [width, height] = turned(one.size, one.turn);
+      const { x, y } = selected as Extract<Item, { x: number }>;
+      return { ...selected, id: on.nextId(), sheet: one.id, turn: one.turn, x: Math.max(0, Math.min(x, width - w)), y: Math.max(0, Math.min(y, height - h)) } as Item;
+    });
+    setState((now) => commit(now, { items: [...now.present.items, ...copies] }));
+    toast(`It's now on all ${sheets.length} pages.`, "success");
+  };
 
   // ---- The selected thing ----
 
@@ -163,26 +204,26 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
     setState(settle);
     void runner.run(async (options) => {
       const { blob, pages, leftovers } = await editPdf(file, draft, annotating, options);
-      return { outputs: [{ name: `${baseName(file.name)}-${annotating ? "annotated" : "edited"}.pdf`, blob, detail: plural(pages, "page") }], note: leftovers ? LEFTOVERS : undefined };
+      return { outputs: [{ name: `${baseName(file.name)}-${signing ? "signed" : annotating ? "annotated" : "edited"}.pdf`, blob, detail: plural(pages, "page") }], note: signing ? SIGNED : leftovers ? LEFTOVERS : undefined };
     });
   };
 
   if (working) {
     return (
       <Panel>
-        <JobView runner={runner} title={annotating ? "Your annotated PDF is ready" : "Your edited PDF is ready"} backLabel="Keep editing" onStartOver={onStartOver} />
+        <JobView runner={runner} title={`Your ${signing ? "signed" : annotating ? "annotated" : "edited"} PDF is ready`} backLabel="Keep editing" onStartOver={onStartOver} />
       </Panel>
     );
   }
   return (
     <Stage
       stage={stage}
-      label={`Editing ${file.name}`}
+      label={`${signing ? "Signing" : "Editing"} ${file.name}`}
       title={file.name}
       lost="Your changes will be lost."
       onBackground={() => on.select()}
       onPaste={(event) => {
-        const image = !annotating && [...event.clipboardData.files].find(({ type }) => type.startsWith("image/"));
+        const image = !annotating && !signing && [...event.clipboardData.files].find(({ type }) => type.startsWith("image/"));
         if (!image) return;
         event.preventDefault();
         void addImage(image);
@@ -191,7 +232,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
       onDrop={(event) => {
         if (!event.dataTransfer.files.length) return;
         event.preventDefault(); // or the browser would open the file, and everything here would be lost
-        if (!annotating) void addImage(event.dataTransfer.files[0]);
+        if (!annotating && !signing) void addImage(event.dataTransfer.files[0]);
       }}
       actions={
         <>
@@ -207,7 +248,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
       bar={
         <>
           <div className="flex flex-col-reverse sm:flex-col">
-            <ToolButtons tools={toolsFor(annotating)} tool={tool} onTool={(one) => (one === "image" ? picker.current?.click() : choose(one))} />
+            <ToolButtons tools={toolsFor(annotating, signing)} tool={tool} onTool={pickTool} />
             <div className="flex border-line max-sm:border-b sm:border-t">
               <LookBar
                 tool={tool}
@@ -220,7 +261,8 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
                 onDelete={remove}
                 onOrder={order}
                 onComment={() => setCommenting(true)}
-                hint={tool === "select" && !present.items.length ? (annotating ? "Choose a tool to start." : "Choose a tool to add something, or Edit text to change words of the PDF.") : undefined}
+                onEveryPage={signing && sheets.length > 1 && selected?.kind !== "text" ? onEveryPage : undefined}
+                hint={signing && tool === "select" ? (present.items.length ? "Drag it into place. Pull a corner to change its size." : "Go to the page to sign, then choose Signature.") : tool === "select" && !present.items.length ? (annotating ? "Choose a tool to start." : "Choose a tool to add something, or Edit text to change words of the PDF.") : undefined}
               />
             </div>
           </div>
@@ -253,6 +295,7 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
               changeSheets(sheets.toSpliced(at + 1, 0, { id, page: null, turn: 0, size: turned(sheet.size, sheet.turn) }), id);
             }}
             onDelete={() => changeSheets(sheets.filter((one) => one !== sheet), (sheets[at + 1] ?? sheets[at - 1]).id)}
+            fixed={signing}
           >
             {!complete && (info.hasBookmarks || info.hasForm || info.hasFiles) && (
               <div className="pb-3">
@@ -297,6 +340,9 @@ function Editor({ pdf, annotating, onStartOver, reader }: Props & { reader: Edit
           on={on}
         />
       ))}
+      <Modal open={!!making} onClose={() => setMaking(undefined)} title={making === "initials" ? "Your initials" : "Your signature"}>
+        {making && <SignatureForm key={making} kind={making} saved={hands[making]?.url} onSaved={() => void sign(making, hands[making]!.file)} onMade={(picture) => void sign(making, picture)} />}
+      </Modal>
       <Modal open={commenting && !!selected} onClose={() => setCommenting(false)} title="Comment">
         {selected && commenting && (
           <CommentForm

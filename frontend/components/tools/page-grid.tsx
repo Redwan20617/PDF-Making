@@ -70,7 +70,7 @@ export function PagePicture({ page, turn = 0, thumbnails }: { page: number; turn
 type GridProps = {
   count: number;
   thumbnails?: Thumbnails;
-  look: (page: number) => { tone: Tone; note?: string };
+  look: (page: number) => { tone: Tone; note?: string; turn?: number };
   /** Leave out to show the pages without letting the visitor pick them. */
   onToggle?: (page: number) => void;
 };
@@ -80,11 +80,11 @@ export function PageGrid({ count, thumbnails, look, onToggle }: GridProps) {
   return (
     <ol aria-label="Pages" className={GRID}>
       {Array.from({ length: count }, (_, page) => {
-        const { tone, note } = look(page);
+        const { tone, note, turn } = look(page);
         const Mark = tone === "danger" ? Trash2 : Check;
         const content = (
           <>
-            <PagePicture page={page} thumbnails={thumbnails} />
+            <PagePicture page={page} turn={turn} thumbnails={thumbnails} />
             <span className="truncate">
               {page + 1}
               {note && <span className="text-brand-700"> · {note}</span>}

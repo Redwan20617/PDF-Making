@@ -15,9 +15,10 @@ const Workspace = dynamic(() => import("./editor/workspace").then((module) => mo
 
 /** `annotating` leaves the page itself alone: everything added is a comment that other PDF readers can show and remove. */
 export const EditorTool = ({ annotating = false }: { annotating?: boolean }) => <SinglePdf>{(pdf) => <Editor pdf={pdf} annotating={annotating} />}</SinglePdf>;
+export const SignTool = () => <SinglePdf>{(pdf) => <Editor pdf={pdf} annotating={false} signing />}</SinglePdf>;
 
 /** Starting over opens the same file again, without the changes. */
-function Editor({ pdf, annotating }: { pdf: OnePdf; annotating: boolean }) {
+function Editor({ pdf, annotating, signing }: { pdf: OnePdf; annotating: boolean; signing?: boolean }) {
   const [attempt, setAttempt] = useState(0);
-  return <Workspace key={attempt} pdf={pdf} annotating={annotating} onStartOver={() => setAttempt(attempt + 1)} />;
+  return <Workspace key={attempt} pdf={pdf} annotating={annotating} signing={signing} onStartOver={() => setAttempt(attempt + 1)} />;
 }

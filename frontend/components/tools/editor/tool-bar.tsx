@@ -1,7 +1,7 @@
 "use client";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, Circle, Copy, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2, Pencil,
-  SendToBack, Shapes, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
+  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
+  Pencil, SendToBack, Shapes, Signature, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ComponentProps } from "react";
 import { isComment, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
@@ -9,7 +9,9 @@ import { FAMILIES } from "@/lib/type";
 import type { Looks, Tool } from "./sheet-view";
 
 export type ToolButton<T> = { tool: T; name: string; icon: LucideIcon; hint?: string };
-const TOOLS: ToolButton<Tool | "image">[] = [
+/** The last ones do something right away. */
+type Choice = Tool | "image" | "signature" | "initials" | "date";
+const TOOLS: ToolButton<Choice>[] = [
   { tool: "select", name: "Select", icon: MousePointer2, hint: "Select something you added to move, change or delete it." },
   { tool: "edit", name: "Edit text", icon: TextCursorInput, hint: "Choose a line of the PDF to change its words." },
   { tool: "text", name: "Add text", icon: Type, hint: "Choose where the new text starts." },
@@ -19,7 +21,14 @@ const TOOLS: ToolButton<Tool | "image">[] = [
   { tool: "mark", name: "Highlight", icon: Highlighter, hint: "Drag over words to mark them. On a scan, drag a box." },
   { tool: "note", name: "Note", icon: MessageSquarePlus, hint: "Choose where the note goes." },
 ];
-export const toolsFor = (annotating: boolean) => (annotating ? (["select", "mark", "note", "draw", "shape"] as const).map((tool) => TOOLS.find((one) => one.tool === tool)!) : TOOLS);
+const named = (...tools: Choice[]) => tools.map((tool) => TOOLS.find((one) => one.tool === tool)!);
+const SIGNING: ToolButton<Choice>[] = [
+  { tool: "signature", name: "Signature", icon: Signature },
+  { tool: "initials", name: "Initials", icon: CaseUpper },
+  { tool: "date", name: "Date", icon: CalendarDays },
+  ...named("text", "select"),
+];
+export const toolsFor = (annotating: boolean, signing: boolean) => (signing ? SIGNING : annotating ? named("select", "mark", "note", "draw", "shape") : TOOLS);
 
 export const toggle = "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 disabled:pointer-events-none disabled:opacity-45";
 
@@ -52,7 +61,7 @@ export function ToolButtons<T extends string>({ tools, tool, onTool }: { tools: 
 const COLORS = [["Black", "#000000"], ["Red", "#d92d20"], ["Blue", "#2447d8"], ["Green", "#067647"], ["Orange", "#e8650a"], ["White", "#ffffff"]];
 const MARKER_COLORS = [["Yellow", "#ffe14d"], ["Green", "#8ef0a4"], ["Blue", "#8fd3ff"], ["Pink", "#ffa8d9"], ["Orange", "#ffbf66"]];
 
-function Colors({ label, value, onChange, colors = COLORS, none }: { label: string; value?: string; onChange: (color?: string) => void; colors?: string[][]; /** Offers no color at all. */ none?: boolean }) {
+export function Colors({ label, value, onChange, colors = COLORS, none }: { label: string; value?: string; onChange: (color?: string) => void; colors?: string[][]; /** Offers no color at all. */ none?: boolean }) {
   const ring = "size-6 shrink-0 rounded-full border border-line-strong outline-offset-2 aria-pressed:outline-2 aria-pressed:outline-brand-600";
   return (
     <div role="group" aria-label={label} className="flex shrink-0 items-center gap-2 px-1.5">
@@ -113,12 +122,14 @@ type Props = {
   onDelete: () => void;
   onOrder: (front: boolean) => void;
   onComment: () => void;
+  /** Puts a copy of it on every other page. */
+  onEveryPage?: () => void;
   /** Said instead of the tool's own hint. */
   hint?: string;
 };
 
 /** What can be changed right now: the selected thing, or how the next one will look. */
-export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, hint }: Props) {
+export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, onEveryPage, hint }: Props) {
   /** Changes the selected item, or the look of the next one. */
   function controls() {
     const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined, link: undefined }[tool];
@@ -202,6 +213,12 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
             <button type="button" onClick={onComment} className={`${toggle} w-auto gap-1.5 px-2.5 text-sm font-medium`}>
               <MessageSquare className="size-4.5" aria-hidden />
               {item.note ? "Edit comment" : "Add comment"}
+            </button>
+          )}
+          {onEveryPage && (
+            <button type="button" onClick={onEveryPage} className={`${toggle} w-auto gap-1.5 px-2.5 text-sm font-medium`}>
+              <CopyPlus className="size-4.5" aria-hidden />
+              On every page
             </button>
           )}
           {item.kind !== "mark" && <IconButton name="Duplicate" icon={Copy} onClick={onDuplicate} />}

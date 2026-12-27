@@ -5,9 +5,12 @@ import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { AttachmentViewer, AttachTool, RemoveAttachmentsTool } from "@/components/tools/attachment-tools";
+import { AccessibilityTool, DirectionTool, FontsTool } from "@/components/tools/check-tools";
 import { CompressTool } from "@/components/tools/compress-tool";
 import { CropTool } from "@/components/tools/crop-tool";
-import { EditorTool } from "@/components/tools/editor-tool";
+import { EditorTool, SignTool } from "@/components/tools/editor-tool";
+import { ExtractImagesTool, ExtractLinksTool } from "@/components/tools/extract-tools";
+import { FlattenTool } from "@/components/tools/flatten-tool";
 import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
 import { GrayscaleTool } from "@/components/tools/grayscale-tool";
 import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
@@ -89,6 +92,13 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-metadata-viewer": <MetadataTool />,
   "remove-pdf-metadata": <RemoveMetadataTool />,
   "pdf-permissions": <PermissionsTool />,
+  "sign-pdf": <SignTool />,
+  "flatten-pdf": <FlattenTool />,
+  "extract-pdf-images": <ExtractImagesTool />,
+  "extract-pdf-links": <ExtractLinksTool />,
+  "detect-page-orientation": <DirectionTool />,
+  "pdf-font-inspector": <FontsTool />,
+  "pdf-accessibility-checker": <AccessibilityTool />,
 };
 
 export const dynamicParams = false;

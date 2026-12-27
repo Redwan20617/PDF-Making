@@ -20,17 +20,19 @@ type Props = {
   onTurn: () => void;
   onAdd: () => void;
   onDelete: () => void;
+  /** Only shows the pages. */
+  fixed?: boolean;
   children?: ReactNode;
 };
 
 /** The pages in small, with everything on them. The buttons work on the page that's open. */
-export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, onMove, onTurn, onAdd, onDelete, children }: Props) {
+export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, onMove, onTurn, onAdd, onDelete, fixed, children }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const at = sheets.findIndex(({ id }) => id === current);
   useEffect(() => void list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [current]);
   return (
     <>
-      <div role="group" aria-label="Page actions" className="flex shrink-0 flex-wrap justify-center border-b border-line p-1">
+      <div role="group" aria-label="Page actions" hidden={fixed} className="flex shrink-0 flex-wrap justify-center border-b border-line p-1">
         <IconButton name="Rotate page" icon={RotateCw} className="lg:size-8" onClick={onTurn} />
         <IconButton name="Move page up" icon={ArrowUp} className="lg:size-8" disabled={at < 1} onClick={() => onMove(at, at - 1)} />
         <IconButton name="Move page down" icon={ArrowDown} className="lg:size-8" disabled={at === sheets.length - 1} onClick={() => onMove(at, at + 1)} />
@@ -42,7 +44,7 @@ export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, 
         <SortableArea ids={sheets.map(({ id }) => id)} layout="grid" onMove={onMove}>
           <ol ref={list} aria-label="Pages" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-1">
             {sheets.map((sheet, index) => (
-              <Thumb key={sheet.id} sheet={sheet} place={index + 1} current={sheet.id === current} reader={reader} items={itemsOn(sheet)} removed={removedOn(sheet)} onGo={onGo} />
+              <Thumb key={sheet.id} sheet={sheet} place={index + 1} current={sheet.id === current} reader={reader} items={itemsOn(sheet)} removed={removedOn(sheet)} fixed={fixed} onGo={onGo} />
             ))}
           </ol>
         </SortableArea>
@@ -52,11 +54,11 @@ export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, 
 }
 
 const WIDE = 104;
-type ThumbProps = { sheet: Sheet; place: number; current: boolean; reader: Editing; items: Item[]; removed?: Removed; onGo: (id: number) => void };
+type ThumbProps = { sheet: Sheet; place: number; current: boolean; reader: Editing; items: Item[]; removed?: Removed; fixed?: boolean; onGo: (id: number) => void };
 
 const Thumb = memo(
-  function Thumb({ sheet, place, current, reader, items, removed, onGo }: ThumbProps) {
-    const { handle, ref, style } = useSortableItem(sheet.id);
+  function Thumb({ sheet, place, current, reader, items, removed, fixed, onGo }: ThumbProps) {
+    const { handle, ref, style } = useSortableItem(sheet.id, fixed);
     const box = useRef<HTMLSpanElement>(null);
     const [near, setNear] = useState(false);
     useEffect(() => {

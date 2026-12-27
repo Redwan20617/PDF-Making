@@ -2,6 +2,7 @@ import { PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFNumber, PDFOb
 import { grayJpeg, stepsOf } from "@/lib/gray-jpeg";
 import { commandsOf, readContents, rewrite, swap, unpacked, wordAt, writeContents } from "./content";
 import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
+import { addPicturePage } from "./pictures";
 import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
 import { drawOver, nameFor } from "./stamp";
 
@@ -313,10 +314,7 @@ async function ask(from: PDFDocument, { shades, pictures }: Asked, { signal, onP
     const dict = picture.dict.clone();
     dict.delete(name("SMask")); // stays as it is, with the new picture
     if (dict.lookup(name("Mask")) instanceof PDFStream) dict.delete(name("Mask"));
-    const [width, height] = ["Width", "Height"].map((key) => numbersOf(from.context.obj([dict.get(name(key)) ?? 1]))[0]);
-    const page = doc.addPage([width, height]);
-    page.node.set(name("Resources"), context.obj({ XObject: { P: context.register(PDFRawStream.of(copier.copy(dict), picture.contents)) } }));
-    page.node.set(name("Contents"), context.register(context.stream(`${width} 0 0 ${height} 0 0 cm /P Do`)));
+    addPicturePage(doc, copier, dict, picture.contents);
   }
 
   const { doc: reader, close } = await openForDrawing(new Blob([(await doc.save()) as Uint8Array<ArrayBuffer>]));
