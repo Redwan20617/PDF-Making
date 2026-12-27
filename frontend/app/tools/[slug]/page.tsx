@@ -32,6 +32,7 @@ import { ProtectTool, UnlockTool } from "@/components/tools/security-tools";
 import { ScanToOfficeTool } from "@/components/tools/scan-to-office-tool";
 import { SplitTool } from "@/components/tools/split-tool";
 import { StampTool } from "@/components/tools/stamp-tool";
+import { ExtractTablesTool, PdfToCsvTool, PdfToEpubTool, PdfToHtmlTool, PdfToJsonTool, PdfToMarkdownTool } from "@/components/tools/structure-tools";
 import { WatermarkTool } from "@/components/tools/watermark-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
@@ -99,6 +100,12 @@ const WORKSPACES: Record<string, ReactNode> = {
   "detect-page-orientation": <DirectionTool />,
   "pdf-font-inspector": <FontsTool />,
   "pdf-accessibility-checker": <AccessibilityTool />,
+  "pdf-to-markdown": <PdfToMarkdownTool />,
+  "pdf-to-html": <PdfToHtmlTool />,
+  "pdf-to-epub": <PdfToEpubTool />,
+  "pdf-to-json": <PdfToJsonTool />,
+  "pdf-to-csv": <PdfToCsvTool />,
+  "extract-pdf-tables": <ExtractTablesTool />,
 };
 
 export const dynamicParams = false;

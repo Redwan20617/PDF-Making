@@ -4,12 +4,17 @@ import { openForDrawing } from "./preview";
 import { readPage, type Cell, type Fonts } from "./read-page";
 import { viewOf } from "./stamp";
 
+/** How letters look, and where they lead when they're clicked. */
+export type Look = { bold?: boolean; italic?: boolean; url?: string };
+export type Run = Look & { text: string };
 /** A letter, with what stands between it and the one before. */
-type Letter = { text: string; box: Box; gap: "" | " " | "\t" };
+type Letter = { text: string; box: Box; gap: "" | " " | "\t"; look?: Look };
 /** `first` is the width of its first word. A line that runs up or down the page is measured on its side. */
-type Line = { text: string; box: Box; size: number; turned?: boolean; first: number };
+type Line = { text: string; runs: Run[]; box: Box; size: number; turned?: boolean; first: number };
+/** A paragraph, or a line that was meant to end. */
+export type Part = { text: string; runs: Run[]; box: Box; size: number; turned?: boolean };
 
-const LISTED = /^([•▪◦‣●○■□➢✓–—*·-]|[([]?([0-9০-৯]{1,3}|[a-zA-Z]|[ivxIVX]{1,5}|[ক-হ])[.)\]:]) /; // how an item of a list starts
+export const LISTED = /^([•▪◦‣●○■□➢✓–—*·-]|[([]?([0-9০-৯]{1,3}|[a-zA-Z]|[ivxIVX]{1,5}|[ক-হ])[.)\]:]) /; // how an item of a list starts
 const NO_SPACES = /[\u3000-\u30ff\u3400-\u9fff\uf900-\ufaff\uff00-\uffef]/; // Chinese and Japanese
 const FROM_RIGHT = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc]/; // Arabic, Hebrew and the like
 const BULLETS: Record<string, string> = { "\uf0b7": "•", "\uf0a7": "▪", "\uf0d8": "➢", "\uf0fc": "✓", "\uf0a8": "□" }; // from the fonts Symbol and Wingdings
@@ -73,8 +78,28 @@ function written(letters: Letter[]) {
   return parts.join("");
 }
 
+/** Adds words to a text that keeps its look. */
+export function addRuns(runs: Run[], more: Run[]) {
+  for (const run of more) {
+    const last = runs.at(-1);
+    if (last && ((!last.bold === !run.bold && !last.italic === !run.italic) || !run.text.trim()) && last.url === run.url) last.text += run.text;
+    else runs.push({ ...run });
+  }
+}
+
+/** The same words as `written`, with their look. Text from right to left has one look for each line. */
+function looksOf(letters: Letter[], text: string) {
+  const runs: Run[] = [];
+  if (letters.some(({ text }) => kindOf(text) === "r")) return [{ ...letters[0].look, text }];
+  letters.forEach(({ gap, text, look }, i) => {
+    if (i && gap) addRuns(runs, [{ ...(letters[i - 1].look?.url === look?.url ? look : { ...look, url: undefined }), text: gap }]);
+    addRuns(runs, [{ ...look, text }]);
+  });
+  return runs;
+}
+
 /** Puts letters side by side into lines, in the order of the file. That's nearly always the order a person reads them in. */
-function linesOf(cells: Cell[], [width, height]: [number, number]) {
+function linesOf(cells: Cell[], [width, height]: [number, number], lookOf?: (cell: Cell) => Look) {
   const lines: { letters: Letter[]; turned?: boolean }[] = [];
   const seen = new Map<string, Box[]>();
   let space = 0; // 1 for a gap, 2 when the file has a real space there
@@ -98,15 +123,17 @@ function linesOf(cells: Cell[], [width, height]: [number, number]) {
     const last = line?.letters.at(-1)?.box;
     if (last && line!.turned === cell.turned && level(last, box) && (cell.turned || box.x > last.x - box.h * 2)) {
       const gap = Math.max(box.x - last.x - last.w, last.x - box.x - box.w);
-      line!.letters.push({ text, box, gap: gap > box.h * (space || 1) ? "\t" : space ? " " : "" });
-    } else lines.push({ letters: [{ text, box, gap: "" }], turned: cell.turned });
+      line!.letters.push({ text, box, gap: gap > box.h * (space || 1) ? "\t" : space ? " " : "", look: lookOf?.(cell) });
+    } else lines.push({ letters: [{ text, box, gap: "", look: lookOf?.(cell) }], turned: cell.turned });
     space = 0;
   }
   return lines.map(({ letters, turned }): Line => {
     const heights = letters.map(({ box }) => box.h).sort((a, b) => a - b);
     const word = letters.findIndex(({ gap, text }, i) => i && (gap || NO_SPACES.test(text)));
+    const text = written(letters).trim();
     return {
-      text: written(letters).trim(),
+      text,
+      runs: lookOf ? looksOf(letters, text) : [],
       box: around(letters.map(({ box }) => box)),
       size: heights[heights.length >> 1],
       first: around(letters.slice(0, word < 0 ? undefined : word).map(({ box }) => box)).w,
@@ -115,9 +142,9 @@ function linesOf(cells: Cell[], [width, height]: [number, number]) {
   });
 }
 
-/** The text of one page, with the lines of each paragraph joined. */
-export function textOf(cells: Cell[], size: [number, number]) {
-  const lines = linesOf(cells, size);
+/** The paragraphs of a page, with their lines joined. Those that stand close together, such as the lines of an address, are in one group. */
+export function partsOf(cells: Cell[], size: [number, number], lookOf?: (cell: Cell) => Look) {
+  const lines = linesOf(cells, size, lookOf);
   /** How far each line is above the next one, in letter heights. Endless when they can't be of one paragraph. */
   const steps = lines.map((line, i) => {
     const next = lines[i + 1];
@@ -129,33 +156,50 @@ export function textOf(cells: Cell[], size: [number, number]) {
   const usual = steps.filter((step) => step < LOOSE).sort((a, b) => a - b);
   const most = 1.22 * (usual[Math.floor(usual.length / 10)] ?? 0);
 
-  let text = "";
+  const groups: Part[][] = [];
   for (let start = 0, end; start < lines.length; start = end) {
     end = start + 1;
     while (end < lines.length && steps[end - 1] <= (lines[end - 1].text.includes("\t") && lines[end].text.includes("\t") ? LOOSE : most)) end++; // rows of a table can stand far apart
     const block = lines.slice(start, end);
-    if (start) text += "\n\n";
+    const parts: Part[] = [];
+    let ends = true;
     block.forEach((line, i) => {
-      text += line.text;
+      const { text, runs, box, size, turned } = line;
+      const part = parts.at(-1);
+      if (ends || !part) parts.push({ text, runs, box, size, turned });
+      else {
+        part.box = around([part.box, box]);
+        const divided = /\p{Ll}[-\u2010]$/u.test(part.text) && /^\p{Ll}/u.test(text);
+        const gap = divided || (NO_SPACES.test(part.text.at(-1)!) && NO_SPACES.test(text[0])) ? "" : " ";
+        const last = part.runs.at(-1);
+        if (divided) {
+          part.text = part.text.slice(0, -1);
+          if (last) last.text = last.text.slice(0, -1);
+        }
+        part.text += gap + text;
+        if (gap && last) addRuns(part.runs, [{ ...last, url: last.url === runs[0]?.url ? last.url : undefined, text: gap }]);
+        addRuns(part.runs, runs);
+      }
       const next = block[i + 1];
       if (!next) return;
       const edge = line.box.x + line.box.w;
       // Beside a picture the column is narrower than the rest of the block. Then its lines end at the same edge, or in the middle of a sentence.
       const full = block.slice(Math.max(0, i - 2), i + 3).filter(({ box }) => Math.abs(box.x + box.w - edge) < line.size * 0.3).length > 2;
       const { x, w } = around((/^\p{Ll}/u.test(next.text) ? block.slice(i, i + 3) : block).map(({ box }) => box));
-      const ends =
+      ends =
         (!full && edge + line.size * 0.25 + next.first < x + w) || // the next word had room, so the line was meant to end
         Math.min(w, line.box.w) < line.size * 8 || // an address, a list of names
         /\t/.test(line.text + next.text) || // columns of a table
         LISTED.test(next.text) ||
         (next.box.x > line.box.x + line.size && !LISTED.test(line.text));
-      if (ends) text += "\n";
-      else if (/\p{Ll}[-\u2010]$/u.test(line.text) && /^\p{Ll}/u.test(next.text)) text = text.slice(0, -1);
-      else if (!NO_SPACES.test(line.text.at(-1)!) || !NO_SPACES.test(next.text[0])) text += " ";
     });
+    groups.push(parts);
   }
-  return text;
+  return groups;
 }
+
+/** The text of one page. */
+export const textOf = (cells: Cell[], size: [number, number]) => partsOf(cells, size).map((parts) => parts.map(({ text }) => text).join("\n")).join("\n\n");
 
 /** All pages count from 1. `read` are the ones of `texts`, `empty` ones have no text, and `wrong` ones store other letters than the ones that show. */
 export type TextRead = { read: number[]; texts: string[]; empty: number[]; wrong: number[] };

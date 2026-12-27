@@ -80,7 +80,7 @@ function PageText({ made: { read, texts, empty }, page }: { made: TextRead; page
 const named = (pages: number[]) => namePages(pages.map((page) => page - 1)).replace("p", "P");
 
 /** Why some of the words aren't there, or aren't right. */
-const Missing = ({ file, made: { empty, wrong } }: { file: File; made: TextRead }) => (
+export const Missing = ({ file, made: { empty, wrong } }: { file: File; made: Pick<TextRead, "empty" | "wrong"> }) => (
   <div className="grid justify-items-start gap-3 text-left">
     {wrong.length > 0 && (
       <p>
@@ -97,7 +97,7 @@ const Missing = ({ file, made: { empty, wrong } }: { file: File; made: TextRead 
 );
 
 /** OCR reads how a page looks. */
-const ReadScan = ({ file }: { file: File }) => (
+export const ReadScan = ({ file }: { file: File }) => (
   <Link href="/tools/ocr-pdf" onClick={() => handOff([file])} className={`${buttonClass({ variant: "secondary" })} justify-self-start`}>
     <ScanText className="size-4" aria-hidden />
     Read it with OCR PDF

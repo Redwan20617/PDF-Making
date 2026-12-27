@@ -113,7 +113,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   useEffect(() => {
     if (!wantsText) return;
     let current = true;
-    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0 }));
+    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0, rules: [], pictures: [], looks: [] }));
     return () => void (current = false);
   }, [reader, page, wantsText]);
 

@@ -27,7 +27,7 @@ type Piece = {
 };
 /** A letter, or letters that can't be told apart, where it stands on the page. `piece` is missing for a gap between words. */
 export type Cell = { text: string; box: Box; piece?: number; /** Runs up or down the page. */ turned?: boolean; /** Which comment or form field it belongs to. */ field?: number };
-export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Which commands write letters that don't show, as on a scan that was read before. */ hidden: boolean[]; /** How much of the page is covered by pictures, from 0 to 1. */ pictured: number; /** Why search can't find all of its words: it has none, or some or most are stored as other letters than the ones that show. */ unclear?: "empty" | "some" | "wrong" };
+export type PageText = { cells: Cell[]; lines: Line[]; /** How far each command that writes text moves the next, in thousandths of its size. */ gaps: number[]; shows: (number | undefined)[]; /** Which commands write letters that don't show, as on a scan that was read before. */ hidden: boolean[]; /** How much of the page is covered by pictures, from 0 to 1. */ pictured: number; /** Straight lines, across or down, as boxes without a width. */ rules: Box[]; /** Where pictures are. */ pictures: Box[]; /** How each of the pieces looks. */ looks: { bold: boolean; italic: boolean }[]; /** Why search can't find all of its words: it has none, or some or most are stored as other letters than the ones that show. */ unclear?: "empty" | "some" | "wrong" };
 /** What else to read. `fields`: words in form fields and comments. `everything`: also what comments say when they're opened, and hidden words wider than they are, because those of a scan stand only roughly over the ones that show. */
 export type Also = "fields" | "everything";
 /** The letters each font has shown so far, on any page. */
@@ -45,6 +45,41 @@ function boxOf([a, b, c, d, e, f]: Matrix, from: number, to: number): Box {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 }
 
+/** The straight lines in a path, across or down. A box that's hardly wider than a line is one too: many apps draw lines that way. */
+function linesIn(path: ArrayLike<number>, matrix: Matrix, filled: boolean): Box[] {
+  const found: Box[] = [];
+  let points: [number, number][] = [];
+  let straight = true;
+  const at = (i: number): [number, number] => {
+    const [x, y] = [path[i], path[i + 1]];
+    return [matrix[0] * x + matrix[2] * y + matrix[4], matrix[1] * x + matrix[3] * y + matrix[5]];
+  };
+  const end = () => {
+    if (filled && straight && points.length > 3) {
+      const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+      const box = { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
+      if (box.h < 3 && box.w > box.h * 2) found.push({ ...box, y: box.y + box.h / 2, h: 0 });
+      else if (box.w < 3 && box.h > box.w * 2) found.push({ ...box, x: box.x + box.w / 2, w: 0 });
+    } else if (!filled) {
+      points.slice(1).forEach(([x, y], i) => {
+        const [fromX, fromY] = points[i];
+        if (Math.abs(y - fromY) < 0.5) found.push({ x: Math.min(x, fromX), y, w: Math.abs(x - fromX), h: 0 });
+        else if (Math.abs(x - fromX) < 0.5) found.push({ x, y: Math.min(y, fromY), w: 0, h: Math.abs(y - fromY) });
+      });
+    }
+    [points, straight] = [[], true];
+  };
+  for (let i = 0; i < path.length; ) {
+    const kind = path[i++]; // see DrawOPS in PDF.js: move, line, two kinds of curve, close
+    if (kind === 0) end();
+    if (kind === 0 || kind === 1) (points.push(at(i)), (i += 2));
+    else if (kind === 4) points.length && points.push(points[0]);
+    else ([straight, i] = [false, i + (kind === 2 ? 6 : 4)]), points.push(at(i - 2));
+  }
+  end();
+  return found;
+}
+
 /** Follows the drawing commands, as a reader does, to learn where each letter ends up. */
 async function readPieces(page: PDFPageProxy, also?: Also) {
   const { OPS, AnnotationMode } = await import("pdfjs-dist");
@@ -57,6 +92,7 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
   let [forms, shows, fields, pictured] = [0, 0, 0, 0];
   let field: number | undefined;
   const pieces: Piece[] = [];
+  const [rules, pictures]: Box[][] = [[], []];
   const gaps: number[] = [];
   const move = (x: number, y: number) => (text = line = times(line, [1, 0, 0, 1, x, y]));
   const restore = () => (now = saved.pop() ?? now);
@@ -106,7 +142,12 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
         else if (key === "LW") now.line = value;
       }
     } else if (command === OPS.paintImageXObject || command === OPS.paintInlineImageXObject || command === OPS.paintImageMaskXObject) {
-      pictured += Math.abs(now.matrix[0] * now.matrix[3] - now.matrix[1] * now.matrix[2]) / (view.width * view.height);
+      const [a, b, c, d, e, f] = now.matrix;
+      pictured += Math.abs(a * d - b * c) / (view.width * view.height);
+      pictures.push({ x: e + Math.min(a, 0) + Math.min(c, 0), y: f + Math.min(b, 0) + Math.min(d, 0), w: Math.abs(a) + Math.abs(c), h: Math.abs(b) + Math.abs(d) });
+    } else if (command === OPS.constructPath && args[1][0]?.length && args[0] !== OPS.endPath && field === undefined) {
+      const stroked = [OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke].includes(args[0]);
+      if (rules.length < 20_000) rules.push(...linesIn(args[1][0], now.matrix, !stroked)); // a map can have millions
     } else if (command === OPS.showText) {
       const { size } = now;
       const unit = (page.commonObjs.has(now.font) && page.commonObjs.get(now.font)?.fontMatrix?.[0]) || 0.001; // some fonts count in units of their own
@@ -131,7 +172,7 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
       text = times(text, [1, 0, 0, 1, x * now.wide, 0]);
     }
   });
-  return { pieces, gaps, shows, pictured };
+  return { pieces, gaps, shows, pictured, rules, pictures };
 }
 
 /** What comments say, who wrote them, and where links lead. Readers show these on request, not on the page. */
@@ -167,6 +208,9 @@ function hasBijoy(resources: PDFObject | undefined, seen = new Set<PDFObject>())
   );
 }
 
+const BOLD = /bold|black|heavy|medi(?!um)|demi|cmbx|sfbx/i;
+const ITALIC = /ital|oblique|slant|cm(ti|sl|mi)|sfti/i;
+
 /** What kind of font it is, from its name and what the file says about it. */
 export function styleOf(font: PDFDict): Style {
   const name = nameOf(font);
@@ -181,15 +225,15 @@ export function styleOf(font: PDFDict): Style {
     : "sans";
   return {
     family,
-    bold: /bold|black|heavy|medi(?!um)|demi|cmbx|sfbx/i.test(name) || !!(flags & 0x40000),
-    italic: /ital|oblique|slant|cm(ti|sl|mi)|sfti/i.test(name) || !!(flags & 0x40),
+    bold: BOLD.test(name) || !!(flags & 0x40000),
+    italic: ITALIC.test(name) || !!(flags & 0x40),
     usable: font.lookup(PDFName.of("Subtype")) !== PDFName.of("Type3") && !isBijoy(withoutStyle(name)),
   };
 }
 
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
 export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, also?: Also): Promise<PageText> {
-  const { pieces, gaps, shows: count, pictured } = await readPieces(page, also);
+  const { pieces, gaps, shows: count, pictured, rules, pictures } = await readPieces(page, also);
   const everything = also === "everything";
   // The hidden words of a scan were guessed from its picture, and stand only roughly over the words that show.
   const guessed = everything && pieces.some(({ hidden }) => hidden);
@@ -305,7 +349,13 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
   }
   const wrong = new Set(sense ? [] : [...fonts].flatMap(([font, chars]) => (hasBangla(chars) ? [font] : [])));
 
-  return { cells, gaps, shows: pieces.map(({ show }) => show), hidden: pieces.map(({ hidden }) => hidden), pictured, unclear, lines: findLines() };
+  const looks = pieces.map(({ show, font, thick, matrix: [a, b, c, d] }) => {
+    const style = styleFor(shows[show ?? -1]?.font);
+    const name = style || !page.commonObjs.has(font) ? "" : `${page.commonObjs.get(font)?.name}`; // of a drawing's own font
+    return { bold: thick > 0 || (style?.bold ?? BOLD.test(name)), italic: (style?.italic ?? ITALIC.test(name)) || Math.abs(a * c + b * d) > 0.1 * Math.hypot(a, b) * Math.hypot(c, d) };
+  });
+
+  return { cells, gaps, rules, pictures, looks, shows: pieces.map(({ show }) => show), hidden: pieces.map(({ hidden }) => hidden), pictured, unclear, lines: findLines() };
 
   /** Letters side by side in one font, size and color become a line that can be changed. */
   function findLines() {
