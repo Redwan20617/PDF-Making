@@ -1,13 +1,27 @@
 # Go live
 
-There are two ways, and you can start with the first and move to the second later.
+There are three ways. Start with the easiest, and move on when you need more.
 
-| | Free, on Cloudflare | On a rented server |
-|---|---|---|
-| Tools | The 36 that work in the browser. The other 12 are marked "Soon" | All 48 |
-| Uploads | None | For those 12 tools |
-| Cost | Nothing | About €9 to €15 a month, and the address |
-| Address | A free one, such as `potro.yourname.workers.dev`, or your own | Your own |
+| | Free, on GitHub Pages | Free, on Cloudflare | On a rented server |
+|---|---|---|---|
+| Good for | Showing the site and trying it out | A public site | Everything |
+| Tools | The 36 that work in the browser. The other 12 are marked "Soon" | The same 36 | All 48 |
+| Uploads | None | None | For those 12 tools |
+| Cost | Nothing | Nothing | About €9 to €15 a month, and the address |
+| Address | `redwan20617.github.io/PDF-Making` | A free one, such as `potro.yourname.workers.dev`, or your own | Your own |
+
+# Free, on GitHub Pages
+
+GitHub builds the site and publishes it after each change to the branch `main` (`.github/workflows/pages.yml`).
+
+1. On GitHub, open the repository's **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+2. Open the tab **Actions**, choose **Publish the site**, and press **Run workflow**. After a few minutes, the site is at `https://redwan20617.github.io/PDF-Making/`.
+
+**If the run says that `main` isn't allowed to deploy:** open **Settings**, **Environments**, **github-pages**, and add `main` under the deployment branches. Then run it again.
+
+**Its limits:** GitHub doesn't allow online businesses there, so move to Cloudflare or a server before you sell anything. It also can't send our security headers. The most important one, which stops a page from sending documents anywhere, is in each page too. Without the others, another site could show ours inside its own page.
+
+**Take the site offline:** open **Settings**, then **Pages**, and choose **Unpublish site**.
 
 # Free, on Cloudflare
 

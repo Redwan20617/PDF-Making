@@ -1,4 +1,5 @@
 import type { Family, Letter, Line, Placed, TextItem } from "./editor";
+import { BASE_PATH } from "./site";
 
 /** Fonts we may put in a PDF. Each has the letter widths of a common one, so text takes the same room. `baseline` is where the baseline falls in a row, in letter heights. */
 export const FAMILIES: Record<Family, { label: string; font: string; bangla: string; baseline: number }> = {
@@ -16,7 +17,7 @@ export type Style = Pick<TextItem, "bold" | "italic"> & { family: Family };
 export function fontFiles({ family, bold, italic }: Style) {
   const weight = bold ? "700Bold" : "400Regular";
   const { font, bangla } = FAMILIES[family];
-  return [`/fonts/${font}_${weight}${italic ? "_Italic" : ""}.ttf`, `/fonts/${bangla}_${weight}.ttf`]; // Bangla has no italic
+  return [`${BASE_PATH}/fonts/${font}_${weight}${italic ? "_Italic" : ""}.ttf`, `${BASE_PATH}/fonts/${bangla}_${weight}.ttf`]; // Bangla has no italic
 }
 
 const cssName = (font: string) => `Page ${font}`;

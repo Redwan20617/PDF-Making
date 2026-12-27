@@ -17,6 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={GeistSans.variable}>
+      <head>{process.env.PAGE_CSP ? <meta httpEquiv="Content-Security-Policy" content={process.env.PAGE_CSP} /> : null}</head>
       <body className="flex min-h-dvh flex-col">
         <a href="#main" className="sr-only z-50 rounded-control bg-brand-600 px-4 py-2 text-white focus:not-sr-only focus:fixed focus:top-3 focus:left-3">
           Skip to content

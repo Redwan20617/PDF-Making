@@ -1,6 +1,7 @@
 import { formatBytes } from "./format";
 import type { WorkOptions, WorkProgress } from "./pdf/document";
 import { PdfError } from "./pdf/error";
+import { BASE_PATH } from "./site";
 
 /** What the server is doing. Which of these arrive depends on the tool. */
 export type Stage = { stage?: "pictures" | "reading" | "writing" | "converting" | "checking"; step?: number; steps?: number; attempt?: number };
@@ -26,10 +27,10 @@ const problem = (body: unknown) => new PdfError((body as { error?: { message?: s
 
 /** Uploads a file to our server, waits while the work is done there, brings back the new file and has both deleted. */
 export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check, wantsPreview, wantsText }: Settings<Result>) {
-  const { id, token } = await upload(`/api/v1/jobs/${tool}`, file, signal, (sent) =>
+  const { id, token } = await upload(`${BASE_PATH}/api/v1/jobs/${tool}`, file, signal, (sent) =>
     onProgress(sent < file.size ? { step: sent, steps: file.size, label: `Uploading: ${formatBytes(sent)} of ${formatBytes(file.size)}` } : { label: "Uploaded. Waiting for the server" }),
   );
-  const url = `/api/v1/jobs/${id}`;
+  const url = `${BASE_PATH}/api/v1/jobs/${id}`;
   const headers = { Authorization: `Bearer ${token}` };
   const ask = async (address: string) => {
     const answer = await fetch(address, { headers, signal, cache: "no-store" }).catch((error) => {

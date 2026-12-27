@@ -1,0 +1,25 @@
+# Publishes the browser tools on GitHub Pages after each change to main. See docs/GO_LIVE.md.
+name: Publish the site
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: "${{ steps.publish.outputs.page_url }}" }
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 22 }
+      - id: pages
+        uses: actions/configure-pages@v5
+      - run: npm ci
+      - run: npm run build
+        env: { NEXT_PUBLIC_SITE_URL: "${{ steps.pages.outputs.base_url }}" }
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: frontend/out }
+      - id: publish
+        uses: actions/deploy-pages@v4

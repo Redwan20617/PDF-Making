@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { BASE_PATH } from "./lib/site";
 
 // connect-src 'self' means a page cannot send a visitor's document to another site.
 const csp = [
@@ -17,10 +18,15 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  basePath: BASE_PATH,
   // Without our server, the site is built as plain files in out/, which a free host can hold. See docs/GO_LIVE.md.
   ...(process.env.API_URL ? { pageExtensions: ["tsx", "ts", "server.ts"] } : { output: "export" }),
   // Tools that need our server appear only when the site knows its address. See backend/README.md.
-  env: { SERVER_TOOLS: process.env.API_URL ? "yes" : "" },
+  env: {
+    SERVER_TOOLS: process.env.API_URL ? "yes" : "",
+    // For a host that can't send the headers below, such as GitHub Pages. Browsers don't accept frame-ancestors in a page.
+    PAGE_CSP: process.env.API_URL ? "" : csp.replace("; frame-ancestors 'none'", ""),
+  },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },

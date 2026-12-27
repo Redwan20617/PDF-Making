@@ -10,13 +10,20 @@ Last updated: 26 December 2026
 | 3. Conversion and editing | In progress. Parts 1 to 6 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, and Redact PDF |
 | 4. OCR and extraction | In progress. Parts 1 to 3 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, and Scanned PDF to Word and Excel |
 | 5 to 8 | Not started |
-| 9. Production readiness | Started: the setups for a free Cloudflare account and for a rented server are ready. Neither is in use yet |
+| 9. Production readiness | Started: the setups for GitHub Pages, a free Cloudflare account and a rented server are ready. None is in use yet |
 
 48 tools are live. Twelve of them need our server, and the server needs hosting before the public can use them.
 
 ## Going live: the setups are ready
 
-[GO_LIVE.md](GO_LIVE.md) explains both.
+[GO_LIVE.md](GO_LIVE.md) explains all three.
+
+### Free, on GitHub Pages
+
+- **The 36 browser tools,** at `redwan20617.github.io/PDF-Making`. GitHub builds and publishes the site after each change to `main`.
+- **For showing and trying only.** GitHub doesn't allow online businesses there.
+- **Tested** below that address, on phone and computer sizes, with a stand-in for GitHub Pages: 208 browser tests passed. One more, on each size, ends in OCR PDF, which isn't in this version.
+- **Files created:** `.github/workflows/pages.yml`. **Database and API changes:** none.
 
 ### Free, on Cloudflare
 

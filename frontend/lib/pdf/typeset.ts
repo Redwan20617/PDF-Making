@@ -1,9 +1,10 @@
 import { PDFHexString, PDFName, type PDFContext, type PDFDocument, type PDFRef } from "@cantoo/pdf-lib";
 import type { Buffer as Shaper, Font } from "harfbuzzjs";
 import { textPicture } from "@/lib/picture";
+import { BASE_PATH } from "@/lib/site";
 import { cssFamily, fontFiles, type Style } from "@/lib/type";
 
-const LIBRARY = "/harfbuzz/index.mjs"; // served as it is, because the bundler can't handle its code for Node
+const LIBRARY = `${BASE_PATH}/harfbuzz/index.mjs`; // served as it is, because the bundler can't handle its code for Node
 
 /** One of our fonts, with the letters used so far. */
 type Face = {
@@ -130,7 +131,7 @@ export async function openTypesetter(doc: PDFDocument) {
     /** Puts the fonts in the file. */
     async finish() {
       if (!faces.size) return;
-      const { instance } = await WebAssembly.instantiate(await fetched("/harfbuzz/harfbuzz-subset.wasm"));
+      const { instance } = await WebAssembly.instantiate(await fetched(`${BASE_PATH}/harfbuzz/harfbuzz-subset.wasm`));
       const subsetter = instance.exports as unknown as Subsetter;
       subsetter._initialize?.();
       for (const face of faces.values()) embed(context, face, subset(subsetter, face));
