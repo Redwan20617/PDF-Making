@@ -1,10 +1,12 @@
-"""From the pages of a PDF to paragraphs, tables and columns: reader.py reads the letters, lines and pictures of a page, and layout.py works out the rest.
+"""From the pages of a PDF to an Office file: reader.py reads the letters, lines and pictures of a page, layout.py works out paragraphs, tables and
+columns, and word.py, excel.py and powerpoint.py each write their own kind of file.
 
 Used by from_pdf.py on the server, and by in_browser.py on a visitor's device.
 """
 
 import re
 from copy import copy
+from importlib import import_module
 
 from . import word
 from .layout import Layout
@@ -40,3 +42,30 @@ def lay_out(pages, words, kind):
 def rare(fonts):
     """The names of replaced fonts that mean something to people."""
     return sorted(name for name in fonts if not re.search(r"[\d+._-]|^Adv |^Glyph Less|^[A-Z]{2,6}$", name))[:10]
+
+
+def write(layouts, running, title, options, chosen, output, tight=1):
+    """Saves the new file, and returns what else to say about it. Each kind has a library that takes a while to load, so only the one that's needed is."""
+    if options["kind"] == "word":
+        word.Writer(title, tight).write(layouts, running).save(output)
+    elif options["kind"] == "powerpoint":
+        from . import powerpoint
+
+        powerpoint.Writer(title).write(layouts).save(output)
+    else:
+        from . import excel
+
+        writer = excel.Writer(title, options["tables_only"], options["one_sheet"])
+        try:
+            writer.write(layouts, [number + 1 for number in chosen]).save(output)
+        except excel.NoTables:
+            raise Refused("no_tables") from None
+        return {"tables": writer.tables}
+    return {}
+
+
+def check(file, kind):
+    """Opens the new file, which fails if it's damaged."""
+    library, name = {"word": ("docx", "Document"), "excel": ("openpyxl", "load_workbook"), "powerpoint": ("pptx", "Presentation")}[kind]
+    with open(file, "rb") as data:
+        getattr(import_module(library), name)(data)

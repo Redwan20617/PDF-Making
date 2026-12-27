@@ -17,7 +17,7 @@ const FACTS = [
   server
     ? {
         title: "Tools that use our server",
-        text: `The tools that convert Word, Excel or PowerPoint to PDF, a PDF to Excel or PowerPoint, or a scan to Word or Excel send your file to our server, without its file name. A program does the work there. The upload is deleted as soon as the work ends, and the new file once your browser has it. If you leave the page early, both are deleted about ${SERVER.keepMinutes} minutes later. Cancelling deletes them at once.`,
+        text: `The tools that convert Word, Excel or PowerPoint to PDF, or a scan to Word or Excel, send your file to our server, without its file name. A program does the work there. The upload is deleted as soon as the work ends, and the new file once your browser has it. If you leave the page early, both are deleted about ${SERVER.keepMinutes} minutes later. Cancelling deletes them at once.`,
       }
     : { title: "Tools that will need a server", text: "Some planned tools can't run in a browser. Before you add a file, their pages will say that it's uploaded, how long it's kept and how to delete it." },
   { title: "AI providers", text: "No document content is sent to an AI provider today, because the AI tools don't exist yet. Those pages will name the provider before you use them." },

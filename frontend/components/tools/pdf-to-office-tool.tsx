@@ -2,13 +2,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
-import { formatBytes, plural } from "@/lib/format";
-import { LIMITS, SERVER } from "@/lib/limits";
-import { isBijoy, pdfToOffice, type MadeWord, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
+import { plural } from "@/lib/format";
+import { SERVER } from "@/lib/limits";
+import { isBijoy, type MadeOffice, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
 import { formatRanges } from "@/lib/pages";
 import type { PdfInfo } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
-import { Comparison } from "./comparison";
 import { convertEach, NotConverted, type Failed } from "./convert-each";
 import { FileList, useFileList, type Kind } from "./file-list";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
@@ -21,31 +20,24 @@ const TYPES: Record<ToOfficeTool, { name: string; ending: string; unit: string }
 };
 const MOST = SERVER.convertPages;
 
-const pdfs = (most: number, place?: string): Kind<PdfInfo> => ({
+const PDFS: Kind<PdfInfo> = {
   name: "PDFs",
   accept: ".pdf,application/pdf",
   matches: (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name),
   max: SERVER.officeFiles,
-  place,
   unordered: true,
-  async read(file) {
-    if (file.size > most) throw new PdfError(`This file is larger than ${formatBytes(most)}, the most this tool can handle.`);
-    return (await import("@/lib/pdf/document")).inspectPdf(file);
-  },
+  read: async (file) => (await import("@/lib/pdf/document")).inspectPdf(file),
   picture: async (file) => (await import("@/lib/pdf/preview")).drawFirstPage(file),
-});
-const HERE = pdfs(LIMITS.totalBytes);
-const THERE = pdfs(SERVER.uploadBytes, "They're uploaded to our server when you press Convert, and deleted as soon as you have the result.");
+};
 
-type Made = MadeWord & { preview?: number; name: string; drawing?: Blob };
+type Made = MadeOffice & { name: string };
 
 export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   const { name, ending, unit } = TYPES[tool];
-  const list = useFileList(tool === "pdf-to-word" ? HERE : THERE);
+  const list = useFileList(PDFS);
   const runner = useJob();
   const [options, setOptions] = useState<SheetOptions>({ text: false, sheets: "one" });
   const [typed, setTyped] = useState<Record<number, string>>({});
-  const [made, setMade] = useState<Made>();
   const { items, broken, ready } = list;
 
   // Pages can be chosen when there's one file. Several files are converted whole.
@@ -59,17 +51,14 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   const convert = () =>
     runner.run(async (work) => {
       const results: Made[] = [];
-      setMade(undefined);
       const { outputs, failed } = await convertEach(items, work, ending, async (file, work, info) => {
         if (!one && info.pages > MOST) throw new PdfError(`It has more than ${MOST} pages. Convert it by itself, and choose up to ${MOST} pages at a time.`);
-        const wanted = one ? formatRanges(pages).replaceAll(" ", "") : "";
-        const { blob, ...result } = tool === "pdf-to-word" ? await (await import("@/lib/pdf/to-word")).pdfToWord(file, wanted, work) : await pdfToOffice(tool, file, { ...options, pages: wanted }, !!one, work);
+        const { blob, ...result } = await (await import("@/lib/pdf/to-office")).pdfToOffice(tool, file, { ...options, pages: one ? formatRanges(pages).replaceAll(" ", "") : "" }, work);
         results.push({ ...result, name: file.name });
         const from = plural(result.pages, unit);
         return { blob, detail: result.tables === undefined ? from : `${plural(result.tables, "table")} from ${from}` };
       });
-      if (one) setMade(results[0]);
-      return { outputs, note: <Notes tool={tool} results={results} failed={failed} /> };
+      return { outputs, note: <Notes results={results} failed={failed} /> };
     }, `${tool}.zip`);
 
   const view = (
@@ -81,15 +70,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
         list.clear();
         runner.reset();
       }}
-    >
-      {made?.drawing &&
-        one &&
-        (tool === "pdf-to-excel" ? (
-          <Comparison title="How the sheet looks when printed" after={made.drawing} pages={made.preview!} alt="the Excel file" />
-        ) : (
-          <Comparison title="Compare it with your PDF" before={one.file} after={made.drawing} pages={Math.min(made.preview!, pages.length)} match={(page) => pages[page]} name={name} alt={`the ${name} file`} />
-        ))}
-    </JobView>
+    />
   );
   if (isBusyOrDone(runner)) return <Panel>{view}</Panel>;
 
@@ -111,7 +92,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       {view}
       <ActionBar>
         <p className="text-sm text-muted sm:self-center" aria-live="polite">
-          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : tool === "pdf-to-word" ? `The work happens on your device. ${one ? "Your PDF isn't" : "Your PDFs aren't"} uploaded.` : `Uploads ${one ? "your PDF" : "your PDFs"} to our server, then deletes ${one ? "it" : "them"}.`}
+          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : `The work happens on your device. ${one ? "Your PDF isn't" : "Your PDFs aren't"} uploaded.`}
         </p>
         <Button size="lg" onClick={convert} disabled={!ready || (!!one && !pages.length) || tooMany}>
           {!ready && !broken ? "Reading files" : one ? `Convert to ${name}` : `Convert ${items.length} files to ${name}`}
@@ -149,16 +130,15 @@ export function ExcelOptions({ options, onChange }: { options: SheetOptions; onC
 }
 
 /** Everything the visitor should check, because it couldn't be carried over as it was. */
-function Notes({ tool, results, failed }: { tool: ToOfficeTool; results: Made[]; failed: Failed[] }) {
+function Notes({ results, failed }: { results: Made[]; failed: Failed[] }) {
   const list = (pages: number[]) => `${pages.length === 1 ? "Page" : "Pages"} ${formatRanges(pages.map((page) => page - 1))}`;
-  const notes = results.map(({ name, pages, pictures, recognized, fonts, preview }) => ({
+  const notes = results.map(({ name, pages, pictures, recognized, fonts }) => ({
     name,
     texts: [
       pictures.length > 0 && `${list(pictures)} ${pictures.length === 1 ? "is a picture" : "are pictures"}, such as a scan, so the words there can't be edited.`,
       recognized.length > 0 && `${list(recognized)} ${recognized.length === 1 ? "is a scan" : "are scans"}. We used the text that a scanner stored in the file, so check it for reading mistakes.`,
       fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere it shows the wrong letters. Bangla OCR can give you the text as Unicode.`,
       !fonts.every(isBijoy) && `The PDF uses ${fonts.filter((font) => !isBijoy(font)).join(", ")}, which most computers don't have. We used similar fonts.`,
-      preview === 0 && "The new file is too large for us to draw, so there's no preview. Open it and look through the pages.",
     ].filter(Boolean),
   }));
   return (

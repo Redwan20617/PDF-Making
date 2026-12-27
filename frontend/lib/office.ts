@@ -21,7 +21,6 @@ export type ToOfficeOptions = {
 };
 /** What's said about the new file. All page numbers are those of the PDF, counted from 1. */
 export type MadeOffice = {
-  size: number;
   pages: number;
   /** Pages placed as one picture, because there's no text on them that can be used. */
   pictures: number[];
@@ -30,23 +29,16 @@ export type MadeOffice = {
   /** Fonts we replaced with common ones. */
   fonts: string[];
   tables?: number;
+};
+
+export type FromScanTool = "scanned-pdf-to-word" | "scanned-pdf-to-excel";
+export type MadeFromScan = Omit<MadeOffice, "recognized"> & {
+  size: number;
+  /** Pages that were read, but probably with many mistakes. */
+  unsure: number[];
   /** How many pages the new file takes when it's drawn. 0 when it was too large to draw. */
   preview: number;
 };
-
-/** PDF to Word runs in the browser, which can't draw the new file. */
-export type MadeWord = Omit<MadeOffice, "size" | "preview">;
-
-export const pdfToOffice = (tool: Exclude<ToOfficeTool, "pdf-to-word">, file: File, { pages, text, sheets }: ToOfficeOptions, preview: boolean, work: Required<WorkOptions>) =>
-  runOnServer<MadeOffice>(`${tool}?${new URLSearchParams({ pages, text: String(text), sheets })}`, file, work, {
-    describe: ({ stage, step = 0, steps }) =>
-      stage === "reading" ? { step, steps, label: `Working out page ${step + 1} of ${steps}` } : { label: stage === "checking" ? "Opening the new file to check it" : stage ? "Writing the new file" : "Reading the file" },
-    wantsPreview: (result) => preview && result.preview > 0,
-  });
-
-export type FromScanTool = "scanned-pdf-to-word" | "scanned-pdf-to-excel";
-/** `unsure`: pages that were read, but probably with many mistakes. */
-export type MadeFromScan = Omit<MadeOffice, "recognized"> & { unsure: number[] };
 
 export const scanToOffice = (tool: FromScanTool, file: File, { language, pages, text, sheets }: ToOfficeOptions & Pick<OcrOptions, "language">, work: Required<WorkOptions>) =>
   runOnServer<MadeFromScan>(`${tool.replace("scanned-pdf", "scan")}?${new URLSearchParams({ language, pages, text: String(text), sheets })}`, file, work, {

@@ -38,12 +38,12 @@ for (const file of ["qpdf.js", "qpdf.wasm"]) cpSync(new URL(`@neslinesli93/qpdf-
 cpSync(new URL("qpdf-worker.js", import.meta.url), new URL("qpdf/worker.js", to));
 cpSync(new URL("LICENSE", pdfjs), new URL("qpdf/LICENSE.txt", to)); // the same Apache License 2.0
 
-// PDF to Word: Python for browsers, the packages it needs, and the program itself, which our server uses too.
-for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) cpSync(new URL(`pyodide/${file}`, modules), new URL(`word/${file}`, to));
-cpSync(new URL("word-worker.js", import.meta.url), new URL("word/worker.js", to));
-writeFileSync(new URL("word/LICENSE.txt", to), "Pyodide, under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/), unchanged. Source: https://github.com/pyodide/pyodide\nIt holds Python, under the PSF License. The licences of the packages are inside the .whl files, which are ZIP files.\n");
+// PDF to Word, Excel and PowerPoint: Python for browsers, the packages it needs, and the program itself, which our server uses too.
+for (const file of ["pyodide.mjs", "pyodide.asm.mjs", "pyodide.asm.wasm", "python_stdlib.zip", "pyodide-lock.json"]) cpSync(new URL(`pyodide/${file}`, modules), new URL(`python/${file}`, to));
+cpSync(new URL("python-worker.js", import.meta.url), new URL("python/worker.js", to));
+writeFileSync(new URL("python/LICENSE.txt", to), "Pyodide, under the Mozilla Public License 2.0 (https://www.mozilla.org/MPL/2.0/), unchanged. Source: https://github.com/pyodide/pyodide\nIt holds Python, under the PSF License. The licences of the packages are inside the .whl files, which are ZIP files.\n");
 const engine = new URL("../../backend/app/", import.meta.url);
-writeFileSync(new URL("word/app.whl", to), zipSync(Object.fromEntries(["__init__", "fonts", "in_browser", "layout", "pages", "reader", "word", "worker"].map((name) => [`app/${name}.py`, readFileSync(new URL(`${name}.py`, engine))]))));
+writeFileSync(new URL("python/app.whl", to), zipSync(Object.fromEntries(["__init__", "excel", "fonts", "in_browser", "layout", "pages", "powerpoint", "reader", "word", "worker"].map((name) => [`app/${name}.py`, readFileSync(new URL(`${name}.py`, engine))]))));
 
 const { info, packages } = JSON.parse(readFileSync(new URL("pyodide/pyodide-lock.json", modules), "utf8"));
 const { version } = JSON.parse(readFileSync(new URL("pyodide/package.json", modules), "utf8"));
@@ -52,10 +52,14 @@ const built = Object.fromEntries(["lxml", "pillow", "typing-extensions"].map((na
 const FETCHED = {
   ...built,
   pypdfium2: ["https://files.pythonhosted.org/packages/7d/20/0311a18007bf108e23c35ebe4701c580183bc3a870111be162bf917117cd/pypdfium2-5.16.1-py3-none-pyemscripten_2026_0_wasm32.whl", "6ab3e96d6b0607ac50c10a02a28bdd1ed40480fc94c14077aa08b1a6300597aa"],
+  openpyxl: ["https://files.pythonhosted.org/packages/c0/da/977ded879c29cbd04de313843e76868e6e13408a94ed6b987245dc7c8506/openpyxl-3.1.5-py2.py3-none-any.whl", "5282c12b107bffeef825f4617dc029afaf41d0ea60823bbb665ef3079dc79de2"],
+  "et-xmlfile": ["https://files.pythonhosted.org/packages/c1/8b/5fe2cc11fee489817272089c4203e679c63b570a5aaeb18d852ae3cbba6a/et_xmlfile-2.0.0-py3-none-any.whl", "7a91720bc756843502c3b7504c77b8fe44217c85c537d85037f0f536151b2caa"],
+  "python-pptx": ["https://files.pythonhosted.org/packages/d9/4f/00be2196329ebbff56ce564aa94efb0fbc828d00de250b1980de1a34ab49/python_pptx-1.0.2-py3-none-any.whl", "160838e0b8565a8b1f67947675886e9fea18aa5e795db7ae531606d68e785cba"],
+  xlsxwriter: ["https://files.pythonhosted.org/packages/ec/ae/fff452ce6310e87e8b94ea9b941123320b0b1567367466afab7c9ef8d60c/xlsxwriter-3.3.7-py3-none-any.whl", "84de3a3305e003b4d5a8dfaa48af9b62dc0f3c8a216bda967d032e9e6ec738ae"], // python-pptx asks for it
   "python-docx": ["https://files.pythonhosted.org/packages/d0/00/1e03a4989fa5795da308cd774f05b704ace555a70f9bf9d3be057b680bcf/python_docx-1.2.0-py3-none-any.whl", "3fd478f3250fbbbfd3b94fe1e985955737c145627498896a8a6bf81f4baf66c7"],
 };
 if (info.abi_version !== "2026_0") throw new Error("pypdfium2 must be built for the same version of Pyodide. Look for its new file on pypi.org.");
-const kept = new URL(".cache/word/", modules);
+const kept = new URL(".cache/python/", modules);
 mkdirSync(kept, { recursive: true });
 await Promise.all(
   Object.entries(FETCHED).map(async ([name, [address, fingerprint]]) => {
@@ -67,6 +71,6 @@ await Promise.all(
       if (createHash("sha256").update(bytes).digest("hex") !== fingerprint) throw new Error(`${address} isn't the file we know`);
       writeFileSync(file, bytes);
     }
-    cpSync(file, new URL(`word/${name}.whl`, to));
+    cpSync(file, new URL(`python/${name}.whl`, to));
   }),
 );

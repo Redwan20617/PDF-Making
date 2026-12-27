@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 62 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDF to Word)
+   └── PDF work for 64 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDF to Word, Excel and PowerPoint)
 ```
 
-Seven tools use the server: Word, Excel and PowerPoint to PDF, PDF to Excel and PowerPoint, and Scanned PDF to Word and Excel.
+Five tools use the server: Word, Excel and PowerPoint to PDF, and Scanned PDF to Word and Excel.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -23,7 +23,7 @@ Seven tools use the server: Word, Excel and PowerPoint to PDF, PDF to Excel and 
 | Shaping text | `harfbuzzjs` (MIT) | Puts Bangla letters in the right shapes and places, and stores only the letters used. The same engine as in Chrome |
 | ZIP files | `fflate` (MIT) | Small, and loaded only when needed |
 | Optimize for Web, and packing in Compress PDF | qpdf 12 through `@neslinesli93/qpdf-wasm` (ISC; qpdf itself is Apache-2.0) | Putting a file in web order and packing it tightly are well-known jobs of qpdf. It runs in a worker, from our own address |
-| PDF to Word in the browser | Python 3.14 through `pyodide` (MPL-2.0), with pypdfium2, Pillow (MIT-CMU), lxml (BSD-3-Clause) and python-docx (MIT) | It runs the same program as our server, so there's one engine to keep. See below |
+| PDF to Word, Excel and PowerPoint in the browser | Python 3.14 through `pyodide` (MPL-2.0), with pypdfium2, Pillow (MIT-CMU), lxml (BSD-3-Clause), and python-docx, openpyxl and python-pptx (MIT) | It runs the same program as our server, so there's one engine to keep. See below |
 | Checking signatures | `pkijs` and `asn1js` (BSD-3-Clause) | They read the certificates. The sums themselves are done by the browser's own encryption |
 | Reading Markdown | `marked` (MIT) | Small and widely used. We only use its reader, never its HTML |
 | Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
@@ -193,7 +193,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work, copying text, OCR, compression, PDF to Word | Office files to PDF, PDF to Excel and PowerPoint, scans to Office. AI later |
+| Used for | Page-level work, copying text, OCR, compression, PDF to Word, Excel and PowerPoint | Office files to PDF, scans to Office. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |
@@ -284,13 +284,13 @@ A PDF holds letters and lines at fixed places. It doesn't say what's a paragraph
 
 The missing 6% are mostly words inside drawings, which are kept as pictures.
 
-#### PDF to Word in the browser
+#### PDF to Word, Excel and PowerPoint in the browser
 
-`scripts/word-worker.js` starts Python in a worker and calls `backend/app/in_browser.py`. That uses the same `pages.py`, `reader.py`, `layout.py` and `word.py` as our server.
+`scripts/python-worker.js` starts Python in a worker and calls `backend/app/in_browser.py`. That uses the same `pages.py`, `reader.py`, `layout.py`, `word.py`, `excel.py` and `powerpoint.py` as our server.
 
-- **Where the parts come from:** `scripts/copy-assets.mjs` takes Python from npm, and packs our own files. The five Python packages aren't on npm, so it fetches them once from PyPI and jsDelivr when the site is built, and checks their fingerprints. Visitors get everything from our own address.
+- **Where the parts come from:** `scripts/copy-assets.mjs` takes Python from npm, and packs our own files. The nine Python packages aren't on npm, so it fetches them once from PyPI and jsDelivr when the site is built, and checks their fingerprints. Visitors get everything from our own address.
 - **No preview.** LibreOffice makes it on the server, and it doesn't run in a browser.
-- **Line height.** The server makes lines less high when the Word file gets more pages than the PDF. The browser can't count them, so lines are always 3% less high. On 69 PDFs, that gave the right number of pages in 68, and full height in 65.
+- **Line height, in Word.** The server makes lines less high when the Word file gets more pages than the PDF. The browser can't count them, so lines are always 3% less high. On 69 PDFs, that gave the right number of pages in 68, and full height in 65.
 - **Fonts to measure with:** the editor's own, which are as wide as those on the server. Python fetches each one when it's first needed. Cambria and Arial Narrow can't be measured, so lines in them keep ordinary spacing.
 - **Chinese, Japanese and Korean fonts that aren't in the PDF:** PDFium asks the computer for them, and a browser has none. It then leaves out each letter that stands alone. So `in_browser.py` answers PDFium's question itself, and stops with a message when it's asked for one.
 
@@ -385,7 +385,7 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 
 ### The site without our server
 
-When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the seven server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
+When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the five server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
 
 The site can stand below the top of its address, as on GitHub Pages. The path comes from `NEXT_PUBLIC_SITE_URL`. Next.js adds it to links, and our own code adds `BASE_PATH` from `lib/site.ts` to files in `public/` and to the API. With `API_URL`, the site is built for Next.js's own server as before.
 
@@ -402,6 +402,6 @@ The site can stand below the top of its address, as on GitHub Pages. The path co
 | Tesseract (from Ubuntu, not PyPI), PaddleOCR | Apache-2.0 | Yes |
 | OCRmyPDF | MPL-2.0 | Yes, but check whether the setup calls Ghostscript |
 
-In use, checked on 27 December 2026: `pyodide` (MPL-2.0; we don't change it), and with it Pillow (MIT-CMU), lxml (BSD-3-Clause) and typing_extensions (PSF-2.0). Their licences are inside the files we serve.
+In use, checked on 27 December 2026: `pyodide` (MPL-2.0; we don't change it), and with it Pillow (MIT-CMU), lxml (BSD-3-Clause), typing_extensions (PSF-2.0), openpyxl, et_xmlfile and python-pptx (MIT), and XlsxWriter (BSD-2-Clause). Their licences are inside the files we serve.
 
 Also in use: pypdfium2 for reading and rendering, pikepdf for structure and compression, python-docx, openpyxl and python-pptx (all MIT) for writing Office files, and LibreOffice and Tesseract, which run as separate programs and aren't changed. PyMuPDF only if a licence is bought. This is an engineering reading, not legal advice.

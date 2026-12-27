@@ -12,9 +12,32 @@ Last updated: 27 December 2026
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-69 of 79 tools work. 62 of them run in the browser. Seven need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
+69 of 79 tools work. 64 of them run in the browser. Five need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
 
-## Latest: Compress PDF and PDF to Word without a server
+## Latest: PDF to Excel and PDF to PowerPoint without a server
+
+Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the file isn't uploaded.
+
+- **One converter for three tools.** PDF to Word, Excel and PowerPoint share one program in the browser, the same one as on our server. It's fetched once, about 15 MB, and then serves all three.
+- **PDF to Excel** keeps its choices: only the tables or all the text, on one sheet or a sheet for each page. **PDF to PowerPoint** makes a slide of each page.
+- **The limit** rose from 100 MB for each file to 200 MB for all files together. It's still 200 pages at a time.
+- **Different from before:** no preview of the new file, because only LibreOffice on a server can draw one. The page asks people to look through the result.
+- **Files created:** none. Renamed: `frontend/lib/pdf/to-word.ts` to `to-office.ts`, and `frontend/scripts/word-worker.js` to `python-worker.js`.
+- **Files changed, mainly:** `backend/app/pages.py`, `from_pdf.py` and `in_browser.py`, `frontend/components/tools/pdf-to-office-tool.tsx`, `frontend/lib/office.ts` and `live-tools.ts`, `frontend/scripts/copy-assets.mjs`, the home and privacy pages, and the tests.
+- **New packages in the browser:** openpyxl, et_xmlfile and python-pptx (MIT), and XlsxWriter (BSD-2-Clause). They're fetched from PyPI when the site is built, and refused if their fingerprint is wrong.
+- **Database changes:** none. **APIs created or changed:** none. `POST /v1/jobs/pdf-to-excel` and `pdf-to-powerpoint` still work, but the site doesn't use them anymore.
+- **Tested:** 358 browser tests passed on phone and computer sizes, and 338 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. The server's own 116 tests passed too. The container for the site wasn't built again. Nothing was opened in Microsoft Excel or PowerPoint.
+
+| Checked | Result |
+|---|---|
+| PDF to Excel, 75 PDFs from open-source projects, compared with our server's program | The same files in all cases: 39 with only the tables, and 68 with all the text. 29 PDFs have no table, and the tool says so |
+| PDF to PowerPoint, the same 75, compared in the same way | 68 made, with every word the same. In 7 of them small spacing differs |
+| The other 7 of the 75 | Six are scans or empty, and one lacks its Chinese font. Both tools refuse them and say why |
+| Open the 68 presentations and the 68 Excel files with all the text in LibreOffice | All open, and each presentation has as many slides as the PDF has pages |
+| PDF to Word, before and after this change | The same 68 files |
+| 200 dense pages with charts | Excel 69 s, PowerPoint 103 s |
+
+## Before that: Compress PDF and PDF to Word without a server
 
 Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the file isn't uploaded.
 
@@ -40,7 +63,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 | PDF to Word, 200 dense pages with charts | 110 s, with 1.4 GB of memory at most |
 | PDF to Word, a scanned book of 60 pages | Refused after 5 s, with the advice to use OCR PDF first |
 
-## Before that: 19 more tools without a server
+## Earlier: 19 more tools without a server
 
 - **Sign and check:** Sign PDF (drawn, typed or a picture, with initials and date), Flatten PDF, Extract Images, Extract Links, Detect Page Orientation, Font Inspector, Accessibility Checker.
 - **Get content out:** PDF to Markdown, HTML, EPUB, JSON and CSV, and Extract Tables to Excel or CSV.
@@ -382,10 +405,11 @@ Checked separately, on a cloud machine:
 - LibreOffice can't read TIFF pictures with 32 bits for each pixel's shade (some scientific images) at any size. They are missing from the PDF, and the tool doesn't notice.
 - Office files with macros (DOCM, XLSM, PPTM), templates, and OpenDocument files aren't accepted. To convert only some pages, use Extract Pages on the new PDF.
 - The real test files are mostly small and in English. Real Bangla office documents haven't been tried.
+- **PDF to Word, Excel and PowerPoint show no preview of the new file,** because a browser can't draw one. People must open it and look through it.
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
-- In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them, and need our server. Without it, OCR PDF first and then PDF to Word also works, with more to repair. There's no such tool for PowerPoint.
-- PDF to Word refuses Bangla PDFs that hold only shapes, and points to Bangla OCR. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
+- In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them, and need our server. Without it, OCR PDF first and then PDF to Word, Excel or PowerPoint also works, with more to repair.
+- PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and letters of scripts such as Hindi and Chinese are added as small pictures, which can't be searched. Rows with Arabic become one picture.
@@ -417,11 +441,11 @@ Checked separately, on a cloud machine:
 - **Repair PDF can't bring back what's gone.** It names the pages that are damaged or empty.
 - **Markdown to PDF** shows pictures as their description, and leaves out what HTML tags do. Formulas and diagrams stay as text.
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
-- The new Excel files and e-books haven't been opened in Microsoft Excel or on an e-reader.
+- The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
 - Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Only the browser tools are public. The seven server tools need a rented server, which costs money each month.
+- Only the browser tools are public. The five server tools need a rented server, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 8 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

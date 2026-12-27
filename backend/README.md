@@ -1,6 +1,6 @@
 # Server
 
-Does the work that a browser can't do well. The site uses it for Word, Excel and PowerPoint to PDF, PDF to Excel and PowerPoint, and Scanned PDF to Word and Excel. It can also compress, convert to Word and read scans, for the planned API. The site does those three in the browser. For PDF to Word, the browser runs this server's own program: `app/in_browser.py`.
+Does the work that a browser can't do well. The site uses it for Word, Excel and PowerPoint to PDF, and Scanned PDF to Word and Excel. It can also compress, convert PDFs to Word, Excel and PowerPoint, and read scans, for the planned API. The site does those three in the browser. For PDF to Word, Excel and PowerPoint, the browser runs this server's own program: `app/in_browser.py`.
 
 A visitor's browser never talks to this server. It talks to the site, which passes the request on (`frontend/app/api/v1/[...path]/route.server.ts`).
 

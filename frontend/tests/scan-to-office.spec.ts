@@ -52,6 +52,16 @@ test("a photo of a table becomes numbers in Excel", async ({ page }) => {
   expect(part(bytes, "xl/sharedStrings.xml")).not.toContain("committee"); // only the table was asked for
 });
 
+test("the file still arrives when the preview doesn't", async ({ page }) => {
+  await page.goto("/tools/scanned-pdf-to-word");
+  await choose(page, await photo(page, "letter.jpg", LINES));
+  await page.route("**/preview", (route) => route.abort());
+  await act(page, "Convert to Word");
+  await expect(page.getByText("Your Word file is ready")).toBeVisible({ timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: "Compare it with your scan" })).toHaveCount(0);
+  expect((await download(page, "Download Word file")).bytes.length).toBeGreaterThan(1000);
+});
+
 test("what can't be converted is explained", async ({ page }) => {
   await page.goto("/tools/scanned-pdf-to-excel");
   await choose(page, await photo(page, "letter.jpg", LINES));

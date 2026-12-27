@@ -1,21 +1,17 @@
 """Turns a PDF into a Word, Excel or PowerPoint file. See worker.py for how it's started.
 
-pages.py reads the pages and works out what's on them, and word.py, excel.py and powerpoint.py each write their own kind
-of file. LibreOffice then draws the result: that shows that the file opens, and gives a preview to compare with the original.
+pages.py does the work. LibreOffice then draws the result: that shows that the file opens, and gives a preview to compare with the original.
 """
 
 import subprocess
 import time
 
-import docx
-import openpyxl
-import pptx
 import pypdfium2
 
-from . import excel, powerpoint, word
+from . import excel, powerpoint, word  # noqa: F401. All three now: once worker.py has closed the fence, a library can't read what it needs to load
 from .compress import open_pdf
 from .office import convert
-from .pages import lay_out, read, rare
+from .pages import check, lay_out, rare, read, write
 from .reader import open_document
 from .sandbox import watch_memory
 from .worker import Refused, choose, main, say
@@ -26,7 +22,6 @@ KINDS = {
     "excel": ("Calc MS Excel 2007 XML", "calc_pdf_Export"),
     "powerpoint": ("Impress MS PowerPoint 2007 XML", "impress_pdf_Export"),
 }
-READ = {"word": docx.Document, "excel": openpyxl.load_workbook, "powerpoint": pptx.Presentation}
 PREVIEW_SECONDS = 40
 
 
@@ -47,17 +42,7 @@ def from_pdf(source, output, options, max_pages, read=read, too_many="too_many_t
         raise Refused("file_damaged") from None
 
     say(stage="writing")
-    if kind == "word":
-        word.Writer(title).write(layouts, running).save(output)
-    elif kind == "powerpoint":
-        powerpoint.Writer(title).write(layouts).save(output)
-    else:
-        writer = excel.Writer(title, options["tables_only"], options["one_sheet"])
-        try:
-            writer.write(layouts, [number + 1 for number in chosen]).save(output)
-        except excel.NoTables:
-            raise Refused("no_tables") from None
-        notes["tables"] = writer.tables
+    notes |= write(layouts, running, title, options, chosen, output)
 
     say(stage="checking")
     drawn = draw(output, kind)
@@ -66,7 +51,7 @@ def from_pdf(source, output, options, max_pages, read=read, too_many="too_many_t
             if drawn[1] <= len(chosen) or time.monotonic() - started > 60:
                 break
             other = output.with_name(f"tighter{output.suffix}")
-            word.Writer(title, tight).write(*lay_out(pages, words, kind)).save(other)
+            write(*lay_out(pages, words, kind), title, options, chosen, other, tight)
             again = draw(other, kind)
             if again and again[1] < drawn[1]:
                 drawn = again
@@ -81,7 +66,7 @@ def draw(file, kind):
     try:
         result = convert(file, *KINDS[kind], "pdf", PREVIEW_SECONDS)
     except (subprocess.TimeoutExpired, Refused):
-        READ[kind](file)  # fails if it's damaged
+        check(file, kind)
         return None
     with pypdfium2.PdfDocument(result) as document:
         return result, len(document)

@@ -1,6 +1,6 @@
 # API documentation
 
-The first API exists for our own site, to run the tools that use our server: Word, Excel and PowerPoint to PDF, PDF to Excel and PowerPoint, and Scanned PDF to Word and Excel. It isn't open to outside developers: there are no API keys yet.
+The first API exists for our own site, to run the tools that use our server: Word, Excel and PowerPoint to PDF, and Scanned PDF to Word and Excel. It isn't open to outside developers: there are no API keys yet.
 
 The browser uses `/api/v1/…` on the site, which passes the request to `/v1/…` on the server.
 
@@ -8,9 +8,9 @@ The browser uses `/api/v1/…` on the site, which passes the request to `/v1/…
 
 | Method and path | Purpose |
 |---|---|
-| `POST /v1/jobs/compress-pdf` | Send a PDF and start. The request body is the file itself. Returns `202` with `{ "id": "…", "token": "…" }`. Like `pdf-to-word` and `ocr-pdf`, it isn't used by the site since 27 December 2026, because the browser does this now. Kept for the planned API |
+| `POST /v1/jobs/compress-pdf` | Send a PDF and start. The request body is the file itself. Returns `202` with `{ "id": "…", "token": "…" }`. Like the three `pdf-to-…` below and `ocr-pdf`, it isn't used by the site since 27 December 2026, because the browser does this now. Kept for the planned API |
 | `POST /v1/jobs/word-to-pdf`, `…/excel-to-pdf`, `…/powerpoint-to-pdf` | The same, with one DOCX or DOC, XLSX or XLS, PPTX or PPT file |
-| `POST /v1/jobs/pdf-to-word`, `…/pdf-to-excel`, `…/pdf-to-powerpoint` | The same, with one PDF |
+| `POST /v1/jobs/pdf-to-word`, `…/pdf-to-excel`, `…/pdf-to-powerpoint` | The same, with one PDF. Not used by the site, see above |
 | `POST /v1/jobs/ocr-pdf` | The same, with one PDF. Not used by the site, see above |
 | `POST /v1/jobs/scan-to-word`, `…/scan-to-excel` | The same, with one PDF of scans or photos |
 | `GET /v1/jobs/{id}` | How far the work is |

@@ -34,7 +34,7 @@ def choose(pages, count):
 
 
 def main(work, sockets=None):
-    from .sandbox import restrict  # not in a browser, which has none of this. It uses the rest of this file for PDF to Word
+    from .sandbox import restrict  # not in a browser, which has none of this. It uses the rest of this file for PDF to Word, Excel and PowerPoint
 
     source, output, options, *limits = sys.argv[1:]
     memory_mb, seconds, output_mb, max_pages = map(int, limits)

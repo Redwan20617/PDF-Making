@@ -47,7 +47,7 @@ next-env.d.ts
 /public/harfbuzz/
 /public/qpdf/
 /public/ocr/
-/public/word/
+/public/python/
 
 # playwright
 /test-results/

@@ -65,38 +65,39 @@ const office = (name: string, files: string, title: string, middle: string, faqs
   related,
 });
 
-/** Shown only when the site knows where our server is. */
 const toOffice = (name: string, title: string, step: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   title,
   formats: "PDF",
-  limit: `Up to ${SERVER.officeFiles} PDFs, ${formatBytes(SERVER.uploadBytes)} each and ${total} in total. ${SERVER.convertPages} pages at a time`,
-  privacy: "This tool uploads your PDF to our server. It's deleted as soon as you have the result.",
-  steps: ["Drop your PDF on the page or choose it from your device. You can add several.", step, `Select Convert, check the result against your PDF, then download the ${name} file.`],
+  limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${SERVER.convertPages} pages at a time`,
+  privacy,
+  steps: ["Drop your PDF on the page or choose it from your device. You can add several.", step, `Select Convert, download the ${name} file, and look through it next to your PDF.`],
   faqs: [
+    UPLOADED,
     ...faqs,
-    {
-      q: "Can it convert a scan?",
-      a:
-        name === "PowerPoint"
-          ? "Not directly. A scan is a picture of a page, with no text in it. Open it in OCR PDF first and use the new file here. Then check the result closely: spaces, tables and columns of a scan often need repair."
-          : `Use Scanned PDF to ${name} for that. A scan is a picture of a page, with no text in it, so the words have to be read first.`,
-    },
+    { q: "Can it convert a scan?", a: "In two steps. A scan is a picture of a page, with no text in it. Open it in OCR PDF first, then use the new file here. Check the result closely: spaces, tables and columns of a scan often need repair." },
     {
       q: "Does Bangla text come out right?",
-      a: `Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a ${name} file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, ${name === "PowerPoint" ? "Bangla OCR" : `Scanned PDF to ${name}`} can give you the text as Unicode, because it reads how the page looks.`,
+      a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode, because it reads how the page looks.",
     },
-    {
-      q: "What happens to my file on the server?",
-      a: `A program builds the ${name} file. No AI service sees your document. The upload is deleted when the work ends, and the new file as soon as your browser has it. If you leave early, both are deleted about ${SERVER.keepMinutes} minutes later. The file name is never sent.`,
-    },
+    { q: "Why does the first file take longer?", a: "Your browser first fetches the converter, about 15 MB. After that it's kept, and only your own device does the work, in about a second for each page or less." },
     LOCKED,
   ],
   related,
 });
 const TO_OFFICE: Record<string, LiveContent> = {
+  "pdf-to-word": toOffice(
+    "Word",
+    "Convert PDF to Word without uploading it",
+    "Choose the pages you need. All of them are selected at first.",
+    [
+      { q: "What does the Word file keep?", a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over." },
+      { q: "Will it look the same as my PDF?", a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking." },
+    ],
+    ["ocr-pdf", "pdf-to-excel", "compress-pdf"],
+  ),
   "pdf-to-excel": toOffice(
     "Excel",
-    "Move tables from a PDF into Excel, with real numbers",
+    "Move tables from a PDF into Excel, with real numbers, without uploading it",
     "Choose the pages. Then choose whether you want only the tables or all the text too, and how many sheets.",
     [
       {
@@ -105,11 +106,11 @@ const TO_OFFICE: Record<string, LiveContent> = {
       },
       { q: "Does it find tables without lines?", a: "Usually, when the columns line up. Check them, because the tool has to work out where each column begins." },
     ],
-    ["excel-to-pdf", "pdf-to-word", "extract-pdf-pages"],
+    ["extract-pdf-tables", "pdf-to-word", "pdf-to-powerpoint"],
   ),
   "pdf-to-powerpoint": toOffice(
     "PowerPoint",
-    "Turn PDF pages into slides that you can edit",
+    "Turn PDF pages into slides that you can edit, without uploading them",
     "Choose the pages you need. Each one becomes a slide.",
     [
       {
@@ -118,9 +119,10 @@ const TO_OFFICE: Record<string, LiveContent> = {
       },
       { q: "What if my pages have different sizes?", a: "PowerPoint has one size for all slides. It takes the size of your first page, and other pages are made to fit." },
     ],
-    ["powerpoint-to-pdf", "pdf-to-word", "pdf-to-jpg"],
+    ["pdf-to-word", "pdf-to-jpg", "extract-pdf-images"],
   ),
 };
+/** From here on: shown only when the site knows where our server is. */
 const FROM_OFFICE: Record<string, LiveContent> = {
   "word-to-pdf": office(
     "Word",
@@ -460,25 +462,9 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["split-pdf", "merge-pdf", "remove-pdf-metadata"],
   },
-  "pdf-to-word": {
-    title: "Convert PDF to Word without uploading it",
-    formats: "PDF",
-    limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${SERVER.convertPages} pages at a time`,
-    privacy,
-    steps: ["Drop your PDF on the page or choose it from your device. You can add several.", "Choose the pages you need. All of them are selected at first.", "Select Convert, download the Word file, and look through it next to your PDF."],
-    faqs: [
-      UPLOADED,
-      { q: "What does the Word file keep?", a: "Paragraphs, headings, lists, tables, columns, links, pictures, headers and footers, as things you can edit. Charts and drawings become pictures. Form fields and comments aren't carried over." },
-      { q: "Will it look the same as my PDF?", a: "Usually close. A PDF stores where each letter goes, not what is a paragraph or a table, so that has to be worked out. Reports, letters and invoices do best. Pages with many small text boxes, and long math formulas, need the most checking." },
-      { q: "Can it convert a scan?", a: "In two steps. A scan is a picture of a page, with no text in it. Open it in OCR PDF first, then use the new file here. Check the result closely: spaces, tables and columns of a scan often need repair." },
-      { q: "Does Bangla text come out right?", a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a Word file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode, because it reads how the page looks." },
-      { q: "Why does the first file take longer?", a: "Your browser first fetches the converter, about 15 MB. After that it's kept, and only your own device does the work, in about a second for each page or less." },
-      LOCKED,
-    ],
-    related: ["ocr-pdf", "pdf-to-text", "compress-pdf"],
-  },
+  ...TO_OFFICE,
   ...OCR,
-  ...(process.env.SERVER_TOOLS ? { ...FROM_SCAN, ...TO_OFFICE, ...FROM_OFFICE } : {}),
+  ...(process.env.SERVER_TOOLS ? { ...FROM_SCAN, ...FROM_OFFICE } : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",
