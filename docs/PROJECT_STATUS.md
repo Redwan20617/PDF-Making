@@ -30,7 +30,7 @@ This tool was planned for the server. But a browser already knows how to lay out
 - **Tested:** the version with our server passes 391 tests, and the one for GitHub Pages 379, on phone and computer sizes. Three in each are skipped on purpose. After that, one change made very long pages faster, and the 44 tests around this tool ran again on the version with our server. New tests check the text, links, bookmarks and page breaks, 23 ways in which a page could reach another server, saved pages with styles and pictures, and that the English and the Bangla site make the same PDF.
 - **Also checked:** eight pages were looked at next to Chrome's own print, two of them from our site, and four more on their own: Node.js documentation, PyPI, another PDF site and a very long page. A strict checker found no problems in the PDFs. A page of 1 MB became 284 pages in 7.5 seconds, and one of 4.8 MB 1,004 pages in 23.
 - **Not exactly like the page:** see "Known limitations". **Not checked:** Safari, Firefox and a real phone.
-- **Not on the live site yet.**
+- **On the live site since 28 December 2026.** There, all 160 addresses in the sitemap open, and the tests for this tool, page numbers, the Bangla pages, merging and the site's pages passed on phone and computer sizes (76, and two skipped on purpose).
 
 ## Before that: the whole site in Bangla
 
