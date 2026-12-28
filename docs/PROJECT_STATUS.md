@@ -16,7 +16,7 @@ Last updated: 28 December 2026
 
 ## Latest: Word to PDF without a server
 
-Word to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded. It's on the branch, not on the live site yet.
+Word to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded.
 
 - **What it takes:** up to 20 DOCX files at a time, 50 MB each. For an old DOC file, a locked or a damaged one, the page says what to do.
 - **What comes out:** one PDF for each file, with real text in English and Bangla, working links, and bookmarks from the headings. Several PDFs come as a ZIP.
@@ -31,6 +31,7 @@ Word to PDF needed our server, so the public site showed it as "Soon". Now it wo
 - **The Bangla page** makes exactly the same PDFs as the English one (6 files, 16 pages).
 - **Also checked, next to LibreOffice:** 62 Word files, most of them from open-source projects or made for this. 58 have the same number of pages, among them a thesis of 108 pages. The other four: 1 page instead of 2 (twice), 2 instead of 1, and 422 instead of 424. In the thesis and the 422 pages, every word is the same. Those 422 pages took 20 seconds, and most files take 1 or 2.
 - **Not exactly like Word:** see "Known limitations". **Not checked:** Microsoft Word itself, Safari, Firefox and a real phone.
+- **On the live site since 28 December 2026.** There, all 162 addresses in the sitemap open, and the tests for this tool, HTML to PDF, the Bangla pages and the site's pages passed on phone and computer sizes (71, and one skipped on purpose).
 
 ## Before that: HTML to PDF without a server
 
