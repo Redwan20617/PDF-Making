@@ -7,8 +7,8 @@ import { Notice } from "@/components/ui/notice";
 import { moveItem } from "@/components/ui/sortable";
 import { toast } from "@/components/ui/toast";
 import { LOCALE } from "@/lib/bangla";
-import { boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
-import { changeItem, commit, redo, removedIn, selectedIn, settle, undo, type State } from "@/lib/editing-state";
+import { aligned, boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
+import { changeItem, commit, redo, removedIn, selectedIn, settle, undo } from "@/lib/editing-state";
 import { baseName, plural } from "@/lib/format";
 import { keepsEveryPage } from "@/lib/pages";
 import { editPdf } from "@/lib/pdf/edit";
@@ -51,8 +51,9 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   const [looks, setLooks] = useState(LOOKS);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [commenting, setCommenting] = useState(false);
+  const [several, setSeveral] = useState(false);
   const [unchangeable, setUnchangeable] = useState<string>();
-  const { state, setState, selected, on, nextId, duplicate, remove } = useDraft({
+  const { state, setState, selected, chosen, on, nextId, duplicate, remove } = useDraft({
     first: () => ({ sheets: reader.sizes.map((size, page): Sheet => ({ id: page + 1, page, turn: 0, size })), items: [], removed: {} }),
     busy: isBusyOrDone(runner),
     onPlaced(then) {
@@ -60,13 +61,16 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
       if (then === "comment") setCommenting(true);
     },
     onOpen: (item) => isComment(item, annotating) && setCommenting(true),
-    onEscape: () => setTool("select"),
+    onEscape() {
+      setTool("select");
+      setSeveral(false);
+    },
     onFind: () => setFinding(true),
   });
 
   const { present, past, future, pending, typing } = state;
   const { sheets } = present;
-  const removed = useMemo(() => removedIn({ present, pending } as State), [present, pending]);
+  const removed = useMemo(() => removedIn({ present, pending }), [present, pending]);
   const changed = past.length > 0;
   const stage = useStage({ sheets, runner, changed, onClose: close });
   const { at, sheet, scroller, zoom, working, goTo, setCurrent, show, comeCloser } = stage;
@@ -74,7 +78,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
 
   // Comments come last, because that's where other readers draw them: over the page.
   const itemsOn = useMemo(() => {
-    const all = pending ? [...present.items, pending.item] : present.items;
+    const all = [...present.items, ...(pending ?? []).map(({ item }) => item)];
     const lists = new Map<number, Item[]>();
     for (const item of [...all.filter((one) => !isComment(one, annotating)), ...all.filter((one) => isComment(one, annotating))]) lists.set(item.sheet, [...(lists.get(item.sheet) ?? []), item]);
     return ({ id }: Sheet) => lists.get(id) ?? [];
@@ -84,6 +88,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
 
   const choose = (next: Tool) => {
     setState(settle);
+    setSeveral(false);
     setTool(next);
   };
 
@@ -274,6 +279,10 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
                 looks={looks}
                 onLooks={setLooks}
                 item={selected}
+                group={chosen.length > 1 ? chosen : undefined}
+                several={several}
+                onSeveral={!signing && (tool === "edit" || (tool === "select" && present.items.length > 1)) ? () => setSeveral(!several) : undefined}
+                onAlign={(side) => on.change(aligned(chosen.filter(({ kind }) => kind !== "mark"), sheets.find(({ id }) => id === chosen[0].sheet)!, side))}
                 annotating={annotating}
                 onItem={on.change}
                 onDuplicate={duplicate}
@@ -356,6 +365,8 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
           tool={tool}
           looks={looks}
           selected={selected?.sheet === one.id ? selected : undefined}
+          group={chosen.length > 1 && chosen[0].sheet === one.id ? chosen : undefined}
+          several={several}
           typing={typing && selected?.sheet === one.id}
           hits={hitsOn(one)}
           fonts={fonts}

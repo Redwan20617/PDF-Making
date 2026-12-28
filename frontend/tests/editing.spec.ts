@@ -1,6 +1,6 @@
 import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
-import { changeItem, commit, redo, removedIn, removeSelected, settle, start, undo, type State } from "@/lib/editing-state";
-import type { Letter, Line, Look, TextItem } from "@/lib/editor";
+import { changeItem, chosenIn, commit, gather, redo, removedIn, removeSelected, settle, start, undo, type State } from "@/lib/editing-state";
+import { aligned, type ImageItem, type Letter, type Line, type Look, type ShapeItem, type TextItem } from "@/lib/editor";
 import { find } from "@/lib/find";
 import { makesSense, spoken } from "@/lib/pdf/bangla";
 import { findShows, readContents, withoutShows, writeContents } from "@/lib/pdf/content";
@@ -159,7 +159,7 @@ test("the cursor stands where the letters are, and goes where it's put", () => {
 test("undo knows what counts as a step", () => {
   const sheets = [{ id: 1, page: 0, turn: 0, size: [100, 100] as [number, number] }] as State["present"]["sheets"];
   const text = (id: number, words: string): TextItem => ({ id, sheet: 1, turn: 0, kind: "text", x: 0, y: 0, text: words, size: 10, color: "#000000", family: "sans", bold: false, italic: false, align: "left" });
-  const open = (item: TextItem, shows?: [number, number][], from = start({ sheets, items: [], removed: {} })): State => ({ ...from, pending: { item, shows }, selected: item.id, typing: true });
+  const open = (item: TextItem, shows?: [number, number][], from = start({ sheets, items: [], removed: {} })): State => ({ ...from, pending: [{ item, shows }], selected: item.id, typing: true });
 
   // An empty text that's never typed in leaves no trace.
   expect(settle(open(text(1, ""))).past).toHaveLength(0);
@@ -181,6 +181,31 @@ test("undo knows what counts as a step", () => {
   expect(undo(gone).present.removed).toEqual({});
   // A new change ends what could be redone.
   expect(commit(undo(gone), { items: [] }).future).toEqual([]);
+});
+
+test("several things are chosen, changed and deleted in one step", () => {
+  const sheets = [{ id: 1, page: 0, turn: 90, size: [100, 200] }, { id: 2, page: null, turn: 0, size: [100, 100] }] as State["present"]["sheets"];
+  const shape = (id: number, x: number, sheet = 1, turn = 90): ShapeItem => ({ id, sheet, turn, kind: "shape", shape: "rectangle", x, y: x, w: 10, h: 20, color: "#000000", thick: 1 });
+  const picture: ImageItem = { id: 9, sheet: 1, turn: 0, kind: "image", x: 5, y: 5, w: 20, h: 20, was: { n: 3, box: { x: 5, y: 5, w: 20, h: 20 } } };
+  const ids = (state: State) => chosenIn(state).map(({ id }) => id);
+  const from = start({ sheets, items: [shape(1, 10), shape(2, 30), shape(3, 50, 2, 0)], removed: {} });
+
+  const one = gather(from, [{ item: shape(1, 10) }], true);
+  expect([one.selected, one.group]).toEqual([1, undefined]);
+  const two = gather(one, [{ item: picture, shows: [] }], true);
+  expect([two.selected, ids(two)]).toEqual([undefined, [1, 9]]);
+  expect(ids(gather(two, [{ item: shape(1, 10) }], true))).toEqual([9]); // chosen again, so it's let go
+  expect(ids(gather(two, [{ item: shape(3, 50, 2, 0) }], true))).toEqual([3]); // on another page
+  expect(two.past).toHaveLength(0);
+
+  // They line up as the page is seen, though it was turned after the picture was found and before the shape was drawn.
+  const lined = changeItem(two, aligned(chosenIn(two), sheets[0], "left"));
+  expect(lined.present.items.filter(({ id }) => id !== 2 && id !== 3)).toEqual([shape(1, 10), { ...picture, y: 170 }]);
+  expect([lined.present.pictures, lined.past.length]).toEqual([{ 0: [3] }, 1]);
+
+  const gone = removeSelected(two);
+  expect([gone.present.items.map(({ id }) => id), gone.present.pictures, ids(gone)]).toEqual([[2, 3], { 0: [3] }, []]);
+  expect(undo(gone).present).toEqual(from.present);
 });
 
 test("Bangla is read in the order it's spoken, and wrong letters are noticed", () => {

@@ -1,6 +1,6 @@
 "use client";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
-import { boundsOf, fromLine, handlesOf, isOwn, moved, picturesIn, resized, turned, turning, type Handle, type ImageItem, type InkItem, type Item, type MarkItem, type NoteItem, type PictureChange, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
+import { boundsOf, fromLine, handlesOf, isOwn, moved, movedOn, picturesIn, resized, seenBox, turned, turning, type Box, type Handle, type ImageItem, type InkItem, type Item, type Line, type MarkItem, type NoteItem, type PictureChange, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
 import { FIELDS, ticks, type FieldItem, type NewField } from "@/lib/form";
 import { readable } from "@/lib/links";
 import { keyOf, type Editing, type PageParts } from "@/lib/pdf/editing";
@@ -22,10 +22,12 @@ export type Looks = {
 export type Actions = {
   nextId: () => number;
   select: (item?: Item) => void;
+  /** Selects these. With `more`, next to what's selected on that page, or no longer if it was. `shows` is there for something of the PDF. */
+  gather: (found: { item: Item; shows?: [show: number, gap: number][] }[], more: boolean) => void;
   /** Selects something that joins the document only when the visitor changes it: an empty text, or words or a picture of the PDF. */
   hold: (item: TextItem | ImageItem, typing: boolean, shows?: [show: number, gap: number][]) => void;
   add: (item: Item, then?: "select" | "comment") => void;
-  change: (item: Item, key?: string) => void;
+  change: (item: Item | Item[], key?: string) => void;
   /** Opens a text for typing, or the comment of anything else. */
   open: (item: Item) => void;
   stopTyping: () => void;
@@ -44,6 +46,10 @@ type Props = {
   tool: Tool;
   looks: Looks;
   selected?: Item;
+  /** Two or more selected things. */
+  group?: Item[];
+  /** Every tap adds to what's selected. Without it, only one thing can be selected at a time. */
+  several?: boolean;
   typing: boolean;
   hits: Hit[];
   /** Goes up when a font has loaded, because text then has to be placed again. */
@@ -94,10 +100,10 @@ export function useNear(box: RefObject<HTMLElement | null>) {
   return near;
 }
 
-type Gesture = { pointer: number; start: Point; from: [x: number, y: number]; moving: boolean; item?: Item; handle?: Handle; shows?: [number, number][]; letter?: number };
+type Gesture = { pointer: number; start: Point; from: [x: number, y: number]; moving: boolean; item?: Item; handle?: Handle; shows?: [number, number][]; letter?: number; /** Moves all of these. */ group?: Item[]; /** Selects what's in a box. */ boxes?: true };
 
 /** One page: its picture, everything placed on it, and what the pointer does there. */
-function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, tool, looks, selected, typing, hits, fonts, on }: Props) {
+function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, tool, looks, selected, group, several, typing, hits, fonts, on }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture>(undefined);
@@ -106,6 +112,8 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
   const opened = useRef<Point>(undefined); // where the text was clicked that's being typed
   const near = useNear(box);
   const [live, setLive] = useState<Item>();
+  const [lives, setLives] = useState<Item[]>(); // the same, for a group
+  const [net, setNet] = useState<Box>(); // around what's going to be selected
   const [text, setText] = useState<PageParts>();
   const [width, height] = turned(sheet.size, sheet.turn);
   const page = sheet.page;
@@ -132,7 +140,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
   const changes = picturesIn(pictures, items);
   const look = keyOf({ pictures: changes });
   const [drawn, setDrawn] = useState(look); // which pictures the page shows, and where
-  const untouched = tool === "edit" && text ? text.own.filter(({ n }) => !pictures?.includes(n) && !(isOwn(selected) && selected.was.n === n)).map(({ n, box }): ImageItem => ({ id: -1 - n, sheet: sheet.id, turn: 0, kind: "image", ...box, was: { n, box } })) : [];
+  const untouched = tool === "edit" && text ? text.own.filter(({ n }) => !pictures?.includes(n) && ![selected, ...(group ?? [])].some((one) => isOwn(one) && one.was.n === n)).map(({ n, box }): ImageItem => ({ id: -1 - n, sheet: sheet.id, turn: 0, kind: "image", ...box, was: { n, box } })) : [];
   // Pictures of the PDF are below everything that was added. Of those, small ones are on top, or a large one would keep people from choosing them.
   const all = [...[...untouched, ...items.filter(isOwn)].sort((a, b) => b.w * b.h - a.w * a.h), ...items.filter((item) => !isOwn(item))];
 
@@ -149,6 +157,8 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     context.drawImage(page, 0, 0, width, height);
     return canvas.toDataURL("image/webp");
   }
+  const openLine = (line: Line) => ({ item: fromLine(line, { ...base(), turn: 0 }), shows: line.shows.map((show): [number, number] => [show, text!.gaps[show]]) });
+  const openPicture = (item: ImageItem) => ({ item: { ...item, id: on.nextId() }, shows: [] });
   const targetOf = (target: EventTarget): { item?: Item; handle?: Handle; shows?: [number, number][] } => {
     const find = (name: string) => (target as Element).closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
     const line = find("line");
@@ -156,17 +166,23 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     const item = handle ? selected : all.find(({ id }) => String(id) === find("item"));
     if (isOwn(item)) {
       const seen = { ...item, url: drawn === look ? snapshot(item) : item.url };
-      return item.id < 0 ? { item: { ...seen, id: on.nextId() }, shows: [] } : { item: seen, handle };
+      return item.id < 0 ? openPicture(seen) : { item: seen, handle };
     }
     if (line === undefined || line === null) return { item, handle };
-    const chosen = lines[Number(line)];
-    return { item: fromLine(chosen, { ...base(), turn: 0 }), shows: chosen.shows.map((show): [number, number] => [show, text!.gaps[show]]) };
+    return openLine(lines[Number(line)]);
   };
+
+  const stop = () => {
+    setLive(undefined);
+    setLives(undefined);
+    setNet(undefined);
+  };
+  const adds = (event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }) => several || (several === false && (event.shiftKey || event.ctrlKey || event.metaKey));
 
   function onPointerDown(event: PointerEvent) {
     if (!event.isPrimary) {
       gesture.current = undefined; // a second finger means zooming
-      return setLive(undefined);
+      return stop();
     }
     if (event.button) return;
     justDragged.current = false;
@@ -182,9 +198,13 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     } else {
       const { item, handle, shows } = targetOf(event.target);
       wasSelected.current = !!item && item.id === selected?.id;
-      // A finger scrolls the page unless it starts on something that's already selected. The same goes for a picture that fills the page, which nobody means to move when they miss a word.
-      const careful = event.pointerType === "touch" || (isOwn(item) && item.w * item.h > width * height * 0.8);
-      if (item && item.kind !== "mark" && (!careful || wasSelected.current)) gesture.current = { ...start, start: pointAt(event, item.turn), item, handle, shows };
+      const together = group?.some(({ id }) => id === item?.id);
+      const finger = event.pointerType === "touch";
+      const fills = isOwn(item) && item.w * item.h > width * height * 0.8; // a picture behind everything, which nobody means to move when they miss a word
+      if (together) gesture.current = { ...start, start: pointAt(event), group };
+      // A finger scrolls the page unless it starts on something that's already selected.
+      else if (item && item.kind !== "mark" && (wasSelected.current || (!finger && !fills && !adds(event)))) gesture.current = { ...start, start: pointAt(event, item.turn), item, handle, shows };
+      else if (finger ? several : several !== undefined && (!item || fills)) gesture.current = { ...start, start: pointAt(event), boxes: true };
       return;
     }
     event.preventDefault();
@@ -199,12 +219,15 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     if (!now.moving) {
       now.moving = true;
       svg.current!.setPointerCapture(event.pointerId);
-      if (now.shows) on.hold(item as TextItem | ImageItem, false, now.shows);
+      if (now.group) now.group = now.group.filter(({ kind }) => kind !== "mark").map((one) => (isOwn(one) && drawn === look ? { ...one, url: snapshot(one) } : one)); // marks belong to their words
+      else if (now.shows) on.hold(item as TextItem | ImageItem, false, now.shows);
       else if (item && !frees) on.select(item);
     }
-    if (!item) return;
-    const [x, y] = pointAt(event, item.turn);
+    const [x, y] = pointAt(event, item?.turn);
     const [dx, dy] = [x - now.start[0], y - now.start[1]];
+    if (now.group) return setLives(now.group.map((one) => movedOn(one, sheet, dx, dy)));
+    if (now.boxes) return setNet({ x: Math.min(x, now.start[0]), y: Math.min(y, now.start[1]), w: Math.abs(dx), h: Math.abs(dy) });
+    if (!item) return;
     if (item.kind === "ink" && tool === "draw") {
       const points = (event.nativeEvent.getCoalescedEvents?.() ?? []).map((part) => pointAt(part, item.turn));
       for (const point of points.length ? points : [[x, y] as Point]) {
@@ -237,9 +260,16 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     const now = gesture.current;
     if (!now || event.pointerId !== now.pointer) return;
     gesture.current = undefined;
-    setLive(undefined);
+    stop();
     justDragged.current = now.moving || drags; // the click that follows would let go of what was just placed
     if (event.type === "pointercancel") return;
+    if (now.group) return void (lives && on.change(lives));
+    if (now.boxes) {
+      if (!net) return;
+      const inside = ({ x, y, w, h }: Box) => x >= net.x && y >= net.y && x + w <= net.x + net.w && y + h <= net.y + net.h;
+      const found = [...all.filter(reachable).map((one) => (one.id < 0 ? openPicture(one as ImageItem) : { item: one })), ...lines.map(openLine)];
+      return on.gather(found.filter(({ item }) => inside(seenBox(item, sheet))), adds(event));
+    }
     const { item, start: [x, y] } = now;
     if (tool === "draw" && live) on.add(live);
     else if (tool === "mark") {
@@ -271,6 +301,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     if (tool !== "select" && tool !== "edit") return;
     const { item, shows } = targetOf(event.target);
     opened.current = event.detail && item ? pointAt(event, item.turn) : undefined; // not with the keyboard
+    if (item && adds(event)) return on.gather([{ item, shows }], true);
     if (shows) on.hold(item as TextItem | ImageItem, item!.kind === "text", shows);
     else if (item && (wasSelected.current || (tool === "edit" && item.kind === "text"))) on.open(item);
     else on.select(item);
@@ -297,6 +328,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     else if (tool === "shape") on.add({ ...base(), kind: "shape", x: x - 60, y: y - 40, w: 120, h: looks.shape.shape === "line" || looks.shape.shape === "arrow" ? 0 : 80, ...looks.shape }, "select");
   }
 
+  const moving = (item: Item) => (live?.id === item.id ? live : lives?.find(({ id }) => id === item.id));
   const reachable = (item: Item) => tool === "select" || (tool === "edit" && (item.kind === "text" || item.kind === "image"));
   const shown = selected && live?.id === selected.id ? live : selected;
   return (
@@ -317,7 +349,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
           onClick={onClick}
           onKeyDown={onKeyDown}
           className={`absolute inset-0 size-full overflow-hidden select-none focus:not-focus-visible:outline-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy", field: "cursor-crosshair", link: "cursor-crosshair" }[tool]} aria-busy:cursor-progress`}
-          style={{ touchAction: frees ? "none" : "pan-x pan-y" }}
+          style={{ touchAction: frees || several ? "none" : "pan-x pan-y" }}
         >
           {hits.map((hit, i) => (
             <g key={i} transform={`matrix(${placeOf(hit, sheet).matrix})`} className={hit.current ? "fill-accent-600/45" : "fill-accent-600/20"} data-hit>
@@ -333,14 +365,14 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
               tabIndex={tool === "select" || item.id < 0 ? 0 : undefined}
               role="button"
               aria-label={item.id < 0 ? `Change: ${describe(item)}` : describe(item)}
-              onKeyDown={item.id < 0 ? pressed : undefined}
-              aria-pressed={item.id === selected?.id}
-              onFocus={(event) => event.target.matches(":focus-visible") && tool === "select" && item.id !== selected?.id && on.select(item)} // with the keyboard: a click selects by itself
+              onKeyDown={item.id < 0 || several ? pressed : undefined}
+              aria-pressed={item.id === selected?.id || !!group?.includes(item)}
+              onFocus={(event) => event.target.matches(":focus-visible") && tool === "select" && !several && item.id !== selected?.id && !group?.includes(item) && on.select(item)} // with the keyboard: a click selects by itself
               className={`outline-none ${!reachable(item) ? "pointer-events-none" : tool === "edit" && item.kind === "text" ? "cursor-text" : "cursor-move"}`}
-              style={{ touchAction: item.id === selected?.id ? "none" : undefined }}
+              style={{ touchAction: item.id === selected?.id || group?.includes(item) ? "none" : undefined }}
             >
               {reachable(item) && <Reach item={item} sheet={sheet} zoom={zoom} />}
-              {(!isOwn(item) || live?.id === item.id || drawn !== look) && <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} clear={isOwn(item) ? live?.id === item.id : item.cover && item.id === selected?.id} />}
+              {(!isOwn(item) || moving(item) || drawn !== look) && <ItemView item={moving(item) ?? item} sheet={sheet} fonts={fonts} clear={isOwn(item) ? !!moving(item) : item.cover && item.id === selected?.id} />}
             </g>
           ))}
           {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} clear={live.cover} />}
@@ -364,6 +396,8 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
               ))}
             </g>
           )}
+          {group?.map((item) => <Frame key={item.id} item={moving(item) ?? item} sheet={sheet} zoom={zoom} plain />)}
+          {net && <rect x={net.x} y={net.y} width={net.w} height={net.h} vectorEffect="non-scaling-stroke" className="fill-brand-600/10 stroke-brand-600" data-net />}
           {shown && !typing && (tool === "select" || tool === "edit") && <Frame item={shown} sheet={sheet} zoom={zoom} />}
         </svg>
       )}
@@ -375,14 +409,15 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
 const same = (a: unknown[], b: unknown[]) => a.length === b.length && a.every((one, i) => one === b[i]);
 /** Drawn again only when something on this very page changes, because a document can have hundreds. */
 export const SheetView = memo(PlainSheetView, (before, now) =>
-  (Object.keys(now) as (keyof Props)[]).every((key) => (key === "items" || key === "hits" ? same(before[key], now[key]) : before[key] === now[key])),
+  (Object.keys(now) as (keyof Props)[]).every((key) => (key === "items" || key === "hits" || key === "group" ? same(before[key] ?? [], now[key] ?? []) : before[key] === now[key])),
 );
 
-/** Opens something of the PDF with the keyboard. */
+/** Makes Enter do what a click does, on something of the PDF and when several things are being selected. */
 function pressed(event: KeyboardEvent) {
   if (event.key !== "Enter") return;
   event.preventDefault(); // or the text that opens gets a new line
-  event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  event.stopPropagation(); // or it would also open what's selected already
+  event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: event.shiftKey }));
 }
 
 type PictureProps = { reader: Editing; page: number; removed?: [number, number][]; pictures?: PictureChange[]; zoom: number; turn: number; width: number; /** Tells which pictures it shows now. */ onDrawn?: (look: string) => void };
@@ -430,7 +465,7 @@ function Reach({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }
 const CURSORS: Record<Handle, string> = { n: "ns-resize", s: "ns-resize", e: "ew-resize", w: "ew-resize", nw: "nwse-resize", se: "nwse-resize", ne: "nesw-resize", sw: "nesw-resize", start: "move", end: "move" };
 
 /** The outline and handles of what's selected. They keep their size on the screen at any zoom. */
-function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }) {
+function Frame({ item, sheet, zoom, plain }: { item: Item; sheet: Sheet; zoom: number; /** Without handles. */ plain?: boolean }) {
   const { matrix, width } = placeOf(item, sheet);
   const tight = boundsOf(item, width);
   const box = item.kind === "field" && ticks(item.type);
@@ -439,7 +474,7 @@ function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }
   const [gap, over] = item.kind === "text" ? [5 / zoom, 0] : box ? [Math.max(0, 40 - wide) / 2 / zoom, Math.max(0, 40 - high) / 2 / zoom] : [0, 0];
   const [x, y, w, h] = [tight.x - gap, tight.y - over, tight.w + gap * 2, tight.h + over * 2];
   // A low field has no room for all of them.
-  const handles = handlesOf(item).filter((handle) => (item.kind !== "field" && item.kind !== "link") || box || (handle.length === 2 ? wide > 60 && high > 40 : handle === "n" || handle === "s" ? wide > 60 : high > 60 || (high <= 40 && wide > 20)));
+  const handles = (plain ? [] : handlesOf(item)).filter((handle) => (item.kind !== "field" && item.kind !== "link") || box || (handle.length === 2 ? wide > 60 && high > 40 : handle === "n" || handle === "s" ? wide > 60 : high > 60 || (high <= 40 && wide > 20)));
   const straight = item.kind === "shape" && (item.shape === "line" || item.shape === "arrow");
   const placeOfHandle = (handle: Handle): Point =>
     item.kind === "shape" && (handle === "start" || handle === "end")

@@ -2,6 +2,9 @@ import { isOwn, type Draft, type ImageItem, type Item, type TextItem } from "./e
 
 type Shows = Draft["removed"][number];
 
+/** Something of the PDF that was chosen, but isn't changed yet, or an empty text. `shows` are the words it takes out of the page, none for a picture. */
+export type Opened = { item: TextItem | ImageItem; shows?: Shows };
+
 /** Everything done so far, one draft for each step that can be undone. */
 export type State = {
   past: Draft[];
@@ -9,58 +12,79 @@ export type State = {
   future: Draft[];
   /** Names the last change. The next one with the same name joins it, so that typing a word is one step. */
   key?: string;
-  /** Selected, but not part of the document until it's changed: an empty text, or something of the PDF. `shows` are the words it takes out of the page, none for a picture. */
-  pending?: { item: TextItem | ImageItem; shows?: Shows };
+  /** Chosen, but not part of the document until they're changed. */
+  pending?: Opened[];
   selected?: number;
+  /** Two or more things on one page. Then `selected` is empty, so that nothing works on just one of them. */
+  group?: number[];
   typing: boolean;
 };
 
 export const start = (present: Draft): State => ({ past: [], present, future: [], typing: false });
 
-export const selectedIn = ({ pending, present, selected }: State): Item | undefined => (pending?.item.id === selected ? pending?.item : present.items.find(({ id }) => id === selected));
+const find = ({ pending = [], present }: State, wanted?: number): Item | undefined => pending.find(({ item }) => item.id === wanted)?.item ?? present.items.find(({ id }) => id === wanted);
+export const selectedIn = (state: State) => find(state, state.selected);
+/** Everything that's chosen, whether that's one thing or more. */
+export const chosenIn = (state: State) => (state.group ?? [state.selected]).map((id) => find(state, id)).filter((item) => !!item);
 
-/** The words taken out of each page, including a line that's only just been opened. */
-export function removedIn({ present, pending }: State): Draft["removed"] {
-  const page = present.sheets.find(({ id }) => id === pending?.item.sheet)?.page;
-  if (!pending?.shows || page === null || page === undefined) return present.removed;
-  return { ...present.removed, [page]: [...(present.removed[page] ?? []), ...pending.shows] };
+/** What these take out of each page: words, and the numbers of pictures. */
+function takenBy(opened: Opened[] = [], { sheets, removed, pictures = {} }: Draft) {
+  const taken = { removed: { ...removed }, pictures: { ...pictures } };
+  for (const { item, shows = [] } of opened) {
+    const page = sheets.find(({ id }) => id === item.sheet)?.page;
+    if (typeof page !== "number") continue;
+    if (shows.length) taken.removed[page] = [...(taken.removed[page] ?? []), ...shows];
+    if (isOwn(item)) taken.pictures[page] = [...(taken.pictures[page] ?? []), item.was.n];
+  }
+  return taken;
 }
-
-/** The same, and the pictures. One that's only been opened still is where it was. */
-function takenIn(state: State): Pick<Draft, "removed" | "pictures"> {
-  const { present: { sheets, pictures = {} }, pending } = state;
-  const page = sheets.find(({ id }) => id === pending?.item.sheet)?.page;
-  return { removed: removedIn(state), pictures: isOwn(pending?.item) && typeof page === "number" ? { ...pictures, [page]: [...(pictures[page] ?? []), pending.item.was.n] } : pictures };
-}
+/** The words taken out of each page, including those that were only just opened. */
+export const removedIn = ({ present, pending }: Pick<State, "present" | "pending">) => takenBy(pending, present).removed;
 
 export function commit(state: State, change: Partial<Draft>, key?: string): State {
   const joins = key !== undefined && key === state.key;
   return { ...state, past: joins ? state.past : [...state.past, state.present], present: { ...state.present, ...change }, future: [], key };
 }
 
-export function changeItem(state: State, item: Item, key?: string): State {
-  const { items } = state.present;
-  if (state.pending?.item.id !== item.id) return commit(state, { items: items.map((other) => (other.id === item.id ? item : other)) }, key);
-  return { ...commit(state, { items: [...items, item], ...takenIn(state) }, key), pending: undefined };
+/** Changes one thing or several in one step. */
+export function changeItem(state: State, item: Item | Item[], key?: string): State {
+  const changed = new Map([item].flat().map((one) => [one.id, one]));
+  const isChanged = ({ item }: Opened) => changed.has(item.id);
+  const opened = state.pending?.filter(isChanged) ?? [];
+  const items = [...state.present.items.map((one) => changed.get(one.id) ?? one), ...opened.map(({ item }) => changed.get(item.id)!)];
+  return { ...commit(state, { items, ...takenBy(opened, state.present) }, key), pending: state.pending?.filter((one) => !isChanged(one)) };
 }
 
 /** Selects nothing, and drops what was opened but not used. */
 export function settle(state: State): State {
   const item = selectedIn(state);
   let next = state;
-  if (item?.kind === "text" && !item.text.trim() && !state.pending) {
+  if (item?.kind === "text" && !item.text.trim() && !state.pending?.length) {
     const before = state.past.at(-1);
     // An emptied text goes. If it was only just made, so does the step that made it.
     if (!item.line && before && state.key === `text ${item.id}` && !before.items.some(({ id }) => id === item.id)) next = { ...state, present: before, past: state.past.slice(0, -1) };
     else next = commit(state, { items: state.present.items.filter(({ id }) => id !== item.id) }, `text ${item.id}`);
   }
-  return { ...next, pending: undefined, selected: undefined, typing: false, key: undefined };
+  return { ...next, pending: undefined, selected: undefined, group: undefined, typing: false, key: undefined };
+}
+
+/** Selects only this. */
+export const select = (state: State, item?: Item): State => ({ ...settle(state), pending: state.pending?.filter((one) => one.item.id === item?.id), selected: item?.id });
+
+/** Selects these. With `more`, what's selected on the same page stays so, and one of those that comes up again is let go. */
+export function gather(state: State, found: { item: Item; shows?: Shows }[], more: boolean): State {
+  const settled = settle(state);
+  const before = more ? chosenIn(state).filter(({ sheet }) => sheet === found[0]?.item.sheet).map(({ id }) => id) : [];
+  const now = found.map(({ item }) => item.id);
+  const pending = [...(state.pending ?? []), ...(found as Opened[])].filter(({ shows }) => shows);
+  const chosen = (now.length === 1 && before.includes(now[0]) ? before.filter((id) => id !== now[0]) : [...new Set([...before, ...now])]).filter((id) => find({ ...settled, pending }, id));
+  return { ...settled, pending: pending.filter(({ item }) => chosen.includes(item.id)), ...(chosen.length > 1 ? { group: chosen } : { selected: chosen[0] }) };
 }
 
 export function removeSelected(state: State): State {
-  const item = selectedIn(state);
-  if (!item || (state.pending && !state.pending.shows)) return settle(state);
-  return { ...commit(state, { items: state.present.items.filter(({ id }) => id !== item.id), ...takenIn(state) }), pending: undefined, selected: undefined, typing: false, key: undefined };
+  const chosen = chosenIn(state);
+  if (!chosen.length || state.pending?.some(({ shows }) => !shows)) return settle(state);
+  return settle({ ...commit(state, { items: state.present.items.filter((item) => !chosen.includes(item)), ...takenBy(state.pending, state.present) }), selected: undefined });
 }
 
 export function undo(state: State): State {

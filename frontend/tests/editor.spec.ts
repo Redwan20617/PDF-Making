@@ -372,6 +372,63 @@ test("undoes, redoes, moves and deletes with the keyboard", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
 });
 
+test("moves, lines up and deletes several things together", async ({ page, isMobile }) => {
+  const doc = await PDFDocument.create();
+  const one = doc.addPage([400, 500]);
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  one.drawImage(await doc.embedPng(await makeImage(page, "image/png")), { x: 40, y: 380, width: 100, height: 60 });
+  one.drawText("Next to the picture", { x: 160, y: 400, size: 16, font });
+  one.drawText("Further down", { x: 60, y: 200, size: 16, font });
+  await open(page, { name: "several.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await wholePage(page);
+  await pick(page, "Edit PDF");
+  await ready(page);
+  const [picture, words, others] = [/Picture$/, /Next to the picture$/, /Further down$/].map((name) => page.getByRole("button", { name }));
+  const left = async () => {
+    const area = (await sheet(page).boundingBox())!;
+    return Promise.all([picture, words, others].map(async (one) => Math.round((((await one.boundingBox())!.x - area.x) / area.width) * 400)));
+  };
+  const [first, second, third] = await left();
+
+  // A box around two of them. A finger needs the button first, or it scrolls.
+  if (isMobile) await act(page, "Select several");
+  await on(page, [[0.05, 0.08], [0.9, 0.3]]);
+  await expect(page.getByText("2 selected")).toBeVisible();
+  await expect(others).toHaveAttribute("aria-label", "Change: Further down");
+  await on(page, [[0.2, 0.16], [0.3, 0.5]]);
+  const went = (await left()).map((x, i) => x - [first, second, third][i]);
+  went.forEach((by, i) => expect(Math.abs(by - [40, 40, 0][i])).toBeLessThan(5)); // small things have a wider area to hit
+  await page.keyboard.press("Shift+ArrowLeft");
+
+  // One more, by a click.
+  await (isMobile ? others.tap() : others.click({ modifiers: ["Shift"] }));
+  await expect(page.getByText("3 selected")).toBeVisible();
+  await act(page, "Line up left");
+  const [a, b, c] = await left();
+  expect(Math.max(a, b, c) - Math.min(a, b, c)).toBeLessThan(5);
+  await page.keyboard.press("Escape");
+  await page.mouse.move(1, 1);
+  await expect(sheet(page).locator("image")).toHaveCount(0);
+  if (await page.getByRole("button", { name: "Select several", pressed: true }).isVisible()) await act(page, "Select several");
+  await pick(page, "Select");
+  const seen = await sheet(page).screenshot();
+  const { file } = await save(page);
+  await open(page, file);
+  await wholePage(page);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.004);
+
+  await pick(page, "Edit PDF");
+  await ready(page);
+  await act(page, "Select several");
+  await on(page, [[0.02, 0.02], [0.98, 0.98]]);
+  await expect(page.getByText("3 selected")).toBeVisible();
+  await act(page, "Delete");
+  await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(0);
+  await act(page, "Undo"); // one step
+  await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+});
+
 test("annotating leaves the page alone and saves comments that other readers can use", async ({ page }) => {
   const original = await letter();
   await open(page, original, "annotate-pdf");

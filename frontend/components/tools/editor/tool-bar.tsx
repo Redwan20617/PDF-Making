@@ -1,10 +1,10 @@
 "use client";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, ImageUp, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
-  Pencil, SendToBack, Shapes, Signature, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
+  AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignJustify, AlignLeft, AlignRight, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, ImageUp, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
+  Pencil, SendToBack, Shapes, Signature, Square, SquareDashedMousePointer, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ComponentProps } from "react";
-import { isComment, isOwn, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
+import { isComment, isOwn, type Family, type Item, type Mark, type Shape, type Side } from "@/lib/editor";
 import { FAMILIES, ROW } from "@/lib/type";
 import type { Looks, Tool } from "./sheet-view";
 
@@ -108,6 +108,7 @@ function Numbers({ label, value, min, max, step, onChange }: { label: string; va
 }
 
 const MARKS: [Mark, string, LucideIcon][] = [["highlight", "Highlight", Highlighter], ["underline", "Underline", Underline], ["strikeout", "Strike out", Strikethrough]];
+const SIDES: [Side, string, LucideIcon][] = [["left", "Line up left", AlignStartVertical], ["center", "Line up centers", AlignCenterVertical], ["right", "Line up right", AlignEndVertical], ["top", "Line up top", AlignStartHorizontal], ["middle", "Line up middles", AlignCenterHorizontal], ["bottom", "Line up bottom", AlignEndHorizontal]];
 const SHAPES: [Shape, string, LucideIcon][] = [["rectangle", "Rectangle", Square], ["ellipse", "Ellipse", Circle], ["line", "Line", Minus], ["arrow", "Arrow", ArrowUpRight]];
 const ALIGN = [["left", "Align left", AlignLeft], ["center", "Center", AlignCenter], ["right", "Align right", AlignRight], ["justify", "Justify", AlignJustify]] as const;
 
@@ -116,6 +117,12 @@ type Props = {
   looks: Looks;
   onLooks: (looks: Looks) => void;
   item?: Item;
+  /** Two or more selected things. */
+  group?: Item[];
+  /** Every tap adds to what's selected. */
+  several: boolean;
+  onSeveral?: () => void;
+  onAlign: (side: Side) => void;
   annotating: boolean;
   /** `key` joins quick changes of one thing into a single step to undo. */
   onItem: (item: Item, key?: string) => void;
@@ -132,7 +139,7 @@ type Props = {
 };
 
 /** What can be changed right now: the selected thing, or how the next one will look. */
-export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, onEveryPage, onReplace, hint }: Props) {
+export function LookBar({ tool, looks, onLooks, item, group, several, onSeveral, onAlign, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, onEveryPage, onReplace, hint }: Props) {
   /** Changes the selected item, or the look of the next one. */
   function controls() {
     const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined, link: undefined }[tool];
@@ -207,12 +214,31 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
     return null;
   }
 
+  const many = onSeveral && (
+    <button type="button" aria-pressed={several} onClick={onSeveral} className={`${toggle} w-auto gap-1.5 px-2.5 text-sm font-medium`}>
+      <SquareDashedMousePointer className="size-4.5" aria-hidden />
+      Select several
+    </button>
+  );
   const comment = item && isComment(item, annotating);
   const fixed = isOwn(item); // it keeps its place between the other things of the page
   return (
     // Buttons here leave the cursor in the text that's being typed.
     <div data-looks onMouseDown={(event) => !(event.target as Element).closest("input, select") && event.preventDefault()} className="flex min-h-12 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
-      {controls()}
+      {!item && many}
+      {group && (
+        <>
+          <Divider />
+          <p role="status" className="shrink-0 px-2 text-sm text-muted">{group.length} selected</p>
+          {SIDES.map(([side, name, icon]) => (
+            <IconButton key={side} name={name} icon={icon} onClick={() => onAlign(side)} />
+          ))}
+          <Divider />
+          <IconButton name="Duplicate" icon={Copy} onClick={onDuplicate} />
+          <IconButton name="Delete" icon={Trash2} onClick={onDelete} />
+        </>
+      )}
+      {!group && controls()}
       {item && (
         <>
           <Divider />
@@ -238,9 +264,11 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
           {!comment && !fixed && <IconButton name="Bring to front" icon={BringToFront} onClick={() => onOrder(true)} />}
           {!comment && !fixed && <IconButton name="Send to back" icon={SendToBack} onClick={() => onOrder(false)} />}
           <IconButton name="Delete" icon={Trash2} onClick={onDelete} />
+          {many && <Divider />}
+          {many}
         </>
       )}
-      {!item && <p className="shrink-0 px-2 text-sm text-muted">{hint ?? TOOLS.find((one) => one.tool === tool)!.hint}</p>}
+      {!item && !group && <p className="shrink-0 px-2 text-sm text-muted">{several ? "Choose things one by one, or drag a box around them." : hint ?? TOOLS.find((one) => one.tool === tool)!.hint}</p>}
     </div>
   );
 }

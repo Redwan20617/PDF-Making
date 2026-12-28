@@ -139,6 +139,30 @@ export function moved<T extends Item>(item: T, dx: number, dy: number): T {
   return { ...item, x: item.x + dx, y: item.y + dy };
 }
 
+/** Moves an item as it's seen on its page, which can have been turned since. */
+export function movedOn<T extends Item>(item: T, sheet: Sheet, dx: number, dy: number): T {
+  const [a, b, c, d] = turning(item.turn - sheet.turn, 0, 0);
+  return moved(item, ...apply([a, b, c, d, 0, 0], [dx, dy]));
+}
+
+/** The box around an item, as its page is seen now. */
+export function seenBox(item: Item, sheet: Sheet): Box {
+  const [width, height] = turned(sheet.size, item.turn);
+  const { x, y, w, h } = boundsOf(item, width);
+  const matrix = turning(sheet.turn - item.turn, width, height);
+  return around(([[x, y], [x + w, y + h]] as Point[]).map((point) => apply(matrix, point)).map(([x, y]) => ({ x, y, w: 0, h: 0 })));
+}
+
+export type Side = "left" | "center" | "right" | "top" | "middle" | "bottom";
+/** Lines things up along one side of the box around all of them, or its middle. */
+export function aligned(items: Item[], sheet: Sheet, side: Side) {
+  const boxes = items.map((item) => seenBox(item, sheet));
+  const all = around(boxes);
+  const share = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 }[side];
+  const across = side === "left" || side === "center" || side === "right";
+  return items.map((item, i) => movedOn(item, sheet, across ? all.x - boxes[i].x + (all.w - boxes[i].w) * share : 0, across ? 0 : all.y - boxes[i].y + (all.h - boxes[i].h) * share));
+}
+
 /** The box around an item. `edge` is the width of the page, which limits text without a width of its own. */
 export function boundsOf(item: Item, edge: number): Box {
   if (item.kind === "text") {

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apply, isOwn, moved, turning, type Draft, type Item } from "@/lib/editor";
-import { changeItem, commit, redo, removeSelected, selectedIn, settle, start, undo } from "@/lib/editing-state";
+import { isOwn, moved, movedOn, type Draft, type Item } from "@/lib/editor";
+import { changeItem, chosenIn, commit, gather, redo, removeSelected, select, selectedIn, settle, start, undo } from "@/lib/editing-state";
 import type { Actions } from "./sheet-view";
 
 const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
@@ -29,13 +29,15 @@ export function useDraft(options: Options) {
   const latest = useRef(options);
   useEffect(() => void (latest.current = options));
   const selected = selectedIn(state);
+  const chosen = chosenIn(state);
 
   const on = useMemo<Actions>(
     () => ({
       nextId: () => nextId.current++,
-      select: (item) => setState((now) => (item && item.id === now.selected && !now.typing ? now : { ...settle(now), selected: item?.id })),
+      select: (item) => setState((now) => (item && item.id === now.selected && !now.typing ? now : select(now, item))),
+      gather: (found, more) => setState((now) => gather(now, found, more)),
       hold(item, typing, shows) {
-        setState((now) => ({ ...settle(now), pending: { item, shows }, selected: item.id, typing }));
+        setState((now) => ({ ...settle(now), pending: [{ item, shows }], selected: item.id, typing }));
         if (!shows) latest.current.onPlaced("select");
       },
       add(item, then) {
@@ -48,7 +50,7 @@ export function useDraft(options: Options) {
       },
       change: (item, key) => setState((now) => changeItem(now, item, key)),
       open(item) {
-        if (item.kind === "text") setState((now) => ({ ...now, selected: item.id, typing: true }));
+        if (item.kind === "text") setState((now) => ({ ...select(now, item), typing: true }));
         else latest.current.onOpen(item);
       },
       // It stays selected, so that its look can still be changed.
@@ -61,12 +63,12 @@ export function useDraft(options: Options) {
   );
 
   function duplicate() {
-    if (!selected) return;
-    const id = nextId.current++;
+    if (!chosen.length) return;
+    const ids = chosen.map(() => nextId.current++);
     setState((now) => {
-      const draft = isOwn(now.pending?.item) ? changeItem(now, selected).present : now.present; // a picture of the PDF, of which there are now two
-      const copy = { ...(options.copy?.(selected, draft.items) ?? moved(selected, 12, 12)), id };
-      return { ...commit(now, { ...draft, items: [...draft.items, copy] }), pending: undefined, selected: id, typing: false };
+      const draft = changeItem(now, chosen.filter(isOwn)).present; // a picture of the PDF, of which there are now two
+      const copies = chosen.map((item, i) => ({ ...(options.copy?.(item, draft.items) ?? moved(item, 12, 12)), id: ids[i] }));
+      return gather(commit(now, { ...draft, items: [...draft.items, ...copies] }), copies.map((item) => ({ item })), false);
     });
   }
   const remove = () => setState(removeSelected);
@@ -85,7 +87,7 @@ export function useDraft(options: Options) {
       if (event.key === "Escape") {
         if (target.closest("[role=search]")) return;
         event.preventDefault();
-        if (state.typing || selected) return state.typing ? on.stopTyping() : on.select();
+        if (state.typing || chosen.length) return state.typing ? on.stopTyping() : on.select();
         return options.onEscape();
       }
       if (target.closest("input, textarea, select")) return;
@@ -93,19 +95,19 @@ export function useDraft(options: Options) {
         event.preventDefault();
         return setState(key === "y" || event.shiftKey ? redo : undo);
       }
-      if (!selected || command) return;
+      if (!chosen.length || command) return;
+      const movable = chosen.filter(({ kind }) => kind !== "mark"); // those belong to their words
       if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();
         remove();
-      } else if (event.key === "Enter" && target.closest("[data-item]")) {
+      } else if (event.key === "Enter" && selected && target.closest("[data-item]")) {
         event.preventDefault();
         on.open(selected);
-      } else if (ARROWS[event.key] && selected.kind !== "mark" && !target.closest("button")) {
+      } else if (ARROWS[event.key] && movable.length && !target.closest("button")) {
         event.preventDefault();
-        const place = state.present.sheets.find(({ id }) => id === selected.sheet)!;
-        const [a, b, c, d] = turning(selected.turn - place.turn, 0, 0);
-        const [dx, dy] = apply([a, b, c, d, 0, 0], ARROWS[event.key]).map((step) => step * (event.shiftKey ? 10 : 1));
-        on.change(moved(selected, dx, dy), `move ${selected.id}`);
+        const place = state.present.sheets.find(({ id }) => id === chosen[0].sheet)!;
+        const [dx, dy] = ARROWS[event.key].map((step) => step * (event.shiftKey ? 10 : 1));
+        on.change(movable.map((item) => movedOn(item, place, dx, dy)), `move ${movable.map(({ id }) => id)}`);
       }
     };
   });
@@ -115,5 +117,5 @@ export function useDraft(options: Options) {
     return () => removeEventListener("keydown", onKey);
   }, []);
 
-  return { state, setState, selected, on, nextId, duplicate, remove };
+  return { state, setState, selected, chosen, on, nextId, duplicate, remove };
 }
