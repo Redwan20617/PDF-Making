@@ -29,7 +29,7 @@ On the public site, charts were missing from the PDFs of these three tools, and 
 - **Tested:** six new tests, at phone and computer sizes, one of which tries to smuggle scripts in. The whole version for the live site: 425 passed, 3 skipped on purpose. The version with our server: 393 passed, 47 skipped, because they are for the browser version or only for one screen size. After that, one small speed fix for charts in Excel cells was made, and all tests of these three tools passed again. The English and the Bangla page make the same PDFs.
 - **Also checked, next to LibreOffice:** about 100 charts in eight files made for this, the same files saved again by LibreOffice, and charts with 32,000 points, which take two to six seconds. 40 files with random wrong numbers in their charts: none stops the tool or damages the PDF. 102 Word, Excel and PowerPoint files without charts give the same PDFs as before, except one that lost its empty last page.
 - **Not exactly like Office:** see "Known limitations". **Not checked:** Microsoft Office itself, real files from offices, Safari, Firefox and a real phone.
-- **Not on the live site yet.**
+- **On the live site since 28 December 2026.** There, all 166 addresses in the sitemap open, the sample charts come out the same as in the tests, and the tests for the browser version were run at phone and computer sizes: 424 passed, three were skipped on purpose, and one stopped because the browser tab crashed. That was a test of Compress PDF, which this work didn't change. Repeated 12 times on its own, it passed each time. The cause isn't known; the computer was running eight test browsers at once.
 
 ## Before that: PowerPoint to PDF without a server
 
