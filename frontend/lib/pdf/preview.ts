@@ -1,6 +1,7 @@
 import type { PDFDocumentProxy, PDFWorker } from "pdfjs-dist";
 import type { DocumentInitParameters, RenderParameters } from "pdfjs-dist/types/src/display/api";
 import { BASE_PATH } from "@/lib/site";
+import { refuseOldBrowser } from "./error";
 
 /** Phones can't make a larger canvas, and some return an empty picture instead of an error. */
 export const MOST_PIXELS = 16_000_000;
@@ -9,6 +10,7 @@ let worker: PDFWorker | undefined; // shared, because starting one per file make
 
 /** Opens a PDF for drawing. Browser only. Call close() when done, or its memory is kept. */
 export async function openForDrawing(file: Blob, password?: string, options?: Pick<DocumentInitParameters, "maxImageSize">) {
+  refuseOldBrowser();
   const pdfjs = await import("pdfjs-dist");
   pdfjs.GlobalWorkerOptions.workerSrc = `${BASE_PATH}/pdfjs/pdf.worker.min.mjs`;
   worker ??= new pdfjs.PDFWorker();

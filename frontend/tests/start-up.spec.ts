@@ -85,6 +85,12 @@ test("older browsers are told that they're too old", async ({ page }) => {
   await page.addInitScript("delete Promise.withResolvers");
   await page.goto("/tools/pdf-to-text");
   await choose(page, await makePdf("a.pdf", { pages: 2, width: 210 }));
-  await page.getByRole("button", { name: /^Get|^Convert|^Read/ }).click();
+  await expect(page.getByText("This browser is too old for this tool.")).toBeVisible();
+});
+
+test("Firefox 121 is told that it's too old, instead of showing blank pages", async ({ page }) => {
+  await page.addInitScript("delete ArrayBuffer.prototype.transferToFixedLength");
+  await page.goto("/tools/split-pdf"); // works without PDF.js, apart from its pictures of the pages
+  await choose(page, await makePdf("a.pdf", { pages: 2, width: 210 }));
   await expect(page.getByText("This browser is too old for this tool.")).toBeVisible();
 });
