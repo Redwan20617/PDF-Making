@@ -30,6 +30,7 @@ PowerPoint to PDF needed our server, so the public site showed it as "Soon". Now
 - **Tested:** five new tests for PowerPoint to PDF, at phone and computer sizes. One of them found that links in text couldn't be clicked, which is fixed. The whole version for the live site: 413 passed, 3 skipped on purpose. The version with our server: 391 passed, 37 skipped, because they are for the browser version or only for one screen size. The English and the Bangla page make the same PDFs.
 - **Also checked, next to LibreOffice:** 30 presentations: 9 made for this with 180 shapes, tables, pictures and Bangla, 15 designs that come with LibreOffice, and 6 from our own PDF to PowerPoint. They were compared by eye. Most take about a second, and 100 crowded slides take 22 seconds. All 30 PDFs are clean in a strict checker (qpdf). 77 Word and Excel files were converted before and after this work, and no PDF changed.
 - **Not exactly like PowerPoint:** see "Known limitations". **Not checked:** Microsoft PowerPoint itself, real presentations from offices, Safari, Firefox and a real phone.
+- **On the live site since 28 December 2026.** There, all 166 addresses in the sitemap open, and all tests for the browser version pass on phone and computer sizes (413, and three skipped on purpose).
 
 ## Before that: Excel to PDF without a server
 
