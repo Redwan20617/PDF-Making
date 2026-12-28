@@ -213,6 +213,27 @@ function inOrder({ back, own, floats, front, placed }: Layer) {
   return [...back.slice(0, own), ...some((z) => z < 0), ...back.slice(own), ...floats, ...front, ...some((z) => z >= 0)];
 }
 
+/** The same picture, with the words in reading order: what floats or has a place of its own is drawn later, but should be read where it's written. */
+function toRead(marks: Mark[], written: Mark[]) {
+  const covered = new Set<Mark>();
+  const later = new Map<number, Rect[]>(); // what's drawn after, in strips of the page
+  for (const mark of marks.toReversed()) {
+    const { y, h } = mark;
+    const strips = Array.from({ length: Math.floor((y + h) / 200) - Math.floor(y / 200) + 1 }, (_, i) => Math.floor(y / 200) + i);
+    if (mark.kind === "text") {
+      const middle = { x: mark.x + mark.w / 4, y: y + h / 4, w: mark.w / 2, h: h / 2 };
+      const over = (one: Rect) => ((both) => both.w > 0 && both.h > 0)(shared(one, middle));
+      if (strips.some((strip) => later.get(strip)?.some(over))) covered.add(mark);
+    } else if (mark.kind !== "stroke") {
+      for (const strip of strips) {
+        if (!later.has(strip)) later.set(strip, []);
+        later.get(strip)!.push(mark.clip ? shared(mark, mark.clip) : mark);
+      }
+    }
+  }
+  return [...marks.filter((mark) => mark.kind !== "text" || covered.has(mark)), ...written.filter((mark) => !covered.has(mark))];
+}
+
 async function read(view: Window & typeof globalThis, page: Document, width: number, signal?: AbortSignal) {
   const top = page.documentElement.getBoundingClientRect().top;
   const links: Reading["links"] = [];
@@ -221,6 +242,7 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
   const breaks: number[] = [];
   const heads: Reading["heads"] = [];
   const places = new Map<string, number>();
+  const written: Mark[] = [];
   const rectOf = ({ left, top: up, width, height }: DOMRect): Rect => ({ x: left, y: up - top, w: width, h: height });
   const range = page.createRange();
   let seen = 0;
@@ -361,13 +383,14 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
       const at = inner.clip;
       const mark: Mark = { kind: "text", x, y, w, h, base: y + ascent, size, style, color: ink.color, alpha: ink.alpha * alpha, text, spacing };
       if (!inside({ x: x + w / 2, y: y + h / 2, w: 0, h: 0 }, at)) return; // hidden
-      layer.front.push(mark);
       whole.push({ top: y, bottom: y + h, soft: false });
       for (const line of lines) {
         const thick = Math.max(0.7, size * 0.06);
         const down = { under: size * 0.1, through: -size * 0.3, over: -ascent }[line.kind];
         layer.front.push({ kind: "box", x, y: y + ascent + down, w, h: thick, color: line.color, alpha: line.alpha * alpha, round: 0 });
       }
+      layer.front.push(mark);
+      written.push(mark);
     };
 
     if (look.display === "list-item" && shown) marker(one, look, box, ascent, write, size, style);
@@ -527,7 +550,7 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
 
   const all = newLayer();
   await visit(page.body, { alpha: 1, lines: [], clip: { x: 0, y: 0, w: width, h: 1e7 } }, all);
-  const marks = inOrder(all);
+  const marks = toRead(inOrder(all), written);
   const behind = [page.documentElement, page.body].map((one) => view.getComputedStyle(one)).map((look) => [paint(look.backgroundColor), middleColor(look.backgroundImage)].find((one) => one && one.alpha > 0)).find(Boolean);
   const height = marks.reduce((most, { y, h, clip }) => Math.max(most, clip ? Math.min(y + h, clip.y + clip.h) : y + h), 0);
   return { marks, links, headings, places, whole, breaks, heads, height, background: behind?.color };

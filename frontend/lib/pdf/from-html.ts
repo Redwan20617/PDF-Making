@@ -47,7 +47,7 @@ export function cutPages({ height, whole, breaks, heads }: Pick<Reading, "height
       const near = parts.filter(({ top, bottom }) => bottom > from && top < to + 1);
       const best = above(to, from, near);
       const firm = above(to, from, near.filter(({ soft }) => !soft));
-      to = best > from + space * 0.4 ? best : firm > from + space * 0.05 ? firm : to;
+      to = best > from + space * 0.65 ? best : firm > from + space * 0.05 ? firm : to;
     }
     sheets.push({ from, to, head });
     from = to;

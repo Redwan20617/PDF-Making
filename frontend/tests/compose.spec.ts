@@ -137,7 +137,7 @@ test("a web page becomes a PDF with real text, links and bookmarks", async ({ pa
         .gone { display: none } @media print { .screen { display: none } } @media screen { .paper { display: none } }
         .tip::before { content: "Tip: " } .loud { text-transform: uppercase } .next { break-before: page } ol { list-style: bengali }
       </style>
-      <h1 id="top">Report</h1><p class="tip">Read <a href="https://example.org/a">this</a> or <a href="#end">the end</a>, not <a href="javascript:alert(1)">that</a>.</p>
+      <p style="position: absolute; top: 0; right: 0">Corner</p><h1 id="top">Report</h1><p class="tip">Read <a href="https://example.org/a">this</a> or <a href="#end">the end</a>, not <a href="javascript:alert(1)">that</a>.</p>
       <p class="gone">Hidden</p><p class="screen">Only for screens</p><p class="paper">Only for paper</p><p class="loud">loud</p><details><summary>Question</summary>Secret answer</details>
       <h2>হিসাব</h2><p>আমার সোনার বাংলা, আমি তোমায় ভালোবাসি।</p><ol><li>প্রথম<li>দ্বিতীয়</ol>
       <table border="1"><thead><tr><th>Name<th>Amount</thead>${rows}</table><h2 id="end" class="next">The end</h2><img src="data:image/png;base64,${DOT}" width="50" height="50">`,
@@ -145,6 +145,7 @@ test("a web page becomes a PDF with real text, links and bookmarks", async ({ pa
   );
   expect(name).toBe("report.pdf");
   expect(doc.getTitle()).toBe("The report");
+  expect(texts[0]).toMatch(/^Corner Report Tip: /); // drawn last, but read first
   expect(texts[0]).toContain("Report Tip: Read this or the end, not that. Only for paper LOUD Question হিসাবআমারসোনারবাংলা, আমিতোমায়ভালোবাসি।");
   expect(texts[0]).toMatch(/১ ?\. প্রথম ?২ ?\. দ্বিতীয় Name Amount Row 1\. 0 ৳/);
   expect(texts.join()).not.toMatch(/Hidden|screens|Secret/);

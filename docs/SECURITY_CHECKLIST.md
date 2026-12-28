@@ -30,6 +30,7 @@ Three tools send files to a server: Word, Excel and PowerPoint to PDF. OCR PDF, 
 ## In place today
 
 - The content security policy only allows connections to our own address, so page code can't use `fetch` or similar to send a document to another site.
+- **Web pages that visitors turn into PDFs can't do anything.** HTML to PDF takes out programs, frames and every address on another website, then opens the page in a sealed frame: no scripts, and a policy of its own that loads nothing from elsewhere. A test tries 23 ways of reaching another server and expects none to arrive.
 - Every browser test fails if the page contacts another server or sends anything to ours. Only the tests of tools that use our server may upload, and only to its address.
 - **Removed pages are really removed.** New files take only what the kept pages use: no hidden page copies, links, form values, pictures or fonts from the others. Tests search every object in the output for the removed content. If a page's contents can't be read with certainty, the tool keeps everything and tells the visitor. This isn't redaction: it removes whole pages, not text within a page.
 - **Changed and deleted words leave the page.** The editor takes the old words out of the page's contents, along with the copy stored for searching, and deletes the old contents from the file. A test searches every object for them. This isn't redaction either: the same words can stand elsewhere, such as in bookmarks. The page says so, and the editor warns that a shape only covers what's under it.

@@ -7,14 +7,32 @@ Last updated: 28 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
-| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing. Left: HTML to PDF and PDF/A, which need a server |
+| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages to PDF. Left: PDF/A, which needs a server |
 | 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, and extracting tables, images and links |
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-69 of 79 tools work. 66 of them run in the browser. Three need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
+70 of 79 tools work. 67 of them run in the browser. Three need our server, and the server needs hosting before the public can use them. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: the whole site in Bangla
+## Latest: HTML to PDF without a server
+
+This tool was planned for the server. But a browser already knows how to lay out a web page, so it now does that on the visitor's own device, and nothing is uploaded.
+
+- **What it takes:** an HTML file, HTML that's pasted, or a page saved from Chrome or Edge as "Webpage, Single File", which has its pictures and styles inside.
+- **What comes out:** a PDF with real text in English and Bangla, working links, and bookmarks from the headings. Tables that go on over several pages repeat their heading. Rows of text, pictures and small boxes aren't cut in two. What's too wide for the paper gets smaller, down to half.
+- **Choices:** A4 or US Letter, upright or sideways, and four sizes of margins.
+- **Safe with pages from strangers:** programs in the page never run, and nothing is loaded from other websites. When pictures or styles are missing for that reason, the result says so.
+- **A web address can't be typed in.** Browsers don't let one site read another. That would need our server.
+- **Also done:** Bangla numbers from Page Numbers are real text now, so they can be searched and copied. A page that doesn't exist says so in both languages.
+- **Files created:** `frontend/lib/page-reader.ts`, `frontend/lib/web-page.ts`, `frontend/lib/pdf/from-html.ts`, `frontend/components/tools/html-tool.tsx`.
+- **Files changed, mainly:** `frontend/lib/type.ts`, `frontend/lib/pdf/typeset.ts` and `stamp.ts`, `frontend/lib/live-tools.ts`, `frontend/lib/limits.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/app/not-found.tsx`, `frontend/bangla/`, `frontend/scripts/bangla.cjs`, and the tests.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** @@TESTS@@
+- **Also checked:** 14 pages were converted and looked at next to Chrome's own print, among them a page of Node.js documentation, a page of PyPI, a page of another PDF site and three of ours. A strict checker found no problems in the PDFs. A page of 1 MB became 284 pages in 7.5 seconds.
+- **Not exactly like the page:** see "Known limitations". **Not checked:** Safari, Firefox and a real phone.
+- **Not on the live site yet.**
+
+## Before that: the whole site in Bangla
 
 Every page and every tool now exists in Bangla too, below `/bn`. The globe at the top switches between the languages and stays on the same page.
 
@@ -33,7 +51,7 @@ Every page and every tool now exists in Bangla too, below `/bn`. The globe at th
 - **Not checked:** the wording, by someone who speaks Bangla. No real phone, and neither Safari nor Firefox.
 - **On the live site since 28 December 2026.** There, all 158 addresses in the sitemap open, and the tests for the Bangla pages, starting up, merging and the site's pages passed on phone and computer sizes (60, and two skipped on purpose).
 
-## Before that: buttons that always answer, and every tool on the homepage
+## Earlier: buttons that always answer, and every tool on the homepage
 
 Buttons didn't work all the time. So every button on the 66 tools that work in the browser was pressed. In an up-to-date browser with a good connection they answered, so the causes were around them:
 
@@ -153,7 +171,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 |---|---|
 | Chat with PDF, Summarize, Translate, Extract Data, Question Generator, Explain | An AI provider, which costs money for each use, and a server that keeps its key secret |
 | Request Signatures | Accounts, email and a server |
-| HTML to PDF, PDF to PDF/A, Validate PDF/A | More programs on our server |
+| PDF to PDF/A, Validate PDF/A | More programs on our server |
 
 ## Earlier: five more tools without a server
 
@@ -459,7 +477,6 @@ Checked separately, on a cloud machine:
 - Merging, splitting, and removing, copying or adding pages drop **bookmarks, fillable form fields and attached files**. The tools warn first. Answers in the fields stay as plain text, but the arrows of dropdowns and lists of choices without an answer can disappear. Moving and rotating pages keep them.
 - Password-protected PDFs must go through Unlock PDF before other tools can use them.
 - Unlock PDF accepts the password that opens a file, even if its owner also set restrictions, and removes both. The page tells visitors to unlock only files they have the right to change.
-- Bangla numbers made by Page Numbers are pictures, so they can't be searched or copied. The ones in Header & Footer are real text.
 - PDF/A files can't be locked, because that standard forbids it. The tool explains this.
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.
@@ -510,10 +527,11 @@ Checked separately, on a cloud machine:
 - **Compare Documents** compares words in the order of the file. Text that moved shows as removed and added, and two scans can't be compared well. Pictures and colors are only compared on pages where no word changed or moved.
 - **Repair PDF can't bring back what's gone.** It names the pages that are damaged or empty.
 - **Markdown to PDF** shows pictures as their description, and leaves out what HTML tags do. Formulas and diagrams stay as text.
+- **HTML to PDF** is close to the page, not the same. It uses our own fonts, which look like the common ones. Shadows, turned text, moving parts, tiny background patterns and banners at the bottom of the window are left out, and a gradient becomes one color. Pages that a program builds while they load can be empty when they're stored as plain HTML.
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
 - The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
 - Needs a browser from early 2024 or later. Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
-- The Bangla texts haven't been read by someone who speaks Bangla. A page that doesn't exist says so in English.
+- The Bangla texts haven't been read by someone who speaks Bangla.
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
 - Only the browser tools are public. The three server tools need a rented server, which costs money each month.
 

@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 66 of the 69 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
+   └── PDF work for 67 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
 Three tools use the server: Word, Excel and PowerPoint to PDF.
@@ -76,7 +76,7 @@ When every page is kept, `arrangePages` edits the original document instead, so 
 
 - **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. Remove the correction when `tests/security.spec.ts` passes without it.
 - **Marks on pages** (`lib/pdf/stamp.ts`). pdf-lib's own `drawText` and `drawImage` copy shared lists of fonts and pictures into every page. Numbering a 600-page file made it 11.3 MB instead of 0.6 MB, so marks are written directly.
-- **Bangla text** in watermarks and page numbers is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor, headers, footers and stamps are real text instead, written with `lib/pdf/typeset.ts`. The other two could move to that later.
+- **Bangla text** in watermarks is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor, page numbers, headers, footers and stamps are real text instead, written with `lib/pdf/typeset.ts`. Watermarks could move to that later.
 
 ## The editor
 
@@ -196,6 +196,22 @@ It runs in the browser, on the same `readPage` that the editor and Redact PDF us
 ## Text and Markdown to PDF
 
 `lib/pdf/compose.ts` places text on pages itself: rows, lists, tables that go on over several pages, quotes and code. It writes with the editor's fonts and shaping, so Bangla is real text. Nothing is loaded from other addresses, so pictures in Markdown show as their description. Letters that no font has, such as emoji, become small pictures. That's now so in the editor and in forms too, where the whole row used to become one picture.
+
+## HTML to PDF
+
+The browser does the layout, and we read where everything went:
+
+1. **`lib/web-page.ts` opens the file.** A page saved as one file (MHTML) is an email with parts. Its styles and pictures are put where the page asks for them, as `data:` addresses.
+2. **`lib/page-reader.ts` lays it out** in a hidden frame as wide as the paper. Before that, everything that could run or load something is taken out. The frame has a `sandbox` without scripts, and its own content security policy that allows only `data:` pictures and our own fonts. That matters on GitHub Pages, which can't send such rules itself.
+3. **It gets ready for paper:** rules for printing apply, our fonts replace the page's, areas that scroll open up, and text that styles add becomes text of the page. Rows get a fixed height, because a letter from a second font, such as ৳, would make its row higher than the others.
+4. **It's read:** each row of text with its place, boxes, lines, pictures, links, headings, and what shouldn't be cut in two. Things are drawn in the order that CSS sets, and the words come last, in reading order, unless something covers them.
+5. **`lib/pdf/from-html.ts` writes the PDF.** It looks for the lowest place on each page that cuts nothing, and writes the words with `typeset.ts`.
+
+**Checked against the frame:** a picture of the frame and one of the PDF were laid over each other. The rows and boxes were at the same places.
+
+**Why not a ready-made library?** As far as we know, those that work in the browser put a picture of the page in the PDF, so its words can't be searched, or can't shape Bangla.
+
+**In the Bangla build,** words such as "Top" and "Left" in this code are parts of style names and must stay English. They're listed in `bangla/only-in.json`, and a test compares the PDFs of both sites.
 
 ## Browser or server?
 
