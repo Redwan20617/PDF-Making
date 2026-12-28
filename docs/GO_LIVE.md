@@ -19,6 +19,8 @@ GitHub builds the site and publishes it after each change to the branch `main` (
 
 **If the run says that `main` isn't allowed to deploy:** open **Settings**, **Environments**, **github-pages**, and add `main` under the deployment branches. Then run it again.
 
+**If the run says `No artifacts named "github-pages" were found`:** GitHub was slow for a moment. Start a new run with **Run workflow**. Running the failed one again doesn't help, because it then finds two uploads.
+
 **Its limits:** GitHub doesn't allow online businesses there, so move to Cloudflare or a server before you sell anything. It also can't send our security headers. The most important one, which stops a page from sending documents anywhere, is in each page too. Without the others, another site could show ours inside its own page.
 
 **Take the site offline:** open **Settings**, then **Pages**, and choose **Unpublish site**.

@@ -30,7 +30,7 @@ Excel to PDF needed our server, so the public site showed it as "Soon". Now it w
 - **Tested:** seven new tests for Excel to PDF, at phone and computer sizes. The whole version for the live site: 403 passed, 3 skipped on purpose. The version with our server: 391 passed, 27 skipped, because they are for the browser version or only for one screen size; after that run only the Excel code for the browser and its notes changed.
 - **Also checked, next to LibreOffice:** 115 Excel files that our own PDF to Excel tool made from open-source sample PDFs. All were converted, 108 with the same number of pages. The other 7 differ mostly because these files name no paper size: we use A4, LibreOffice uses US Letter. 21 samples made for this, with styles, Bangla, printing options and damaged parts, were compared by eye. Most files take one to two seconds, 20,000 rows take about ten. The English and the Bangla page make the same PDFs.
 - **Not exactly like Excel:** see "Known limitations". **Not checked:** Microsoft Excel itself, real Excel files from offices, Safari, Firefox and a real phone.
-- **Not on the live site yet.**
+- **On the live site since 28 December 2026.** There, all 164 addresses in the sitemap open, and all tests for the browser version pass on phone and computer sizes (403, and three skipped on purpose).
 
 ## Before that: Word to PDF without a server
 
