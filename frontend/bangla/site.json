@@ -225,7 +225,6 @@
  "PDF to PDF/A": "PDF থেকে PDF/A",
  "Convert to the long-term archive format.": "বহুদিন সংরক্ষণের উপযোগী ধরনে রূপান্তর করুন।",
  "Word to PDF": "Word থেকে PDF",
- "Convert DOC and DOCX files.": "DOC ও DOCX ফাইল রূপান্তর করুন।",
  "Excel to PDF": "Excel থেকে PDF",
  "Convert XLS and XLSX files.": "XLS ও XLSX ফাইল রূপান্তর করুন।",
  "PowerPoint to PDF": "PowerPoint থেকে PDF",
@@ -312,5 +311,6 @@
  "Attachment Viewer": "সংযুক্ত ফাইল দেখুন",
  "See and save files embedded in a PDF.": "PDF-এর সঙ্গে জুড়ে দেওয়া ফাইল দেখুন ও নামিয়ে নিন।",
  "Font Inspector": "ফন্ট দেখুন",
- "See which fonts a PDF uses and whether they're embedded.": "PDF-এ কোন কোন ফন্ট আছে এবং সেগুলো ভেতরে দেওয়া আছে কি না দেখুন।"
+ "See which fonts a PDF uses and whether they're embedded.": "PDF-এ কোন কোন ফন্ট আছে এবং সেগুলো ভেতরে দেওয়া আছে কি না দেখুন।",
+ "Turn a Word document into a PDF.": "Word ডকুমেন্ট থেকে PDF বানান।"
 }

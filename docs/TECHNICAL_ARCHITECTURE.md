@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 67 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
+   └── PDF work for 68 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
-Three tools use the server: Word, Excel and PowerPoint to PDF.
+Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, Word to PDF works in the browser.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -213,13 +213,30 @@ The browser does the layout, and we read where everything went:
 
 **In the Bangla build,** words such as "Top" and "Left" in this code are parts of style names and must stay English. They're listed in `bangla/only-in.json`, and a test compares the PDFs of both sites.
 
+## Word to PDF in the browser
+
+This runs when the site is built without a server. It uses the reader and the writer of HTML to PDF:
+
+1. **`lib/word.ts` turns the DOCX into HTML.** It works out the styles, numbering, fields, tables, notes and sections, with `word-shapes.ts` for pictures and shapes and `word-math.ts` for formulas. Each section, header, footer and note is a part of its own.
+2. **One hidden frame lays all of it out** in one long column, so that every height is known. Then tabs get their widths.
+3. **`lib/pdf/from-word.ts` cuts pages.** It fills pages and columns from top to bottom, keeps room for the notes that belong to the text on the page, gives columns the same height where a section ends, and repeats the headings of tables.
+4. **A second frame lays out what surrounds the text on each page:** headers and footers with their numbers, watermarks, borders, and pictures with a place of their own.
+5. **`lib/pdf/paint.ts` writes both,** as it does for web pages.
+
+**Rules that aren't obvious,** found by comparing with LibreOffice:
+
+- Between two paragraphs, only the larger of the two spaces counts, unless the file has `doNotUseHTMLParagraphAutoSpacing`.
+- The space above a paragraph is dropped at the top of a page or column, and so is the extra space above the letters of wide rows.
+- Letters aren't moved closer or joined unless the file asks for it, so the writer turns that off (`plain`).
+- The height of a row comes from the font that the file names, not from the one that replaces it (`ROWS` in `word.ts`).
+
 ## Browser or server?
 
 The brief describes sending every file to a server. It also says to use that design only where appropriate, so work is split:
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office | Office files to PDF. AI later |
+| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office, Word files to PDF when there's no server | Office files to PDF. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |

@@ -39,8 +39,9 @@ export type NameFor = (kind: "Font" | "XObject", ref: PDFRef) => PDFName;
 /** Shapes text the way the browser does, Bangla conjuncts included, and stores it with only the letters it uses. */
 export async function openTypesetter(doc: PDFDocument) {
   const { context } = doc;
-  const { Blob, Buffer, Face: FontFile, Font, shape } = await (import(/* turbopackIgnore: true */ LIBRARY) as Promise<typeof import("harfbuzzjs")>);
+  const { Blob, Buffer, Face: FontFile, Feature, Font, shape } = await (import(/* turbopackIgnore: true */ LIBRARY) as Promise<typeof import("harfbuzzjs")>);
   const faces = new Map<string, Face>();
+  const unpaired = ["kern", "liga", "clig"].map((name) => new Feature(name, 0));
 
   async function open(path: string) {
     const known = faces.get(path);
@@ -86,8 +87,8 @@ export async function openTypesetter(doc: PDFDocument) {
   }
 
   return {
-    /** The commands that write one row, starting at x,y. The color must be set already. `spacing` is extra room after each letter. */
-    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor, spacing = 0) {
+    /** The commands that write one row, starting at x,y. The color must be set already. `spacing` is extra room after each letter, and `plain` writes letters without moving or joining pairs. */
+    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor, spacing = 0, plain = false) {
       const faces = await Promise.all(fontFiles(style).map(open));
       // Scripts that run from right to left change the order of the whole row.
       const runs = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe]/.test(text) ? [{ face: undefined, text }] : runsOf(text, faces);
@@ -102,7 +103,7 @@ export async function openTypesetter(doc: PDFDocument) {
         const buffer: Shaper = new Buffer();
         buffer.addText(run);
         buffer.guessSegmentProperties();
-        shape(face.font, buffer);
+        shape(face.font, buffer, plain ? unpaired : undefined);
         const infos = buffer.getGlyphInfos();
         const places = buffer.getGlyphPositions();
         const starts = [...new Set(infos.map(({ cluster }) => cluster)), run.length];

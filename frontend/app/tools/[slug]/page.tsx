@@ -39,6 +39,7 @@ import { SplitTool } from "@/components/tools/split-tool";
 import { StampTool } from "@/components/tools/stamp-tool";
 import { ExtractTablesTool, PdfToCsvTool, PdfToEpubTool, PdfToHtmlTool, PdfToJsonTool, PdfToMarkdownTool } from "@/components/tools/structure-tools";
 import { WatermarkTool } from "@/components/tools/watermark-tool";
+import { WordTool } from "@/components/tools/word-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { buttonClass } from "@/components/ui/button";
@@ -71,7 +72,7 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-to-jpg": <PdfToImagesTool format="jpg" />,
   "pdf-to-png": <PdfToImagesTool format="png" />,
   "compress-pdf": <CompressTool />,
-  "word-to-pdf": <OfficeToPdfTool tool="word-to-pdf" />,
+  "word-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="word-to-pdf" /> : <WordTool />,
   "excel-to-pdf": <OfficeToPdfTool tool="excel-to-pdf" />,
   "powerpoint-to-pdf": <OfficeToPdfTool tool="powerpoint-to-pdf" />,
   "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,

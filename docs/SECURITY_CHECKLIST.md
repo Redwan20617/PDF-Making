@@ -1,6 +1,6 @@
 # Security checklist
 
-Three tools send files to a server: Word, Excel and PowerPoint to PDF. OCR PDF, Bangla OCR, Image to Text, Compress PDF, PDF to Word, Excel and PowerPoint, and Scanned PDF to Word and Excel work on the visitor's device, with programs and data from our own address. The Python packages for the last five are fetched from PyPI and jsDelivr when the site is built, and refused if their fingerprint isn't the one in our code. There are no accounts. Each item must be done before the feature that needs it opens.
+Three tools send files to a server, where there is one: Word, Excel and PowerPoint to PDF. Without a server, Word to PDF works on the visitor's device, and the other two are off. OCR PDF, Bangla OCR, Image to Text, Compress PDF, PDF to Word, Excel and PowerPoint, and Scanned PDF to Word and Excel work on the visitor's device, with programs and data from our own address. The Python packages for the last five are fetched from PyPI and jsDelivr when the site is built, and refused if their fingerprint isn't the one in our code. There are no accounts. Each item must be done before the feature that needs it opens.
 
 ## Requirements from the brief
 
@@ -31,6 +31,7 @@ Three tools send files to a server: Word, Excel and PowerPoint to PDF. OCR PDF, 
 
 - The content security policy only allows connections to our own address, so page code can't use `fetch` or similar to send a document to another site.
 - **Web pages that visitors turn into PDFs can't do anything.** HTML to PDF takes out programs, frames and every address on another website, then opens the page in a sealed frame: no scripts, and a policy of its own that loads nothing from elsewhere. A test tries 23 ways of reaching another server and expects none to arrive.
+- **Word files can't do anything either.** Word to PDF turns the file into a web page of its own making and opens it in the same sealed frame. Every value from the file is checked or escaped before it's used, linked pictures are never loaded, and only web and email links are kept. Files that unpack to more than 500 MB are refused. A test puts addresses and scripts in more than 40 places and expects nothing to load or run.
 - Every browser test fails if the page contacts another server or sends anything to ours. Only the tests of tools that use our server may upload, and only to its address.
 - **Removed pages are really removed.** New files take only what the kept pages use: no hidden page copies, links, form values, pictures or fonts from the others. Tests search every object in the output for the removed content. If a page's contents can't be read with certainty, the tool keeps everything and tells the visitor. This isn't redaction: it removes whole pages, not text within a page.
 - **Changed and deleted words leave the page.** The editor takes the old words out of the page's contents, along with the copy stored for searching, and deletes the old contents from the file. A test searches every object for them. This isn't redaction either: the same words can stand elsewhere, such as in bookmarks. The page says so, and the editor warns that a shape only covers what's under it.

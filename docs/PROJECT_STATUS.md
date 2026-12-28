@@ -7,14 +7,32 @@ Last updated: 28 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
-| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages to PDF. Left: PDF/A, which needs a server |
+| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages and Word files to PDF in the browser. Left: PDF/A, which needs a server |
 | 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, and extracting tables, images and links |
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-70 of 79 tools work. 67 of them run in the browser. Three need our server, and the server needs hosting before the public can use them. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
+70 of 79 tools work. 68 of them can run in the browser. Excel and PowerPoint to PDF need our server, and the server needs hosting before the public can use them. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: HTML to PDF without a server
+## Latest: Word to PDF without a server
+
+Word to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded. It's on the branch, not on the live site yet.
+
+- **What it takes:** up to 20 DOCX files at a time, 50 MB each. For an old DOC file, a locked or a damaged one, the page says what to do.
+- **What comes out:** one PDF for each file, with real text in English and Bangla, working links, and bookmarks from the headings. Several PDFs come as a ZIP.
+- **What's kept:** fonts of the same width for Calibri, Arial, Times New Roman and Courier New, paragraphs, lists, tables with merged cells and repeated headings, pictures, shapes, text boxes, watermarks, columns, tabs, headers and footers with page numbers, footnotes and endnotes, formulas, page borders, and pages of different sizes in one file.
+- **The result says what's different:** fonts that were replaced, charts and pictures that couldn't be drawn, tracked changes, and old Bangla fonts such as SutonnyMJ.
+- **With our server, nothing changes.** There the server still makes the PDF, because LibreOffice also reads DOC files and draws charts.
+- **Files created:** `frontend/lib/word.ts`, `word-shapes.ts`, `word-math.ts` and `word-xml.ts`, `frontend/lib/pdf/from-word.ts` and `paint.ts`, `frontend/components/tools/word-tool.tsx`, `frontend/tests/word.spec.ts` and `office-files.ts`.
+- **Files changed, mainly:** `frontend/lib/page-reader.ts`, `frontend/lib/pdf/from-html.ts` and `typeset.ts`, `frontend/lib/live-tools.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/bangla/` and `frontend/tests/office.spec.ts`.
+- **HTML to PDF changed a little too:** a heading always stays with the row after it, and a paragraph never leaves one row alone on a page.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** the version for GitHub Pages passes 389 tests, and the one with our server 391, on phone and computer sizes. Three in each are skipped on purpose, and the ten for this tool only run without a server. The new ones check texts, headers, notes, lists, tables, links, tracked changes, columns, tabs, text boxes, several files at once, the messages, and a file full of addresses and scripts.
+- **The Bangla page** makes exactly the same PDFs as the English one (6 files, 16 pages).
+- **Also checked, next to LibreOffice:** 62 Word files, most of them from open-source projects or made for this. 58 have the same number of pages, among them a thesis of 108 pages. The other four: 1 page instead of 2 (twice), 2 instead of 1, and 422 instead of 424. In the thesis and the 422 pages, every word is the same. Those 422 pages took 20 seconds, and most files take 1 or 2.
+- **Not exactly like Word:** see "Known limitations". **Not checked:** Microsoft Word itself, Safari, Firefox and a real phone.
+
+## Before that: HTML to PDF without a server
 
 This tool was planned for the server. But a browser already knows how to lay out a web page, so it now does that on the visitor's own device, and nothing is uploaded.
 
@@ -32,7 +50,7 @@ This tool was planned for the server. But a browser already knows how to lay out
 - **Not exactly like the page:** see "Known limitations". **Not checked:** Safari, Firefox and a real phone.
 - **On the live site since 28 December 2026.** There, all 160 addresses in the sitemap open, and the tests for this tool, page numbers, the Bangla pages, merging and the site's pages passed on phone and computer sizes (76, and two skipped on purpose).
 
-## Before that: the whole site in Bangla
+## Earlier: the whole site in Bangla
 
 Every page and every tool now exists in Bangla too, below `/bn`. The globe at the top switches between the languages and stays on the same page.
 
@@ -528,12 +546,13 @@ Checked separately, on a cloud machine:
 - **Repair PDF can't bring back what's gone.** It names the pages that are damaged or empty.
 - **Markdown to PDF** shows pictures as their description, and leaves out what HTML tags do. Formulas and diagrams stay as text.
 - **HTML to PDF** is close to the page, not the same. It uses our own fonts, which look like the common ones. Shadows, turned text, moving parts, tiny background patterns and banners at the bottom of the window are left out, and a gradient becomes one color. Pages that a program builds while they load can be empty when they're stored as plain HTML.
+- **Word to PDF in the browser** is close to Word, not the same. Fonts such as Cambria, Georgia and Nikosh are replaced by similar ones, so rows and pages can end somewhere else. Charts, SmartArt, and EMF, WMF and TIFF pictures are left out, and the result says so. Notes longer than a page run over its edge, text doesn't flow around the outline of a shape, and pages with text from top to bottom or with columns of different widths come out with usual rows and equal columns.
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
 - The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
 - Needs a browser from early 2024 or later. Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The Bangla texts haven't been read by someone who speaks Bangla.
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Only the browser tools are public. The three server tools need a rented server, which costs money each month.
+- Only the browser tools are public. Excel and PowerPoint to PDF need a rented server, which costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 8 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

@@ -649,5 +649,13 @@
  "Will the PDF look the same as the page?": "PDF কি পাতাটির মতোই দেখাবে?",
  "Close, but not exactly. Text, tables, lists, boxes and pictures keep their place. The letters use similar fonts of our own. Shadows, turned text, moving parts and banners at the bottom of the window are left out, and a gradient becomes one color.": "কাছাকাছি, তবে হুবহু নয়। লেখা, টেবিল, তালিকা, বাক্স ও ছবি নিজের জায়গায় থাকে। অক্ষরে আমাদের কাছাকাছি ফন্ট ব্যবহার হয়। ছায়া, ঘোরানো লেখা, নড়াচড়া করা অংশ ও জানালার নিচে আটকে থাকা ব্যানার বাদ যায়, আর কয়েক রঙের মিশ্রণ এক রং হয়ে যায়।",
  "Can the text be searched?": "লেখা কি খোঁজা যায়?",
- "Yes, in English and in Bangla. Links work, and headings become bookmarks.": "হ্যাঁ, ইংরেজি ও বাংলা দুটোতেই। লিংক কাজ করে, আর শিরোনামগুলো বুকমার্ক হয়ে যায়।"
+ "Yes, in English and in Bangla. Links work, and headings become bookmarks.": "হ্যাঁ, ইংরেজি ও বাংলা দুটোতেই। লিংক কাজ করে, আর শিরোনামগুলো বুকমার্ক হয়ে যায়।",
+ "Up to 20 files, {0} each and {1} in total": "সর্বোচ্চ ২০টি ফাইল, প্রতিটি {0} ও মোট {1}",
+ "Convert Word to PDF, in English or Bangla, without uploading it": "আপলোড না করেই Word থেকে PDF করুন, বাংলা ও ইংরেজিতে",
+ "Drop your Word files on the page or choose them from your device.": "Word ফাইল পাতায় ছেড়ে দিন, অথবা আপনার ডিভাইস থেকে বেছে নিন।",
+ "Select Convert, look at the pages, then download the PDF. Several PDFs come together as a ZIP.": "রূপান্তর করুন বোতামে চাপ দিন, পৃষ্ঠাগুলো দেখে নিন, তারপর PDF ডাউনলোড করুন। একাধিক PDF একসঙ্গে ZIP হয়ে আসে।",
+ "Will the PDF look the same as in Word?": "PDF দেখতে কি Word-এর মতোই হবে?",
+ "Close, but not always exactly. Text, tables, pictures, columns, headers, footers, page numbers, footnotes, formulas and simple shapes keep their place. The letters use similar fonts of our own, so a line or a page can end somewhere else. Charts and SmartArt are left out, and the tool tells you when that happens. If every line has to match, choose “Save as” and “PDF” in Word.": "কাছাকাছি, তবে সব সময় হুবহু নয়। লেখা, টেবিল, ছবি, কলাম, হেডার, ফুটার, পৃষ্ঠা নম্বর, ফুটনোট, সূত্র ও সাধারণ আকৃতি নিজের জায়গায় থাকে। অক্ষরে আমাদের কাছাকাছি ফন্ট ব্যবহার হয়, তাই লাইন বা পৃষ্ঠা অন্য জায়গায় শেষ হতে পারে। চার্ট ও SmartArt বাদ পড়ে, আর তখন টুলটি আপনাকে জানায়। প্রতিটি লাইন হুবহু মিলতে হলে Word-এ “Save as” থেকে “PDF” বেছে নিন।",
+ "Can I convert an old DOC file?": "পুরোনো DOC ফাইল কি রূপান্তর করা যায়?",
+ "Not directly. Open it in Word or Google Docs, save it as DOCX, and convert the new file.": "সরাসরি নয়। Word বা Google Docs-এ খুলে DOCX হিসেবে সেভ করুন, তারপর নতুন ফাইলটি রূপান্তর করুন।"
 }

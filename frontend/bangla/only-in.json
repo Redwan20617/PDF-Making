@@ -77,5 +77,8 @@
  },
  "lib/type.ts": {
   "Page {0}": "Page {0}"
+ },
+ "lib/word.ts": {
+  "Choice": "Choice"
  }
 }

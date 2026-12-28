@@ -466,7 +466,6 @@ export const LIVE: Record<string, LiveContent> = {
   ...TO_OFFICE,
   ...OCR,
   ...FROM_SCAN,
-  ...(process.env.SERVER_TOOLS ? FROM_OFFICE : {}),
   "pdf-editor": {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",
@@ -960,6 +959,22 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["pdf-editor", "annotate-pdf", "validate-pdf-signatures"],
   },
+  "word-to-pdf": {
+    formats: "DOCX",
+    limit: `Up to 20 files, ${formatBytes(LIMITS.webBytes)} each and ${total} in total`,
+    title: "Convert Word to PDF, in English or Bangla, without uploading it",
+    privacy,
+    steps: ["Drop your Word files on the page or choose them from your device.", "Add more files if you like. Each one becomes its own PDF.", "Select Convert, look at the pages, then download the PDF. Several PDFs come together as a ZIP."],
+    faqs: [
+      UPLOADED,
+      { q: "Will the PDF look the same as in Word?", a: "Close, but not always exactly. Text, tables, pictures, columns, headers, footers, page numbers, footnotes, formulas and simple shapes keep their place. The letters use similar fonts of our own, so a line or a page can end somewhere else. Charts and SmartArt are left out, and the tool tells you when that happens. If every line has to match, choose “Save as” and “PDF” in Word." },
+      { q: "Does it work with Bangla?", a: "Yes. Bangla letters and conjuncts come out right, and the words in the PDF can be searched and copied. Text in an old font such as Bijoy isn't stored as Bangla letters, so it doesn't work." },
+      { q: "Can I convert an old DOC file?", a: "Not directly. Open it in Word or Google Docs, save it as DOCX, and convert the new file." },
+      { q: "Do headings and links still work?", a: "Yes. Headings become bookmarks in the PDF, and links can still be clicked." },
+      FREE,
+    ],
+    related: ["merge-pdf", "compress-pdf", "protect-pdf"],
+  },
   "html-to-pdf": {
     formats: "HTML, MHTML",
     limit: formatBytes(LIMITS.webBytes),
@@ -1094,4 +1109,6 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["pdf-to-csv", "pdf-to-json", "ocr-pdf"],
   },
+  // Where there's a server, it makes these. It knows more kinds of files.
+  ...(process.env.SERVER_TOOLS ? FROM_OFFICE : {}),
 };

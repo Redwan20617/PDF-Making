@@ -478,5 +478,10 @@
  "There's nothing to see in this file. Pages that are built by a program while they load are often stored empty. In your browser, save the page as “Webpage, Single File” and use that file.": "এই ফাইলে দেখার মতো কিছু নেই। যেসব পাতা খোলার সময় প্রোগ্রাম দিয়ে তৈরি হয়, সেগুলো প্রায়ই খালি অবস্থায় সেভ হয়। ব্রাউজারে পাতাটি “Webpage, Single File” হিসেবে সেভ করে সেই ফাইলটি দিন।",
  "Writing page {0} of {1}": "{1}টির মধ্যে পৃষ্ঠা {0} লেখা হচ্ছে",
  "This isn't a web page.": "এটি ওয়েব পাতা নয়।",
- "There's no web page in this file.": "এই ফাইলে কোনো ওয়েব পাতা নেই।"
+ "There's no web page in this file.": "এই ফাইলে কোনো ওয়েব পাতা নেই।",
+ "This file is damaged, or isn't really a Word file.": "ফাইলটি নষ্ট, অথবা আসলে Word ফাইল নয়।",
+ "This file is too large when it's unpacked. Make its pictures smaller in Word, then try again.": "খোলার পর ফাইলটি অনেক বড় হয়ে যায়। Word-এ ছবিগুলো ছোট করে আবার চেষ্টা করুন।",
+ "This file is locked with a password. Open it in Word, remove the password, save it, and use the new file.": "ফাইলে পাসওয়ার্ড দেওয়া আছে। Word-এ খুলে পাসওয়ার্ড সরিয়ে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
+ "This is the old Word format (DOC). Open the file in Word, choose “Save as” and “Word Document (.docx)”, and use the new file.": "এটি Word-এর পুরোনো ধরনের ফাইল (DOC)। Word-এ খুলে “Save as” থেকে “Word Document (.docx)” বেছে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
+ "Laying out the pages": "পৃষ্ঠা সাজানো হচ্ছে"
 }

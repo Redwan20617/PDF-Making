@@ -10,7 +10,7 @@ export type Mark = Rect & { /** What cuts it off, such as a box that hides what 
     | (Paint & { kind: "box"; round: number })
     | (Paint & { kind: "stroke"; thick: number; dash: number; round: number })
     | { kind: "picture"; alpha: number; source: CanvasImageSource & { width: number; height: number }; src: string; key: string }
-    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number })
+    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean })
   );
 export type Reading = {
   title: string;
@@ -33,7 +33,7 @@ export type Reading = {
 };
 
 const FAMILY: [RegExp, Family][] = [
-  [/calibri|carlito|candara|segoe/, "calibri"],
+  [/calibri|carlito|candara|segoe|aptos/, "calibri"],
   [/mono|courier|consol|menlo|code|cousine|fixed/, "mono"],
   [/arial|helvet|sans|verdana|tahoma|trebuchet|roboto|inter|system|ui|arimo|gothic|open|lato|poppins|montserrat|siyam|solaiman|kalpurush|nikosh|siliguri|vrinda/, "sans"],
   [/times|serif|georgia|cambria|garamond|palatino|book|roman|tinos|sutonny/, "serif"],
@@ -69,12 +69,13 @@ function middleColor(css: string) {
 const mix = (...colors: string[]) => `#${[1, 3, 5].map((at) => Math.round(colors.reduce((sum, color) => sum + parseInt(color.slice(at, at + 2), 16), 0) / colors.length).toString(16).padStart(2, "0")).join("")}`;
 
 const ROMAN: [number, string][] = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]];
+export const asRoman = (count: number) => ROMAN.reduce(([left, done], [value, letters]) => [left % value, done + letters.repeat(Math.floor(left / value))] as [number, string], [Math.max(0, count), ""] as [number, string])[1] || String(count);
 function markerOf(type: string, count: number) {
   const signs: Record<string, string> = { disc: "•", circle: "◦", square: "▪", none: "", "disclosure-closed": "", "disclosure-open": "" };
   if (type in signs) return signs[type];
   if (/^"/.test(type)) return type.slice(1, -1).trim();
   let text = String(count);
-  if (/roman/.test(type)) text = ROMAN.reduce(([left, done], [value, letters]) => [left % value, done + letters.repeat(Math.floor(left / value))] as [number, string], [Math.max(0, count), ""] as [number, string])[1] || text;
+  if (/roman/.test(type)) text = asRoman(count);
   else if (/alpha|latin/.test(type) && count > 0) for (text = ""; count > 0; count = Math.floor((count - 1) / 26)) text = String.fromCharCode(97 + ((count - 1) % 26)) + text;
   else if (type === "bengali") text = count.toLocaleString("bn-BD", { useGrouping: false });
   else if (type === "decimal-leading-zero") text = text.padStart(2, "0");
@@ -113,8 +114,8 @@ function clean(html: string) {
   return { source: `${page.compatMode === "CSS1Compat" ? "<!doctype html>" : ""}${page.documentElement.outerHTML}`, missing, title: page.title.replace(/\s+/g, " ").trim() };
 }
 
-/** Lays out a page `width` wide, and reads it. Nothing in it can run or load anything. */
-export async function readPage(html: string, width: number, height: number, signal?: AbortSignal): Promise<Reading> {
+/** Lays out a page `width` wide, and reads it. Nothing in it can run or load anything. `prepare` can change it when its fonts are there. */
+export async function readPage(html: string, width: number, height: number, signal?: AbortSignal, prepare?: (page: Document) => void): Promise<Reading> {
   const { source, missing, title } = clean(html);
   const frame = document.createElement("iframe");
   frame.setAttribute("sandbox", "allow-same-origin"); // without allow-scripts
@@ -132,6 +133,7 @@ export async function readPage(html: string, width: number, height: number, sign
     // Like a browser that prints: what's wider than the paper makes everything smaller, down to half.
     const wide = cut ? 0 : Math.min(width * 2, page.documentElement.scrollWidth);
     if (wide > width + 1) frame.style.width = `${wide}px`;
+    prepare?.(page);
     signal?.throwIfAborted();
     return { ...(await read(view, page, Math.max(width, wide), signal)), title, width: Math.max(width, wide), missing };
   } finally {
@@ -243,6 +245,8 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
   const heads: Reading["heads"] = [];
   const places = new Map<string, number>();
   const written: Mark[] = [];
+  const word = page.documentElement.dataset.from === "word"; // where space between rows is under them, and rows of a table can go on on the next page
+  const next: Reading["whole"] = []; // what stays with the row that follows it
   const rectOf = ({ left, top: up, width, height }: DOMRect): Rect => ({ x: left, y: up - top, w: width, h: height });
   const range = page.createRange();
   let seen = 0;
@@ -261,7 +265,12 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     const box = await draw(one, look, around, layer, layer !== into);
     if (placed) into.placed.push({ z: parseInt(look.zIndex) || 0, marks: inOrder(layer) });
     else if (layer !== into) into.floats = into.floats.concat(inOrder(layer));
-    if (look.display === "inline" || !(/[1-9]/.test(look.borderWidth) || paint(look.backgroundColor).alpha > 0 || look.boxShadow !== "none")) return;
+    if (look.display === "block" && Number(look.orphans) > 1 && /^(p|li|h\d)$/.test(one.localName)) {
+      // A row doesn't stand alone at the start or the end of a page.
+      const rows = [...new Map(whole.slice(before).filter(({ soft }) => !soft).map((row) => [Math.round(row.top), row])).values()].sort((a, b) => a.top - b.top);
+      if (rows.length > 1) whole.push({ top: rows[0].top, bottom: rows[1].bottom, soft: true }, { top: rows.at(-2)!.top, bottom: rows.at(-1)!.bottom, soft: true });
+    }
+    if (look.display === "inline" || (word && /^table/.test(look.display)) || !(/[1-9]/.test(look.borderWidth) || paint(look.backgroundColor).alpha > 0 || look.boxShadow !== "none")) return;
     if (box.h < 350) return void whole.push({ top: box.y, bottom: box.y + box.h, soft: true });
     // The edge of a large box stays with the first and last row in it.
     let [first, last] = [Infinity, -Infinity];
@@ -286,13 +295,13 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     if (tag === "a" && one.getAttribute("name")) places.set(one.getAttribute("name")!, box.y);
     if (/^(page|always|left|right|recto|verso)$/.test(look.breakBefore)) breaks.push(box.y);
     if (/^(page|always|left|right|recto|verso)$/.test(look.breakAfter)) breaks.push(box.y + box.h);
-    if (/^avoid/.test(look.breakInside) || look.display === "table-row") whole.push({ top: box.y, bottom: box.y + box.h, soft: true });
+    if (/^avoid/.test(look.breakInside) || (look.display === "table-row" && !word)) whole.push({ top: box.y, bottom: box.y + box.h, soft: true });
     const level = /^h([1-6])$/.exec(tag)?.[1];
     if (level && shown) {
       const words = (one.textContent ?? "").replace(/\s+/g, " ").trim();
       if (words) headings.push({ y: box.y, level: Number(level) - 1, title: words });
-      whole.push({ top: box.y, bottom: box.y + box.h + parseFloat(look.marginBottom) + 40, soft: true }); // stays with what follows
     }
+    if ((level && !word) || /^avoid/.test(look.breakAfter)) next.push({ top: box.y, bottom: box.y + box.h, soft: true });
     if (tag === "thead") {
       const table = one.closest("table")!.getBoundingClientRect();
       heads.push({ top: box.y, bottom: box.y + box.h, end: table.bottom - top });
@@ -374,14 +383,15 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     const hollow = letters.alpha < 0.02 && look.backgroundClip === "text" ? middleColor(look.backgroundImage) : undefined; // letters filled with a gradient
     const ink = hollow ?? letters;
     const spacing = parseFloat(look.letterSpacing) || 0;
-    const ascent = ascentOf(style, size);
+    const ascent = Math.round(ascentOf(style, size) * view.devicePixelRatio) / view.devicePixelRatio; // as browsers do, or words of different sizes wouldn't stand on one line
 
     const write = (text: string, { x, y, w, h }: Rect) => {
       if (!shown || !ink.alpha || !size) return;
       const at = inner.clip;
-      const mark: Mark = { kind: "text", x, y, w, h, base: y + ascent, size, style, color: ink.color, alpha: ink.alpha * alpha, text, spacing };
+      const mark: Mark = { kind: "text", x, y, w, h, base: y + ascent, size, style, color: ink.color, alpha: ink.alpha * alpha, text, spacing, plain: look.fontKerning === "none" };
       if (!inside({ x: x + w / 2, y: y + h / 2, w: 0, h: 0 }, at)) return; // hidden
-      whole.push({ top: y, bottom: y + h, soft: false });
+      const spare = Math.max(0, parseFloat(look.lineHeight) - h) || 0; // between the rows
+      whole.push({ top: y - (word ? 0 : spare / 2), bottom: y + h + spare / (word ? 1 : 2), soft: false });
       for (const line of lines) {
         const thick = Math.max(0.7, size * 0.06);
         const down = { under: size * 0.1, through: -size * 0.3, over: -ascent }[line.kind];
@@ -518,6 +528,7 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
       const look = view.getComputedStyle(from);
       for (const name of ["fill", "stroke", "stroke-width", "stroke-dasharray", "stroke-linecap", "stroke-linejoin", "fill-opacity", "stroke-opacity", "opacity", "color", "font-size", "font-weight", "font-family", "text-anchor", "display", "visibility", "stop-color", "stop-opacity"]) copies[i].style.setProperty(name, look.getPropertyValue(name));
     });
+    for (const [name, value] of [["position", "static"], ["transform", "none"], ["margin", "0"], ["float", "none"]]) copy.style.setProperty(name, value, "important"); // its place on the page isn't part of the picture
     copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
     if (!copy.hasAttribute("viewBox")) copy.setAttribute("viewBox", `0 0 ${width} ${height}`);
     copy.setAttribute("width", String(width));
@@ -554,6 +565,12 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
   const all = newLayer();
   await visit(page.body, { alpha: 1, lines: [], clip: { x: 0, y: 0, w: width, h: 1e7 } }, all);
   const marks = toRead(inOrder(all), written);
+  const rows = whole.filter(({ soft }) => !soft).sort((a, b) => a.top - b.top);
+  let row = 0;
+  for (const one of next.sort((a, b) => a.bottom - b.bottom)) {
+    while (rows[row]?.top < one.bottom - 0.5) row++;
+    if (rows[row]) whole.push({ ...one, bottom: rows[row].bottom });
+  }
   const behind = [page.documentElement, page.body].map((one) => view.getComputedStyle(one)).map((look) => [paint(look.backgroundColor), middleColor(look.backgroundImage)].find((one) => one && one.alpha > 0)).find(Boolean);
   const height = marks.reduce((most, { y, h, clip }) => Math.max(most, clip ? Math.min(y + h, clip.y + clip.h) : y + h), 0);
   return { marks, links, headings, places, whole, breaks, heads, height, background: behind?.color };

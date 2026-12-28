@@ -73,7 +73,7 @@ export const TOOLS: Tool[] = [
     ["pdf-to-csv", "PDF to CSV", "Export tables as CSV.", Table],
     ["pdf-to-json", "PDF to JSON", "Export document structure as JSON.", Braces],
     ["pdf-to-pdfa", "PDF to PDF/A", "Convert to the long-term archive format.", FileCheck],
-    ["word-to-pdf", "Word to PDF", "Convert DOC and DOCX files.", FileText],
+    ["word-to-pdf", "Word to PDF", "Turn a Word document into a PDF.", FileText],
     ["excel-to-pdf", "Excel to PDF", "Convert XLS and XLSX files.", FileSpreadsheet],
     ["powerpoint-to-pdf", "PowerPoint to PDF", "Convert PPT and PPTX files.", Presentation],
     ["jpg-to-pdf", "JPG to PDF", "Turn one or more JPG images into a PDF.", Images],

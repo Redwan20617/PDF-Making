@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/privacy" },
 };
 
-const server = toolBySlug("word-to-pdf")?.live;
+const server = toolBySlug("excel-to-pdf")?.live;
 
 const FACTS = [
   { title: "Your documents", text: "Almost every tool works inside your browser. Your files aren't uploaded, so we never receive, see or store them. They're cleared from memory when you close or reload the page." },

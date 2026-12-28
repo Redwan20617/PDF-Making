@@ -501,5 +501,12 @@
  "Sideways gives wide tables more room.": "আড়াআড়ি পৃষ্ঠায় চওড়া টেবিল বেশি জায়গা পায়।",
  "Margins": "চারপাশের ফাঁকা জায়গা",
  "Upright": "লম্বালম্বি",
- "Normal": "স্বাভাবিক"
+ "Normal": "স্বাভাবিক",
+ "Word files (DOCX)": "Word ফাইল (DOCX)",
+ "Bangla text in {0} will show the wrong letters. That&apos;s an old kind of font that this tool doesn&apos;t have. Convert the text to Unicode first, or save the file as PDF in Word.": "{0} ফন্টের বাংলা লেখায় ভুল অক্ষর দেখাবে। এটি পুরোনো ধরনের ফন্ট, যা এই টুলে নেই। আগে লেখাটি ইউনিকোডে রূপান্তর করুন, অথবা Word থেকে ফাইলটি PDF হিসেবে সেভ করুন।",
+ "This tool doesn&apos;t have {0}, so it used similar fonts. Check that lines and pages still break where you want them.": "এই টুলে {0} নেই, তাই কাছাকাছি ফন্ট ব্যবহার হয়েছে। লাইন ও পৃষ্ঠা ঠিক জায়গায় ভাঙছে কি না দেখে নিন।",
+ "This tool can&apos;t draw charts and SmartArt, so they aren&apos;t in the PDF. Left out: {0}. In Word, copy each one, paste it as a picture, and convert the file again.": "এই টুল চার্ট ও SmartArt আঁকতে পারে না, তাই সেগুলো PDF-এ নেই। বাদ পড়েছে: {0}টি। Word-এ প্রতিটি কপি করে ছবি হিসেবে পেস্ট করুন, তারপর ফাইলটি আবার রূপান্তর করুন।",
+ "Browsers can&apos;t show some kinds of pictures, such as EMF, WMF and TIFF, so they aren&apos;t in the PDF. Left out: {0}.": "ব্রাউজার EMF, WMF ও TIFF-এর মতো কিছু ধরনের ছবি দেখাতে পারে না, তাই সেগুলো PDF-এ নেই। বাদ পড়েছে: {0}টি।",
+ "Changes that were tracked in the file are shown as if you had accepted them. Comments are left out.": "ফাইলে যেসব পরিবর্তন চিহ্নিত ছিল (Track Changes), সেগুলো মেনে নেওয়া হয়েছে ধরে দেখানো হয়েছে। মন্তব্য বাদ দেওয়া হয়েছে।",
+ "Some letters, such as emoji, aren&apos;t in the fonts of this tool. They were added as pictures, so they can&apos;t be searched or copied.": "ইমোজির মতো কিছু অক্ষর এই টুলের ফন্টে নেই। সেগুলো ছবি হিসেবে যোগ হয়েছে, তাই খোঁজা বা কপি করা যাবে না।"
 }
