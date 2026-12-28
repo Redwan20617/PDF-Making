@@ -57,7 +57,7 @@ const office = (name: string, files: string, title: string, middle: string, faqs
     ...faqs,
     {
       q: "Does Bangla text come out right?",
-      a: "Yes, if it was typed in Unicode, for example with Avro. Conjuncts and vowel signs join as they should. Old fonts such as SutonnyMJ, typed with Bijoy, come out as wrong letters. The result warns you when it finds one.",
+      a: "Yes, if it was typed in Unicode, for example with Avro. Conjuncts and vowel signs join as they should. Old fonts such as SutonnyMJ, typed with Bijoy, come out as wrong letters. The result warns you when it finds one. Bijoy to Unicode can change the file first.",
     },
     { q: "Can I use a password-protected file?", a: `Not directly. Open it in ${name}, remove the password, save it, then use the new file here.` },
     { q: "Are macros run?", a: "No. They're ignored, and the document can't fetch anything from the internet while it's converted." },
@@ -77,7 +77,7 @@ const toOffice = (name: string, title: string, step: string, scans: string, faqs
     { q: "Can it convert a scan?", a: `A scan is a picture of a page, with no text in it. ${scans}` },
     {
       q: "Does Bangla text come out right?",
-      a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. For both, Bangla OCR can give you the text as Unicode, because it reads how the page looks.",
+      a: "Yes, when the PDF stores it as Unicode. Many PDFs keep only the shapes of the letters, not which letters they are. The tool stops and says so instead of giving you a file with wrong letters. Text in old Bijoy fonts such as SutonnyMJ keeps its font, so it reads right only on a computer that has that font. Bijoy to Unicode can change that Word file. For other PDFs, Bangla OCR can give you the text, because it reads how the page looks.",
     },
     { q: "Why does the first file take longer?", a: "Your browser first fetches the converter, about 15 MB. After that it's kept, and only your own device does the work, in about a second for each page or less." },
     LOCKED,
@@ -223,7 +223,7 @@ const OCR: Record<string, LiveContent> = {
       { q: "Is the text Unicode?", a: "Yes. You can paste it into Word, Facebook or an email, search it, and edit it with Avro or any other Bangla keyboard." },
       {
         q: "Can it turn Bijoy or SutonnyMJ text into Unicode?",
-        a: "Yes, from a PDF that shows it correctly. The tool reads how the page looks, not the letters stored behind it, so the old font doesn't matter. Copy the text from the result, because the PDF itself still holds the old letters too.",
+        a: "Yes, from a PDF that shows it correctly. The tool reads how the page looks, not the letters stored behind it, so the old font doesn't matter. Copy the text from the result, because the PDF itself still holds the old letters too. For a Word file, use Bijoy to Unicode, which makes no reading mistakes.",
       },
       SAME_LOOK,
     ],
@@ -237,6 +237,27 @@ const OCR: Record<string, LiveContent> = {
     [{ q: "How do I take a good photo of a page?", a: "Lay it flat, in even light, and hold the phone straight above it so that the page fills the picture. Tap the page to focus before you take the photo." }],
     ["bangla-ocr", "ocr-pdf", "jpg-to-pdf"],
   ),
+  "bijoy-to-unicode": {
+    title: "Turn Bijoy text (SutonnyMJ) into Unicode Bangla",
+    formats: "DOCX, or pasted text",
+    limit: `Up to 20 Word files of ${formatBytes(LIMITS.webBytes)}, or ${formatBytes(LIMITS.textBytes)} of text`,
+    privacy,
+    steps: [
+      "Drop your Word files on the page, or select Paste text instead.",
+      "Choose a font for the new Bangla text. Pasted text changes at once.",
+      "Read through the result. Then download the new Word file, or copy the text.",
+    ],
+    faqs: [
+      UPLOADED,
+      { q: "Why does my Bangla text look like “evsjv‡`k”?", a: "It was typed in an old font such as SutonnyMJ, usually with Bijoy. Such a font draws Bangla shapes in place of English letters. Without the font only those letters are left. Unicode stores the Bangla letters themselves, so the text reads right on every phone and computer, and it can be searched." },
+      { q: "Which fonts does it know?", a: "Those of the Bijoy family, whose names end in MJ, such as SutonnyMJ and SutonnyCMJ, and fonts whose names end in ANSI. Other old systems, such as Boishakhi and Proshika, put their letters in other places, so their text comes out wrong here." },
+      { q: "What happens to English words, tables and pictures?", a: "In a Word file they stay as they are, as do sizes, colors and bold text. Only text in an old Bangla font changes. Pasted text doesn't say which font it was in, so there English words change too." },
+      { q: "Is the result always right?", a: "The letters are replaced one by one, not guessed, so ordinary text comes out right. Versions of Bijoy use a few signs for different things, such as a dash and ণ্ড. The tool decides by the letters around them, and that can go wrong now and then. Spelling mistakes in the old text stay." },
+      { q: "Can I use a PDF or an old DOC file?", a: "For a PDF with old Bangla text, use PDF to Word first, then use the new Word file here. For a DOC file, open it in Word and save it as a Word Document (.docx). For a scan, use Bangla OCR." },
+      FREE,
+    ],
+    related: ["bangla-ocr", "word-to-pdf", "pdf-to-word"],
+  },
 };
 const FROM_SCAN: Record<string, LiveContent> = {
   "scanned-pdf-to-word": scanTo(
@@ -880,7 +901,7 @@ export const LIVE: Record<string, LiveContent> = {
       UPLOADED,
       { q: "Why does it matter whether a font is in the file?", a: "If it isn't, each device uses a similar font of its own. The text can then look different, or not fit. Print shops usually ask for all fonts to be in the file." },
       { q: "How do I put a missing font in the file?", a: "That has to happen where the PDF is made. In Word, saving as PDF does it by itself for most fonts." },
-      { q: "Why does copied Bangla text come out wrong?", a: "The PDF may use an old font such as SutonnyMJ, which stores English letters and only looks like Bangla. This tool names those fonts. Bangla OCR can read the page and give you the right text." },
+      { q: "Why does copied Bangla text come out wrong?", a: "The PDF may use an old font such as SutonnyMJ, which stores English letters and only looks like Bangla. This tool names those fonts. Paste the copied text in Bijoy to Unicode to get the right letters, or read the page with Bangla OCR." },
       { q: "Can I save the fonts?", a: "No. Fonts have owners and licences, so the tool only names them." },
     ],
     related: ["pdf-metadata-viewer", "pdf-to-text", "bangla-ocr"],

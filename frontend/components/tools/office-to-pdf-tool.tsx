@@ -43,7 +43,7 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
     runner.run(async (options) => {
       const fonts = new Set<string>();
       let smaller = false;
-      const { outputs, failed } = await convertEach(items, options, "pdf", async (file, options) => {
+      const { outputs, failed } = await convertEach(items, options, ".pdf", async (file, options) => {
         const { blob, pages, fonts: missing, shrunk } = await officeToPdf(tool, file, fit, options);
         missing.forEach((font) => fonts.add(font));
         smaller ||= shrunk;
@@ -88,7 +88,7 @@ function Notes({ failed, fonts, smaller }: { failed: Failed[]; fonts: string[]; 
       <NotConverted files={failed} />
       {old.length > 0 && (
         <p>
-          Bangla text in {old.join(", ")} will show the wrong letters. That&apos;s an old kind of font that our server doesn&apos;t have. Convert the text to Unicode first, or save the file as PDF in Office.
+          Bangla text in {old.join(", ")} will show the wrong letters. That&apos;s an old kind of font that our server doesn&apos;t have. Change it with Bijoy to Unicode first, or save the file as PDF in Office.
         </p>
       )}
       {other.length > 0 && <p>Our server doesn&apos;t have {other.join(", ")}, so it used similar fonts. Check that lines and pages still break where you want them.</p>}

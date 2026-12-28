@@ -52,7 +52,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   const convert = () =>
     runner.run(async (work) => {
       const results: Made[] = [];
-      const { outputs, failed } = await convertEach(items, work, ending, async (file, work, info) => {
+      const { outputs, failed } = await convertEach(items, work, `.${ending}`, async (file, work, info) => {
         if (!one && info.pages > MOST) throw new PdfError(`It has more than ${MOST} pages. Convert it by itself, and choose up to ${MOST} pages at a time.`);
         const { blob, ...result } = await (await import("@/lib/pdf/to-office")).toOffice(tool, file, { ...options, pages: one ? pageList(pages) : "" }, work);
         results.push({ ...result, name: file.name });
@@ -138,7 +138,7 @@ function Notes({ results, failed }: { results: Made[]; failed: Failed[] }) {
     texts: [
       pictures.length > 0 && `${list(pictures)} ${pictures.length === 1 ? "is a picture" : "are pictures"}, such as a scan, so the words there can't be edited.`,
       recognized.length > 0 && `${list(recognized)} ${recognized.length === 1 ? "is a scan" : "are scans"}. We used the text that a scanner stored in the file, so check it for reading mistakes.`,
-      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere it shows the wrong letters. Bangla OCR can give you the text as Unicode.`,
+      fonts.some(isBijoy) && `${fonts.filter(isBijoy).join(", ")} is an old kind of Bangla font. The text reads right on a computer that has this font. Elsewhere it shows the wrong letters. To change that, turn the PDF into a Word file and use that file in Bijoy to Unicode.`,
       !fonts.every(isBijoy) && `The PDF uses ${fonts.filter((font) => !isBijoy(font)).join(", ")}, which most computers don't have. We used similar fonts.`,
     ].filter(Boolean),
   }));

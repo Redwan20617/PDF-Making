@@ -6,7 +6,7 @@ import type { Output } from "./job";
 
 export type Failed = { name: string; reason: string };
 
-/** Converts files one after another. One that fails doesn't stop the others, but fails the work if it's the only one. */
+/** Converts files one after another. `ending` comes after the name, such as ".pdf". One that fails doesn't stop the others, but fails the work if it's the only one. */
 export async function convertEach<Info>(items: Item<Info>[], { signal, onProgress }: Required<WorkOptions>, ending: string, convert: (file: File, options: Required<WorkOptions>, info: Info) => Promise<Omit<Output, "name">>) {
   const outputs: Output[] = [];
   const failed: Failed[] = [];
@@ -29,8 +29,8 @@ export async function convertEach<Info>(items: Item<Info>[], { signal, onProgres
 
 /** Two files can have the same name with different endings. */
 function freeName(name: string, ending: string, taken: Output[]) {
-  let free = `${name}.${ending}`;
-  for (let number = 2; taken.some((output) => output.name === free); number++) free = `${name} (${number}).${ending}`;
+  let free = `${name}${ending}`;
+  for (let number = 2; taken.some((output) => output.name === free); number++) free = `${name} (${number})${ending}`;
   return free;
 }
 

@@ -2,7 +2,7 @@
 
 An online PDF productivity platform, in development under the working name **Potro**.
 
-**Working today:** 70 tools. All of them work in the browser with no upload: the PDF editor, annotate, sign, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG, PNG, Word, Excel, PowerPoint, HTML, text and Markdown to PDF, PDF to Word, Excel, PowerPoint, JPG, PNG, text, Markdown, HTML, EPUB, JSON and CSV, extract tables, images and links, compare, repair, compress, optimize for web, flatten, watermark, stamp, header and footer, page numbers, crop, change page size, grayscale, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, inspect permissions, fonts, page direction and accessibility, validate signatures, and OCR PDF, Bangla OCR, Image to Text, and Scanned PDF to Word and Excel. Where there's a server, Word, Excel and PowerPoint to PDF use it, for more kinds of files, and it deletes each file after the work. Every other tool in the catalogue is marked "Soon" and does nothing yet.
+**Working today:** 71 tools. All of them work in the browser with no upload: the PDF editor, annotate, sign, fill, create and detect forms, merge, add pages from another PDF, split, extract, remove, organize, reorder, rotate, duplicate, insert blank and reverse pages, JPG, PNG, Word, Excel, PowerPoint, HTML, text and Markdown to PDF, PDF to Word, Excel, PowerPoint, JPG, PNG, text, Markdown, HTML, EPUB, JSON and CSV, extract tables, images and links, compare, repair, compress, optimize for web, flatten, watermark, stamp, header and footer, page numbers, crop, change page size, grayscale, links and bookmarks, attach, view and remove attached files, protect, unlock, redact, view and remove metadata, inspect permissions, fonts, page direction and accessibility, validate signatures, and OCR PDF, Bangla OCR, Image to Text, Scanned PDF to Word and Excel, and Bijoy to Unicode, which turns old SutonnyMJ text into normal Bangla. Where there's a server, Word, Excel and PowerPoint to PDF use it, for more kinds of files, and it deletes each file after the work. Every other tool in the catalogue is marked "Soon" and does nothing yet.
 
 ## Run it on your computer
 
@@ -32,7 +32,7 @@ npm test                          # builds the site, then tests it on desktop an
 
 Copy `frontend/.env.example` to `frontend/.env.local`. `NEXT_PUBLIC_SITE_URL` must be the real address before the site goes public, because canonical links and the sitemap use it.
 
-Without `API_URL`, `npm run build` makes a site of plain files in `frontend/out/`, with all 70 tools, in English and, below `/bn`, in Bangla. See [GO_LIVE](docs/GO_LIVE.md).
+Without `API_URL`, `npm run build` makes a site of plain files in `frontend/out/`, with all 71 tools, in English and, below `/bn`, in Bangla. See [GO_LIVE](docs/GO_LIVE.md).
 
 ## Documents
 

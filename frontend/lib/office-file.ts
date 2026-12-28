@@ -11,12 +11,13 @@ export type App = "Word" | "Excel" | "PowerPoint";
 const MOST = 500 * 1024 ** 2; // bytes, unpacked
 export const damaged = (app: App) => new PdfError(`This file is damaged, or isn't really ${app === "Excel" ? "an" : "a"} ${app} file.`);
 
-function unpack(bytes: Uint8Array, app: App): Unzipped {
+/** `all`: also parts that aren't needed to show the file. */
+export function unpack(bytes: Uint8Array, app: App, all = false): Unzipped {
   let size = 0;
   try {
     const parts = unzipSync(bytes, {
       filter: ({ name, originalSize }) => {
-        if (!/\.(xml|rels)$|\/media\//i.test(name) || size > MOST) return false;
+        if (!(all || /\.(xml|rels)$|\/media\//i.test(name)) || size > MOST) return false;
         size += originalSize;
         return size <= MOST;
       },
@@ -26,6 +27,11 @@ function unpack(bytes: Uint8Array, app: App): Unzipped {
     throw damaged(app);
   }
   throw new PdfError(`This file is too large when it's unpacked. Make its pictures smaller in ${app}, then try again.`);
+}
+
+export function readXml(bytes: Uint8Array | undefined) {
+  const root = bytes && new DOMParser().parseFromString(new TextDecoder(bytes[0] === 0xff ? "utf-16le" : bytes[0] === 0xfe ? "utf-16be" : "utf-8").decode(bytes), "text/xml").documentElement;
+  return root && !root.getElementsByTagName("parsererror").length ? root : undefined;
 }
 
 /** Checks a file without reading all of it. */
@@ -48,12 +54,7 @@ export type Office = Awaited<ReturnType<typeof openOffice>>;
 export async function openOffice(file: File, app: App) {
   await checkOffice(file, app);
   const parts = unpack(new Uint8Array(await file.arrayBuffer()), app);
-  const parser = new DOMParser();
-  const xml = (path: string | undefined) => {
-    const bytes = path === undefined ? undefined : (parts[path] ?? parts[Object.keys(parts).find((name) => name.toLowerCase() === path.toLowerCase()) ?? ""]);
-    const root = bytes && parser.parseFromString(new TextDecoder(bytes[0] === 0xff ? "utf-16le" : bytes[0] === 0xfe ? "utf-16be" : "utf-8").decode(bytes), "text/xml").documentElement;
-    return root && !root.getElementsByTagName("parsererror").length ? root : undefined;
-  };
+  const xml = (path: string | undefined) => (path === undefined ? undefined : readXml(parts[path] ?? parts[Object.keys(parts).find((name) => name.toLowerCase() === path.toLowerCase()) ?? ""]));
   const linksOf = (path: string): Links => {
     const [, folder, name] = /^(.*\/)?([^/]*)$/.exec(path)!;
     return new Map(kids(xml(`${folder ?? ""}_rels/${name}.rels`), "Relationship").map((one) => {

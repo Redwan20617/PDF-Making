@@ -104,6 +104,7 @@ export const TOOLS: Tool[] = [
     ["ocr-pdf", "OCR PDF", "Make scanned pages searchable and selectable.", ScanText],
     ["bangla-ocr", "Bangla OCR", "Read printed Bangla from scans and photos.", Languages],
     ["image-to-text", "Image to Text", "Copy the text out of a photo or screenshot.", ScanSearch],
+    ["bijoy-to-unicode", "Bijoy to Unicode", "Turn old SutonnyMJ text into normal Bangla text.", Languages],
     ["scanned-pdf-to-word", "Scanned PDF to Word", "Turn a scan into an editable document.", FileText],
     ["scanned-pdf-to-excel", "Scanned PDF to Excel", "Turn scanned tables into a spreadsheet.", FileSpreadsheet],
     ["extract-pdf-tables", "Extract Tables", "Pull every table out of a PDF.", Table],

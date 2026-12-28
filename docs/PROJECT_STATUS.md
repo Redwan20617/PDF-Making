@@ -8,13 +8,29 @@ Last updated: 28 December 2026
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
 | 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages and Word, Excel and PowerPoint files to PDF in the browser. Left: PDF/A, which needs a server |
-| 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, and extracting tables, images and links |
+| 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, extracting tables, images and links, and Bijoy to Unicode |
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-70 of 79 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
+71 of 80 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: long PDFs to Word, and Unlock PDF without the owner's password
+## Latest: Bijoy to Unicode
+
+A new tool, and the first that isn't in the brief's list. Many offices, schools and courts in Bangladesh have Word files typed with Bijoy, in a font such as SutonnyMJ. Without that font, such text looks like "evsjv‡`k". The tool turns it into normal Bangla, in the browser, with no upload.
+
+- **Word files, up to 20 at a time.** Only text in an old font changes. English words, tables, pictures, colors and sizes stay. You choose the new font: Nirmala UI, which is part of Windows, or SutonnyOMJ, Nikosh, SolaimanLipi or Kalpurush.
+- **Pasted text** changes while you look at it.
+- **PDFs** go through PDF to Word first. The tools that meet an old font (Office to PDF, PDF to Office, Bangla OCR and the Font Inspector) now point here.
+- **The result says what to look at:** lines that can break elsewhere, page and list numbers that only the old font made Bangla, and old text in charts or WordArt, which stays as it is.
+- **Files created:** `frontend/lib/bijoy.ts`, `frontend/lib/bijoy-word.ts`, `frontend/components/tools/bijoy-tool.tsx`, `frontend/tests/bijoy.spec.ts`.
+- **Files changed, mainly:** `frontend/lib/office-file.ts`, `tools.ts` and `live-tools.ts`, `frontend/components/tools/convert-each.tsx` and the three tools that use it, `frontend/bangla/`.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** five new tests, at phone and computer sizes: known sentences, a Word file that keeps everything but its old letters, several files with errors, the Bangla page, and pasted text. The whole version for the live site: 446 passed, 4 skipped on purpose. The version with our server: 414 passed, 48 skipped, because they are for the browser version or only for one screen size.
+- **Also checked:** the Bangla words of our own site were written the old way by a test program and read back: all 1,661 came out right. 49 real Word files whose fonts were renamed to SutonnyMJ: all 5,898 paragraphs came out as expected, nothing else in the files changed, and LibreOffice opened all of them. An old-style office letter was drawn correctly, and so was the way from a PDF through PDF to Word. A file with 1,500 such letters takes about 6 seconds.
+- **Not checked:** a document that someone really typed with Bijoy, because we have none, and the SutonnyMJ font itself, which we don't have either. The tables of letters come from what is known about the font. Also Microsoft Word, a real phone, Safari and Firefox.
+- **Known limits:** only fonts of the Bijoy family. Old Excel, PowerPoint and TXT files have to be pasted as text. Pasted English turns into Bangla letters too.
+
+## Before that: long PDFs to Word, and Unlock PDF without the owner's password
 
 Two problems that were reported from the live site.
 
@@ -37,7 +53,7 @@ Two problems that were reported from the live site.
 - **Found by that failure:** when a font or a helper program can't be loaded for a moment, many tools said that the visitor's file couldn't be converted. Now they say that a part of the tool couldn't be loaded, and to check the connection. Checked by breaking each download of Excel to PDF on purpose, one at a time. After that, the whole version for the live site passed again: 435 tests, 3 skipped on purpose.
 - **From two other sessions:** browsers such as Firefox 121 are told that they're too old when a file is chosen, instead of showing blank pages, and a test of the editor waits for the redrawn page.
 
-## Before that: charts in Word, Excel and PowerPoint to PDF
+## Earlier: charts in Word, Excel and PowerPoint to PDF
 
 On the public site, charts were missing from the PDFs of these three tools, and the result page said so. Now the browser draws them, and nothing is uploaded.
 
@@ -591,7 +607,7 @@ Checked separately, on a cloud machine:
 - **PDF to Office is a reconstruction.** A PDF doesn't say what's a table or a paragraph. Complicated layouts, forms and words set over pictures come out less well, and the result should be checked. The new files were drawn with LibreOffice, not opened in Microsoft Office.
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
 - In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. For PowerPoint, OCR PDF first and then PDF to PowerPoint works, with more to repair.
-- PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there and isn't turned into Unicode. Neither was tried with a real Bijoy document, because we have none.
+- PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there, and Bijoy to Unicode can change the Word file afterwards. None of this was tried with a real Bijoy document, because we have none.
 - **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and letters of scripts such as Hindi and Chinese are added as small pictures, which can't be searched. Rows with Arabic become one picture.

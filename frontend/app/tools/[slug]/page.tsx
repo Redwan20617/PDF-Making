@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { AttachmentViewer, AttachTool, RemoveAttachmentsTool } from "@/components/tools/attachment-tools";
 import { AccessibilityTool, DirectionTool, FontsTool } from "@/components/tools/check-tools";
+import { BijoyTool } from "@/components/tools/bijoy-tool";
 import { BrowserOfficeTool } from "@/components/tools/browser-office-tool";
 import { CompareTool } from "@/components/tools/compare-tool";
 import { ComposeTool } from "@/components/tools/compose-tool";
@@ -82,6 +83,7 @@ const WORKSPACES: Record<string, ReactNode> = {
   "ocr-pdf": <OcrTool />,
   "bangla-ocr": <OcrTool />,
   "image-to-text": <OcrTool textOnly />,
+  "bijoy-to-unicode": <BijoyTool />,
   "scanned-pdf-to-word": <ScanToOfficeTool tool="scanned-pdf-to-word" />,
   "scanned-pdf-to-excel": <ScanToOfficeTool tool="scanned-pdf-to-excel" />,
   "pdf-editor": <EditorTool />,

@@ -6,7 +6,7 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for all 70 tools can happen here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
+   └── The work of all 71 tools can happen here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
 Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, they work in the browser.
@@ -65,7 +65,7 @@ Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, they
 - **Browsers from early 2024 or later:** Chrome 119, Safari and iOS 17.4, Firefox 122. PDF.js sets this limit. We use its `legacy` build (`resolveAlias` in `next.config.ts`, and `scripts/copy-assets.mjs`), because the usual one needs a browser from 2026 and stops without a message in others. In an older browser, tools say that it's too old (`lib/pdf/error.ts`).
 - **A press before the code has loaded** is kept and repeated when the page is ready (`components/start-up.tsx`). The drop area is a `<label>`, so choosing files needs no code at all, and files chosen early are picked up later.
 - **Code that doesn't arrive** makes the page load itself again, once. If that doesn't help, a message says that the buttons don't work and what to do. The files of an old version are gone as soon as a new one is published, so a page that stayed open can miss some too. Tools then ask for a reload instead of blaming the file.
-- **Tool cards don't fetch their page in advance,** because the homepage has 79. They show a turning circle from the press until the page is there.
+- **Tool cards don't fetch their page in advance,** because the homepage has 80. They show a turning circle from the press until the page is there.
 
 ### Why we don't use pdf-lib's `copyPages`
 
@@ -178,6 +178,15 @@ It runs in the browser, on the same `readPage` that the editor and Redact PDF us
 **Why not on the server.** The layout engine behind PDF to Word finds more structure, but then every file would be uploaded and the tool would need hosting. On 73 documents, the order of the words agreed 0.83 with that engine and 0.80 with the program pdftotext. Those two agreed only 0.77 with each other (1 is the same). Text that we know letter by letter, five Bangla PDFs from Chrome and LibreOffice, came out exactly.
 
 **Order.** We trust the order of the file. That's right for almost everything that Word, Chrome, LibreOffice and LaTeX make, columns too. Charts, some forms and some tables that were filled column by column come out in another order than you'd read them.
+
+## Bijoy to Unicode
+
+Fonts such as SutonnyMJ draw pieces of Bangla letters in place of English ones. The text is stored as it looks: ি, ে and ৈ stand before their letter, and the ref after it. Unicode stores it as it's spoken.
+
+- **`lib/bijoy.ts` holds the tables and the order.** `readBijoy` takes one cluster at a time (signs before, first half, letter, rest, signs, marks) and puts it in Unicode order. A few codes have two meanings, such as a dash and ণ্ড. What stands around them decides. Each piece keeps its place in the old text, so that text spread over several runs in a Word file goes back to the right run.
+- **`lib/bijoy-word.ts` changes a DOCX.** It works out the font of each run as Word does (defaults, table, paragraph and character style, the run itself, theme fonts) and reads a paragraph as a whole, because Word often cuts a word in two. It leaves every part of the file without old text as it was, byte for byte.
+- **Word keeps separate values for Bangla.** Its size, bold and italic come from `szCs`, `bCs` and `iCs`, and its font from `cs`. So those get the values of the old text. Otherwise all text would fall back to size 10.
+- **Own tables, no library.** The open converters we found are for whole texts and lose the places of the letters.
 
 ## Signing, checking and repairing
 

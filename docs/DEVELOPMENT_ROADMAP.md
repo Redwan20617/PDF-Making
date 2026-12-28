@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In our 70 tools, files never leave the device, unless the site runs with our server: then Word, Excel and PowerPoint to PDF use it. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In our 71 tools, files never leave the device, unless the site runs with our server: then Word, Excel and PowerPoint to PDF use it. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them. Our whole site has been in Bangla too since 28 December 2026.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -68,6 +68,8 @@ Then the smaller ones:
 
 **Done (part 4):** PDF to Markdown, HTML, EPUB, JSON and CSV, and extraction of tables, images and links, all in the browser.
 
+**Done (part 5):** Bijoy to Unicode, for Word files and pasted text, in the browser. Next steps if people ask for them: Excel, PowerPoint and TXT files, and old text in PDF to Text.
+
 Later: searchable text on redacted pages, straightening the page itself, more languages.
 
 **Bangla finding (26 December 2026).** Text extracted with pypdf from a Bangla PDF made in LibreOffice came out scrambled ("এটি" became "এথি"), although the page looked perfect. If more documents show the same, Bangla PDF to Word needs OCR even for PDFs that aren't scans. Test this on real documents before choosing a design.
@@ -100,9 +102,9 @@ Batch processing, workflow builder, developer API, teams, asking others to sign,
 
 Security audit, load testing, monitoring, backups with a restore test, deployment, legal pages. The setup for one public server is done, see [GO_LIVE.md](GO_LIVE.md).
 
-## How the brief's tool list maps to 79 pages
+## How the brief's tool list maps to our pages
 
-The brief lists several tools that do the same job. Each job has one page, because near-identical pages hurt search ranking and the brief rules them out.
+We have 80 tool pages: 79 for the brief's list, and Bijoy to Unicode, which we added. The brief lists several tools that do the same job. Each job has one page, because near-identical pages hurt search ranking and the brief rules them out.
 
 | Brief | Page |
 |---|---|

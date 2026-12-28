@@ -313,5 +313,7 @@
  "See which fonts a PDF uses and whether they're embedded.": "PDF-এ কোন কোন ফন্ট আছে এবং সেগুলো ভেতরে দেওয়া আছে কি না দেখুন।",
  "Turn a Word document into a PDF.": "Word ডকুমেন্ট থেকে PDF বানান।",
  "Turn an Excel file into a PDF.": "Excel ফাইল থেকে PDF বানান।",
- "Turn a PowerPoint file into a PDF.": "PowerPoint ফাইল থেকে PDF বানান।"
+ "Turn a PowerPoint file into a PDF.": "PowerPoint ফাইল থেকে PDF বানান।",
+ "Bijoy to Unicode": "বিজয় থেকে ইউনিকোড",
+ "Turn old SutonnyMJ text into normal Bangla text.": "পুরোনো SutonnyMJ লেখা সাধারণ বাংলা লেখায় বদলান।"
 }
