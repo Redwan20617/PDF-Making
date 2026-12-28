@@ -1,4 +1,5 @@
 import { Notice } from "@/components/ui/notice";
+import { LOCALE } from "@/lib/bangla";
 import type { PdfInfo } from "@/lib/pdf/document";
 
 /** For the rare file whose pages can't be fully separated. */
@@ -10,8 +11,8 @@ export function LossNotice({ infos }: { infos: (PdfInfo | undefined)[] }) {
   if (!losing.length) return null;
   return (
     <Notice tone="warning">
-      {infos.length > 1 ? "Some of these files have" : "This PDF has"} {new Intl.ListFormat("en-GB").format(losing)}. The new file won&apos;t keep them.
-      {losing.includes("fillable form fields") && " What was filled in stays, as plain text."}
+      {infos.length > 1 ? "Some of these files have" : "This PDF has"} {new Intl.ListFormat(LOCALE ?? "en-GB").format(losing)}. The new file won&apos;t keep them.
+      {infos.some((info) => info?.hasForm) && " What was filled in stays, as plain text."}
     </Notice>
   );
 }

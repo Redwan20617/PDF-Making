@@ -17,7 +17,7 @@ export function ToolDirectory({ short }: { short?: boolean }) {
   // A search looks through every category, whichever one is selected.
   const matches = TOOLS.filter((tool) => {
     if (words.length === 0) return category === "all" || tool.category === category;
-    const text = `${tool.name} ${tool.description}`.toLowerCase();
+    const text = `${tool.name} ${tool.description} ${tool.slug}`.toLowerCase();
     return words.every((word) => text.includes(word));
   });
   const groups = CATEGORIES.map((group) => ({ ...group, tools: matches.filter((tool) => tool.category === group.slug) })).filter((group) => group.tools.length);

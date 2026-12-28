@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { baseName, plural } from "@/lib/format";
 import { formatRanges } from "@/lib/pages";
+import { BANGLA } from "@/lib/site";
 import type { HeaderOptions, Slots } from "@/lib/pdf/page-text";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 import { PagesField, usePageChoice } from "./page-grid";
@@ -20,7 +21,7 @@ function HeaderFooter({ pdf }: { pdf: OnePdf }) {
   const runner = useJob();
   const choice = usePageChoice(info.pages, formatRanges(Array.from({ length: info.pages }, (_, page) => page)));
   const [texts, setTexts] = useState(PLACES.map(() => ""));
-  const [locale, setLocale] = useState("en-GB");
+  const [locale, setLocale] = useState(BANGLA ? "bn-BD" : "en-GB");
   const [size, setSize] = useState(10);
   const [color, setColor] = useState("#333333");
   const [gap, setGap] = useState(28);

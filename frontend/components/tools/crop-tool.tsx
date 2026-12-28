@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/field";
 import { Progress } from "@/components/ui/progress";
 import { StatePanel } from "@/components/ui/state-panel";
 import { toast } from "@/components/ui/toast";
+import { digits } from "@/lib/bangla";
 import { baseName, plural } from "@/lib/format";
 import { emptyMargins, LEAST, pulled, type Margins, type Pull } from "@/lib/margins";
 import { formatRanges, readNumber } from "@/lib/pages";
@@ -17,8 +18,8 @@ export const CropTool = () => <SinglePdf>{(pdf) => <Crop pdf={pdf} />}</SinglePd
 
 const SIDES = ["Top", "Right", "Bottom", "Left"];
 const MM = 72 / 25.4; // points
-const NONE = ["0", "0", "0", "0"];
-const inMm = (margins: Margins) => margins.map((points) => String(Math.round((points / MM) * 10) / 10));
+const NONE = Array<string>(4).fill(digits(0));
+const inMm = (margins: Margins) => margins.map((points) => digits(Math.round((points / MM) * 10) / 10));
 
 function Crop({ pdf }: { pdf: OnePdf }) {
   const { file, info, thumbnails } = pdf;
@@ -125,7 +126,7 @@ function Crop({ pdf }: { pdf: OnePdf }) {
                   Trim empty margins
                 </Button>
               )}
-              <Button variant="ghost" onClick={() => setTyped(NONE)} disabled={typed.every((text) => text === "0")}>
+              <Button variant="ghost" onClick={() => setTyped(NONE)} disabled={typed.every((text) => text === NONE[0])}>
                 Reset
               </Button>
             </div>

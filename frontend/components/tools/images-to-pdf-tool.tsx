@@ -34,7 +34,7 @@ export const IMAGES: Kind<{ width: number; height: number }> = {
   },
 };
 
-const MARGINS = { None: 0, Small: 18, Large: 48 };
+const MARGINS = [["None", 0], ["Small", 18], ["Large", 48]] as const;
 
 export function ImagesToPdfTool() {
   const list = useFileList(IMAGES);
@@ -73,7 +73,7 @@ export function ImagesToPdfTool() {
           <option value="fit">Same as each image</option>
         </Select>
         <Select label="Margin" value={margin} onChange={(event) => setMargin(Number(event.target.value))}>
-          {Object.entries(MARGINS).map(([name, points]) => (
+          {MARGINS.map(([name, points]) => (
             <option key={name} value={points}>
               {name}
             </option>

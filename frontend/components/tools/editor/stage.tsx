@@ -3,6 +3,8 @@ import { Minus, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/ui/modal";
+import { digits } from "@/lib/bangla";
+import { readNumber } from "@/lib/pages";
 import { apply, turned, type Point, type Sheet } from "@/lib/editor";
 import { isBusyOrDone, type useJob } from "../job";
 import { placeOf } from "./item-view";
@@ -209,11 +211,11 @@ function PageField({ at, count, onGo }: { at: number; count: number; onGo: (inde
       className="flex items-center gap-1 pl-1.5 text-muted tabular-nums"
       onSubmit={(event) => {
         event.preventDefault();
-        const page = Number(new FormData(event.currentTarget).get("page"));
+        const page = readNumber(String(new FormData(event.currentTarget).get("page")));
         if (Number.isInteger(page) && page >= 1 && page <= count) onGo(page - 1);
       }}
     >
-      <input name="page" inputMode="numeric" aria-label="Page" defaultValue={at + 1} autoComplete="off" onFocus={(event) => event.target.select()} className="h-8 w-10 rounded-md border border-line-strong text-center text-base text-ink sm:text-sm" />/ {count}
+      <input name="page" inputMode="numeric" aria-label="Page" defaultValue={digits(at + 1)} autoComplete="off" onFocus={(event) => event.target.select()} className="h-8 w-10 rounded-md border border-line-strong text-center text-base text-ink sm:text-sm" />/ {count}
     </form>
   );
 }

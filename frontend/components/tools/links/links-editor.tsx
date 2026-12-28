@@ -5,11 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
+import { digits } from "@/lib/bangla";
 import { insert, move, shift, without, type Bookmark } from "@/lib/bookmarks";
 import { moved, type Goal, type Item, type LinkItem, type Sheet } from "@/lib/editor";
 import { commit, redo, settle, undo } from "@/lib/editing-state";
 import { shortName } from "@/lib/form";
 import { baseName, plural } from "@/lib/format";
+import { readNumber } from "@/lib/pages";
 import { addressOf, readable } from "@/lib/links";
 import type { Editing } from "@/lib/pdf/editing";
 import { saveNavigation } from "@/lib/pdf/navigation";
@@ -243,7 +245,7 @@ function BookmarkList({ list, picked, onPick }: { list: Bookmark[]; picked?: num
 
 /** The page someone typed, counted from 0, or nothing when there's no such page. */
 const pageIn = (data: FormData, pages: number) => {
-  const page = Number(data.get("page"));
+  const page = readNumber(String(data.get("page")));
   return Number.isInteger(page) && page >= 1 && page <= pages ? page - 1 : undefined;
 };
 const noPage = (pages: number) => (pages === 1 ? "This PDF has only page 1." : `Enter a page from 1 to ${pages}.`);
@@ -279,7 +281,7 @@ function GoalForm({ goal, pages, other, onSave }: { goal?: Goal; pages: number; 
         <option value="page">A page of this PDF</option>
       </Select>
       {toPage ? (
-        <Input key="page" label="Page" name="page" inputMode="numeric" defaultValue={goal && "page" in goal ? goal.page + 1 : ""} error={error} autoComplete="off" autoFocus />
+        <Input key="page" label="Page" name="page" inputMode="numeric" defaultValue={goal && "page" in goal ? digits(goal.page + 1) : ""} error={error} autoComplete="off" autoFocus />
       ) : (
         <Input key="url" label="Address" name="url" inputMode="url" placeholder="example.com" defaultValue={goal && "url" in goal ? readable(goal.url) : ""} error={error} maxLength={2000} autoComplete="off" autoCapitalize="none" spellCheck={false} autoFocus />
       )}
@@ -303,7 +305,7 @@ function BookmarkForm({ bookmark, pages, onSave }: { bookmark: Omit<Bookmark, "l
   return (
     <form noValidate onSubmit={submit} className="grid gap-4">
       <Input label="Name" name="title" defaultValue={bookmark.title} error={errors.title} maxLength={200} autoComplete="off" autoFocus onFocus={(event) => event.target.select()} />
-      <Input label="Page" name="page" inputMode="numeric" defaultValue={bookmark.page === undefined ? "" : bookmark.page + 1} hint={bookmark.page === undefined ? "This bookmark doesn't lead to a page of this PDF. Leave it empty to keep it that way." : undefined} error={errors.page} autoComplete="off" />
+      <Input label="Page" name="page" inputMode="numeric" defaultValue={bookmark.page === undefined ? "" : digits(bookmark.page + 1)} hint={bookmark.page === undefined ? "This bookmark doesn't lead to a page of this PDF. Leave it empty to keep it that way." : undefined} error={errors.page} autoComplete="off" />
       <Button type="submit">Save bookmark</Button>
     </form>
   );

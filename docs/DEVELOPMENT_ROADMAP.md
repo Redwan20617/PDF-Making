@@ -17,7 +17,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 **What this means for us**
 
 - **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 60 of our 69 tools, files never leave the device. Do as much as possible in the browser, and say so on each page.
-- **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them.
+- **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them. Our whole site has been in Bangla too since 28 December 2026.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
 

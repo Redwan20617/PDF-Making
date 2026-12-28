@@ -5,7 +5,7 @@ import { insert, move, shift, without, type Bookmark } from "@/lib/bookmarks";
 import { jpegOf, stepsOf } from "@/lib/jpeg";
 import { addressOf, readable } from "@/lib/links";
 import { emptyMargins, pulled } from "@/lib/margins";
-import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, sheet, test, wholePage } from "./fixtures";
+import { act, choose, contains, download, expect, makeImage, makePdf, on, outline, pageTexts, pick, sheet, test, wholePage } from "./fixtures";
 
 const asFile = (name: string, bytes: Uint8Array) => ({ name, mimeType: "application/pdf", buffer: Buffer.from(bytes) });
 const name = PDFName.of;
@@ -438,17 +438,6 @@ const open = async (page: Page, file: Parameters<typeof choose>[1]) => {
 };
 const linksOf = (doc: PDFDocument, index: number) => (doc.getPage(index).node.Annots()?.asArray() ?? []).map((entry) => doc.context.lookup(entry, PDFDict));
 const addressIn = (link: PDFDict) => (link.lookup(name("A"), PDFDict).lookup(name("URI")) as PDFString).decodeText();
-/** Bookmarks the way PDF.js reads them, with the place of the page each leads to. */
-async function outline(bytes: Uint8Array) {
-  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
-  const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
-  type Node = NonNullable<Awaited<ReturnType<typeof doc.getOutline>>>[number];
-  const read = async ({ title, dest, items }: Node): Promise<unknown[]> => {
-    const target = typeof dest === "string" ? await doc.getDestination(dest) : dest;
-    return [title, target ? await doc.getPageIndex(target[0]) : undefined, ...(await Promise.all(items.map(read)))];
-  };
-  return Promise.all(((await doc.getOutline()) ?? []).map(read));
-}
 
 test("links can be added, changed and deleted, and the others stay as they were", async ({ page }) => {
   await open(page, await linked());

@@ -46,6 +46,8 @@ Three tools use the server: Word, Excel and PowerPoint to PDF.
 | `lib/tools.ts` | Tool catalogue: names, addresses, categories |
 | `lib/live-tools.ts` | Page content for tools that work. Being listed here is what makes a tool live |
 | `lib/pdf/` | PDF operations, with no interface code |
+| `bangla/` | The Bangla texts. See [The site in Bangla](#the-site-in-bangla) |
+| `scripts/` | What runs while the site is built |
 | `tests/` | Automated tests |
 
 ### Adding a tool
@@ -54,7 +56,8 @@ Three tools use the server: Word, Excel and PowerPoint to PDF.
 2. Write its interface in `components/tools/` from the shared parts: `SinglePdf` or `useFileList` to choose files, `PageGrid` for pages, `useJob` and `JobView` for progress, cancelling and downloads. Import `lib/pdf` with `await import(...)` so the 600 KB library loads only when needed.
 3. Add its page content to `lib/live-tools.ts`. That turns on its page, badge, sitemap entry and search listing.
 4. Add the component to `WORKSPACES` in `app/tools/[slug]/page.tsx`.
-5. Test it with real files, including a damaged and a locked one. Import `test` from `tests/fixtures.ts`, which fails if anything leaves the page.
+5. Give its texts their Bangla. `node scripts/bangla.cjs` lists what's missing.
+6. Test it with real files, including a damaged and a locked one. Import `test` from `tests/fixtures.ts`, which fails if anything leaves the page.
 
 ### Which browsers work, and what happens while a page loads
 
@@ -408,9 +411,25 @@ Next.js can forward requests with a rewrite, but it cuts off uploads after 10 MB
 
 ### The site without our server
 
-When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the three server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/write-headers.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
+When `API_URL` isn't set, `npm run build` makes plain files in `frontend/out/`, which a free host can hold. `next.config.ts` then leaves out every `*.server.ts` file, which is only the one above, and the three server tools are marked "Soon". Plain files can't send the security headers themselves, so `scripts/build.mjs` copies them to `out/_headers` for Cloudflare, and stops the build if they're missing. GitHub Pages can't send headers at all, so the content security policy is also written into each page.
 
 The site can stand below the top of its address, as on GitHub Pages. The path comes from `NEXT_PUBLIC_SITE_URL`. Next.js adds it to links, and our own code adds `BASE_PATH` from `lib/site.ts` to files in `public/` and to the API. With `API_URL`, the site is built for Next.js's own server as before.
+
+### The site in Bangla
+
+The English texts stand in the code, and the Bangla ones in `frontend/bangla/`. `npm run build` (`scripts/build.mjs`) builds the same code twice. The Bangla build comes first, with `SITE_LANGUAGE=bn`. While it runs, `scripts/bangla.cjs` swaps each text for its Bangla one. Then the pages move below `/bn`, and both languages share the large files in `public/`. No visitor loads a word list, and the English code has no special calls in it.
+
+| File in `bangla/` | What it holds |
+|---|---|
+| `site.json`, `shared.json`, `tools.json`, `work.json`, `pages.json` | The English text, then the Bangla one. `{0}`, `{1}` … stand for the code in between, and can move or be left out |
+| `only-in.json` | Texts that need another word in one file. **Single words in `lib/pdf/` count only here**, because words such as "Title" are also names inside a PDF |
+| `while-running.json` | What only comes together in the browser: the words that `plural()` counts, and the messages of our server. `lib/bangla.ts` looks them up |
+| `same.json` | Texts that stay as they are, such as "PDF" |
+
+- **After you add or change a text,** run `node scripts/bangla.cjs`. It lists what has no Bangla yet, and a test fails until the list is empty. A text without Bangla shows in English.
+- **Numbers:** what stands between words gets Bangla digits by itself. For text put together elsewhere, use `digits()` from `lib/bangla.ts`. Fields accept both kinds of digits. What goes to a program, such as our server, must be in English digits (`pageList()` in `lib/pages.ts`).
+- **Don't compare a text that people see** with another, or use it as a name in a PDF. Use a constant or a code for that.
+- **File names of results** stay English, such as `report-merged.pdf`.
 
 ### Library licences (checked on PyPI, 26 December 2026)
 

@@ -35,6 +35,7 @@ export const Builder = (props: Props) => (
   </Opening>
 );
 
+const FIRST = "Option 1"; // of circles that belong together
 type Tool = "select" | FieldType | "find" | "templates";
 const ICONS: Record<FieldType, LucideIcon> = { text: TextCursorInput, check: SquareCheck, radio: CircleDot, dropdown: ChevronDownSquare, list: List, date: CalendarDays, signature: Signature };
 const TOOLS: ToolButton<Tool>[] = [
@@ -71,7 +72,7 @@ function Build({ pdf, finding, onStartOver, reader }: Props & { reader: Editing 
       return { ...item, name: freeName(own || fallback, taken, !own && fallback === FIELDS[item.type].name) };
     }
     const choice = said(true);
-    return { ...item, name: freeName(label || "Question", taken, !label), choice: choice && choice !== label ? choice : "Option 1" };
+    return { ...item, name: freeName(label || "Question", taken, !label), choice: choice && choice !== label ? choice : FIRST };
   }
   const { state, setState, selected, on, nextId, duplicate, remove } = useDraft({
     first: () => ({ sheets: reader.sizes.map((size, page): Sheet => ({ id: page + 1, page, turn: 0, size })), items: itemsOf(reader.form!.fields, reader.sizes.length + 1), removed: {} }),
@@ -97,7 +98,7 @@ function Build({ pdf, finding, onStartOver, reader }: Props & { reader: Editing 
       if (item.type !== "radio") return named(copy, all, item.name);
       const { choice } = named(copy, all);
       const taken = new Set(all.filter(({ type, name }) => type === "radio" && name === item.name).map((mate) => mate.choice));
-      return { ...copy, choice: freeName(choice === "Option 1" ? "Option" : choice, taken, choice === "Option 1") };
+      return { ...copy, choice: freeName(choice, taken, choice === FIRST) };
     },
   });
   const { sheets } = state.present;

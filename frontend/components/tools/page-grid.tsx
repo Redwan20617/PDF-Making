@@ -2,6 +2,7 @@
 import { Check, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/ui/field";
+import { digits } from "@/lib/bangla";
 import { formatRanges, parseRanges } from "@/lib/pages";
 import type { Thumbnails } from "@/lib/pdf/preview";
 
@@ -133,5 +134,5 @@ export function pageChoice(count: number, text: string, setText: (text: string) 
 }
 
 export const PagesField = ({ label, hint, choice }: { label: string; hint: string; choice: ReturnType<typeof pageChoice> }) => (
-  <Input label={label} hint={hint} error={choice.error} value={choice.text} onChange={(event) => choice.setText(event.target.value)} placeholder="1-3, 5" autoComplete="off" />
+  <Input label={label} hint={hint} error={choice.error} value={choice.text} onChange={(event) => choice.setText(event.target.value)} placeholder={digits("1-3, 5")} autoComplete="off" />
 );

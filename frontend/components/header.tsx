@@ -1,10 +1,10 @@
-import { Check, Globe } from "lucide-react";
+import { Globe } from "lucide-react";
 import Link from "next/link";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
-import { BRAND } from "@/lib/site";
+import { BANGLA, BRAND } from "@/lib/site";
+import { LanguageLinks } from "./language-links";
 import { Logo } from "./logo";
 import { MobileMenu } from "./mobile-menu";
-import { Badge } from "./ui/badge";
 import { buttonClass } from "./ui/button";
 import { Dropdown } from "./ui/dropdown";
 
@@ -52,25 +52,16 @@ export function Header() {
         <div className="ml-auto flex items-center gap-1">
           <Dropdown
             align="right"
-            ariaLabel="Language: English"
-            panelClassName="w-56"
+            ariaLabel={BANGLA ? "ভাষা: বাংলা" : "Language: English"}
+            panelClassName="w-44"
             label={
               <>
                 <Globe className="size-4" aria-hidden />
-                <span className="hidden sm:inline">EN</span>
+                <span className="hidden sm:inline">{BANGLA ? "বাংলা" : "English"}</span>
               </>
             }
           >
-            <ul className="text-sm">
-              <li className="flex items-center justify-between rounded-control px-3 py-2.5 font-medium">
-                English
-                <Check className="size-4 text-brand-600" aria-label="Selected" />
-              </li>
-              <li className="flex items-center justify-between rounded-control px-3 py-2.5 text-muted">
-                <span lang="bn">বাংলা</span>
-                <Badge tone="soon">Soon</Badge>
-              </li>
-            </ul>
+            <LanguageLinks />
           </Dropdown>
           <Link href="/login" className={`${buttonClass({ variant: "ghost" })} max-sm:hidden`}>
             Log in

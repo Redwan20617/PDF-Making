@@ -1,3 +1,4 @@
+import { inBangla } from "./bangla";
 import { formatBytes } from "./format";
 import type { WorkOptions, WorkProgress } from "./pdf/document";
 import { PdfError } from "./pdf/error";
@@ -19,7 +20,7 @@ type Settings<Result> = {
 };
 
 const UNREACHABLE = "We couldn't reach our server. Check your connection and try again.";
-const problem = (body: unknown) => new PdfError((body as { error?: { message?: string } } | null)?.error?.message ?? UNREACHABLE);
+const problem = (body: unknown) => new PdfError(inBangla((body as { error?: { message?: string } } | null)?.error?.message ?? UNREACHABLE));
 
 /** Uploads a file to our server, waits while the work is done there, brings back the new file and has both deleted. */
 export async function runOnServer<Result extends { size: number }>(tool: string, file: File, { signal, onProgress }: Required<WorkOptions>, { describe, check }: Settings<Result>) {

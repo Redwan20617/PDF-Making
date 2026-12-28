@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
+import { digits } from "@/lib/bangla";
 import { baseName, formatBytes } from "@/lib/format";
 import { readNumber } from "@/lib/pages";
 import type { Compressed, CompressOptions } from "@/lib/pdf/compress";
@@ -26,8 +27,8 @@ function Compress({ pdf }: { pdf: OnePdf }) {
   const runner = useJob();
   const [level, setLevel] = useState<Level>("balanced");
   const [size, setSize] = useState("");
-  const [dpi, setDpi] = useState("150");
-  const [quality, setQuality] = useState("75");
+  const [dpi, setDpi] = useState(digits(150));
+  const [quality, setQuality] = useState(digits(75));
   const [result, setResult] = useState<Compressed>();
 
   const target = Math.floor(readNumber(size) * MB);

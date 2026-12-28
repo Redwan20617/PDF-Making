@@ -14,7 +14,26 @@ Last updated: 28 December 2026
 
 69 of 79 tools work. 66 of them run in the browser. Three need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
 
-## Latest: buttons that always answer, and every tool on the homepage
+## Latest: the whole site in Bangla
+
+Every page and every tool now exists in Bangla too, below `/bn`. The globe at the top switches between the languages and stays on the same page.
+
+- **What's in Bangla:** all 2,161 texts, from the menu to error messages and the messages of our server. Numbers, dates, page ranges and file sizes use Bangla digits. Number fields take both kinds.
+- **For Bangla visitors, some choices start differently:** page numbers, headers and footers in Bangla digits, and the stamp "অনুমোদিত". English can still be chosen.
+- **Search** finds tools by their Bangla and their English names.
+- **Search engines** find both versions in the sitemap, each with a pointer to the other.
+- **Nothing gets slower.** The Bangla texts are put in while the site is built, not in the visitor's browser. The site grows by 21 MB on the server, and the build takes about 15 seconds longer.
+- **Still in English on purpose:** names such as PDF, Word and JPG, the brand, the plan names, and the names of downloaded files, such as `report-merged.pdf`.
+- **Also fixed:** the editor's buttons could run into each other on phones when their names were long.
+- **Files created:** `frontend/bangla/` (the texts), `frontend/scripts/bangla.cjs` and `build.mjs` (which replaces `write-headers.mjs`), `frontend/lib/bangla.ts`, `frontend/components/language-links.tsx`, `frontend/tests/bangla.spec.ts`.
+- **Files changed, mainly:** `frontend/next.config.ts`, `frontend/lib/site.ts`, `format.ts` and `pages.ts`, `frontend/components/header.tsx`, `frontend/app/sitemap.ts`, and the tools that show numbers or dates.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** the version with our server passes 381 tests, and the one for GitHub Pages 369, on phone and computer sizes. Three in each are skipped on purpose. New ones check that no text lacks its Bangla, that the menu leads to the same page, and that files come out right.
+- **Also checked:** every button of all 66 browser tools on the Bangla site, and the width of all 95 Bangla pages on a phone. The English tests also ran on a copy where each translated text was marked. That showed one translated text inside a file, "Page 5 of 7", which stays English now when English numbers are chosen.
+- **Not checked:** the wording, by someone who speaks Bangla. No real phone, and neither Safari nor Firefox.
+- **Not published yet.**
+
+## Before that: buttons that always answer, and every tool on the homepage
 
 Buttons didn't work all the time. So every button on the 66 tools that work in the browser was pressed. In an up-to-date browser with a good connection they answered, so the causes were around them:
 
@@ -38,7 +57,7 @@ Buttons didn't work all the time. So every button on the 66 tools that work in t
 - **On the live site since 28 December 2026.** There, all 79 addresses in the sitemap open, and the tests for starting up, merging and the site's pages passed on phone and computer sizes (47, and one skipped on purpose). Pages were also drawn correctly in an imitated browser from early 2024.
 - **Known gap:** Firefox 121, from December 2023, isn't told that it's too old, and shows blank pages. It has `Promise.withResolvers`, which the check looks for, but not `ArrayBuffer.transferToFixedLength`.
 
-## Before that: Scanned PDF to Word and Scanned PDF to Excel without a server
+## Earlier: Scanned PDF to Word and Scanned PDF to Excel without a server
 
 Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the scan isn't uploaded. Only three tools are left that need a server: Word, Excel and PowerPoint to PDF.
 
@@ -494,7 +513,7 @@ Checked separately, on a cloud machine:
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
 - The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
 - Needs a browser from early 2024 or later. Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
-- The interface is English only. The language menu shows Bangla as "Soon".
+- The Bangla texts haven't been read by someone who speaks Bangla. A page that doesn't exist says so in English.
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
 - Only the browser tools are public. The three server tools need a rented server, which costs money each month.
 

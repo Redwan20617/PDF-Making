@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
+import { digits } from "@/lib/bangla";
 import { baseName, formatBytes, plural } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
 import { chunk, formatRanges, parseRanges, readNumber } from "@/lib/pages";
@@ -35,8 +36,8 @@ function plan(mode: Mode, text: string, pages: number, bytes: number): { groups?
 
 const FIELDS: Record<Mode, { label: string; hint: string; start: string }> = {
   ranges: { label: "Page ranges", hint: "Each range becomes its own PDF.", start: "" },
-  every: { label: "Pages in each file", hint: "1 saves every page as its own PDF.", start: "1" },
-  size: { label: "Largest file size in MB", hint: "Each file gets as many pages as fit.", start: "5" },
+  every: { label: "Pages in each file", hint: "1 saves every page as its own PDF.", start: digits(1) },
+  size: { label: "Largest file size in MB", hint: "Each file gets as many pages as fit.", start: digits(5) },
 };
 
 export const SplitTool = () => <SinglePdf>{(pdf) => <Split pdf={pdf} />}</SinglePdf>;
@@ -52,11 +53,11 @@ function Split({ pdf }: { pdf: OnePdf }) {
     runner.run(async (options) => {
       const { splitPdf, splitBySize } = await import("@/lib/pdf/arrange");
       const files = maxBytes ? await splitBySize(file, maxBytes, options) : await splitPdf(file, groups!, options);
-      const digits = String(info.pages).length;
+      const width = String(info.pages).length;
       const over = maxBytes ? files.filter(({ blob }) => blob.size > maxBytes).length : 0;
       return {
         outputs: files.map(({ blob, pages, from }) => {
-          const range = [from[0], from.at(-1)!].map((page) => String(page + 1).padStart(digits, "0"));
+          const range = [from[0], from.at(-1)!].map((page) => String(page + 1).padStart(width, "0"));
           return { blob, name: `${baseName(file.name)}-${pages === 1 ? `page-${range[0]}` : `pages-${range.join("-")}`}.pdf`, detail: plural(pages, "page") };
         }),
         note: [

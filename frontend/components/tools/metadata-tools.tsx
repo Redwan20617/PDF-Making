@@ -114,7 +114,7 @@ function RemoveMetadata({ pdf }: { pdf: OnePdf }) {
         show={(about) => (
           <div className="grid gap-8">
             <Details about={about} />
-            <Facts title="Photos" facts={about.contents.filter(({ name }) => name.startsWith("Photos"))} />
+            <Facts title="Photos" facts={about.contents.slice(-1)} />
           </div>
         )}
       />

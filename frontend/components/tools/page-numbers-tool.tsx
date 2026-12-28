@@ -3,6 +3,7 @@ import "@fontsource/noto-sans-bengali/bengali-600.css";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
+import { digits, LOCALE } from "@/lib/bangla";
 import { baseName, plural } from "@/lib/format";
 import { formatRanges, readNumber } from "@/lib/pages";
 import type { NumberOptions } from "@/lib/pdf/stamp";
@@ -23,11 +24,11 @@ function PageNumbers({ pdf }: { pdf: OnePdf }) {
   const { file, info } = pdf;
   const runner = useJob();
   const choice = usePageChoice(info.pages, formatRanges(Array.from({ length: info.pages }, (_, page) => page)));
-  const [language, setLanguage] = useState<NumberOptions["language"]>("en");
+  const [language, setLanguage] = useState<NumberOptions["language"]>(LOCALE ?? "en");
   const [style, setStyle] = useState<NumberOptions["style"]>("plain");
   const [place, setPlace] = useState<NumberOptions["place"]>("bottom-center");
   const [size, setSize] = useState(11);
-  const [first, setFirst] = useState("1");
+  const [first, setFirst] = useState(digits(1));
 
   const pages = [...choice.pages].sort((a, b) => a - b);
   const start = readNumber(first);

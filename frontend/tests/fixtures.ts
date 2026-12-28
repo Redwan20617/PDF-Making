@@ -76,6 +76,18 @@ export async function pageTexts(bytes: Uint8Array) {
   return texts;
 }
 
+/** The bookmarks: each has its title, its page counted from 0, and the ones below it. */
+export async function outline(bytes: Uint8Array) {
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const doc = await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise;
+  type Node = NonNullable<Awaited<ReturnType<typeof doc.getOutline>>>[number];
+  const read = async ({ title, dest, items }: Node): Promise<unknown[]> => {
+    const target = typeof dest === "string" ? await doc.getDestination(dest) : dest;
+    return [title, target ? await doc.getPageIndex(target[0]) : undefined, ...(await Promise.all(items.map(read)))];
+  };
+  return Promise.all(((await doc.getOutline()) ?? []).map(read));
+}
+
 /** Looks for a text in every object of the file, reachable or not. */
 export function contains(doc: PDFDocument, secret: string) {
   const hex = Buffer.from(secret).toString("hex").toUpperCase();

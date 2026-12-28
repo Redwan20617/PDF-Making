@@ -48,7 +48,7 @@ export function ToolButtons<T extends string>({ tools, tool, onTool }: { tools: 
           type="button"
           aria-pressed={hint ? one === tool : undefined} // without a hint it does something right away
           onClick={() => onTool(one)}
-          className="flex h-14 min-w-16 flex-1 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-2 text-xs font-medium whitespace-nowrap text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 sm:h-10 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+          className="flex h-14 min-w-16 grow shrink-0 flex-col items-center justify-center gap-1 rounded-control px-2 text-xs font-medium whitespace-nowrap text-muted transition-[transform,background-color,color] duration-150 ease-out hover:bg-brand-50 hover:text-brand-700 active:scale-[0.97] aria-pressed:bg-brand-100 aria-pressed:text-brand-700 sm:h-10 sm:flex-none sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
         >
           <Icon className="size-5 sm:size-4.5" aria-hidden />
           {name}

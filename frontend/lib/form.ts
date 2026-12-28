@@ -1,3 +1,4 @@
+import { digits } from "./bangla";
 import type { Base, Box, Family, TextItem } from "./editor";
 import { FAMILIES, layOut, ROW } from "./type";
 
@@ -69,11 +70,11 @@ export const newField = (type: FieldType): NewField => ({
 
 /** The first of "Text 1", "Text 2" and so on, or of "Name", "Name 2" and so on, that isn't taken. */
 export function freeName(wanted: string, taken: Set<string>, numbered = false) {
-  const base = wanted.replace(/ \d+$/, "") || wanted;
+  const base = wanted.replace(/ [\d০-৯]+$/, "") || wanted;
   if (!numbered && !taken.has(wanted)) return wanted;
   let i = numbered ? 1 : 2;
-  while (taken.has(`${base} ${i}`)) i++;
-  return `${base} ${i}`;
+  while (taken.has(`${base} ${digits(i)}`)) i++;
+  return `${base} ${digits(i)}`;
 }
 
 /** Names in a PDF can't have full stops, because those join the parts of a name. */

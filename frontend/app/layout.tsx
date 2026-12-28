@@ -5,7 +5,7 @@ import { Footer } from "@/components/footer";
 import { Header } from "@/components/header";
 import { StartUp, WaitForCode } from "@/components/start-up";
 import { Toaster } from "@/components/ui/toast";
-import { BRAND, SITE_URL, TAGLINE } from "@/lib/site";
+import { BANGLA, BRAND, SITE_URL, TAGLINE } from "@/lib/site";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={GeistSans.variable}>
+    <html lang={BANGLA ? "bn" : "en"} className={GeistSans.variable}>
       <head>
         {process.env.PAGE_CSP ? <meta httpEquiv="Content-Security-Policy" content={process.env.PAGE_CSP} /> : null}
         <WaitForCode />

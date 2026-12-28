@@ -3,6 +3,7 @@ import { CircleAlert, CircleCheck, CircleHelp } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/notice";
+import { LOCALE } from "@/lib/bangla";
 import { baseName, plural } from "@/lib/format";
 import type { Signature } from "@/lib/pdf/signatures";
 import { saveFile } from "@/lib/save-file";
@@ -66,7 +67,7 @@ const LOOKS = {
   changed: { icon: CircleAlert, color: "text-danger-700", text: "The file was changed after it was signed, or this signature belongs to another file." },
   unknown: { icon: CircleHelp, color: "text-warning-700", text: "This signature couldn't be checked." },
 };
-const day = (date: Date) => date.toLocaleDateString(undefined, { dateStyle: "medium" });
+const day = (date: Date) => date.toLocaleDateString(LOCALE, { dateStyle: "medium" });
 
 function Card({ signature, onSave }: { signature: Signature; onSave: () => void }) {
   const { stamp, signer, issuer, valid, time, reason, place, state, why, weak, whole } = signature;
@@ -74,7 +75,7 @@ function Card({ signature, onSave }: { signature: Signature; onSave: () => void 
   const outside = valid && time && (time.at < valid[0] || time.at > valid[1]);
   const details: [string, ReactNode][] = [
     ["Certificate from", valid && (issuer ?? "The signer. Anyone can make a certificate like this, with any name.")],
-    ["Time", time && `${time.at.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}, ${time.proven ? "from a time service" : "from the clock of the signer's computer"}`],
+    ["Time", time && `${time.at.toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" })}, ${time.proven ? "from a time service" : "from the clock of the signer's computer"}`],
     ["Certificate valid", valid && `${day(valid[0])} to ${day(valid[1])}${outside ? ". It wasn't valid when this was signed." : ""}`],
     ["Reason", reason],
     ["Place", place],

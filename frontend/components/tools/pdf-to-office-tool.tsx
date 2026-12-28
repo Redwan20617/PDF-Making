@@ -2,10 +2,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
+import { digits } from "@/lib/bangla";
 import { plural } from "@/lib/format";
 import { SERVER } from "@/lib/limits";
 import { isBijoy, type MadeOffice, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
-import { formatRanges } from "@/lib/pages";
+import { formatRanges, pageList } from "@/lib/pages";
 import type { PdfInfo } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
 import { convertEach, NotConverted, type Failed } from "./convert-each";
@@ -43,7 +44,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
   // Pages can be chosen when there's one file. Several files are converted whole.
   const one = items.length === 1 ? items[0] : undefined;
   const count = one?.info?.pages ?? 0;
-  const choice = pageChoice(count, (one && typed[one.id]) ?? (count === 1 ? "1" : `1-${Math.min(count, MOST)}`), (text) => one && setTyped({ ...typed, [one.id]: text }));
+  const choice = pageChoice(count, (one && typed[one.id]) ?? digits(count === 1 ? "1" : `1-${Math.min(count, MOST)}`), (text) => one && setTyped({ ...typed, [one.id]: text }));
   const pages = [...choice.pages].sort((a, b) => a - b);
   const thumbnails = useMemo(() => one && openLater(one.file), [one?.file]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => thumbnails?.close(), [thumbnails]);
@@ -53,7 +54,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       const results: Made[] = [];
       const { outputs, failed } = await convertEach(items, work, ending, async (file, work, info) => {
         if (!one && info.pages > MOST) throw new PdfError(`It has more than ${MOST} pages. Convert it by itself, and choose up to ${MOST} pages at a time.`);
-        const { blob, ...result } = await (await import("@/lib/pdf/to-office")).toOffice(tool, file, { ...options, pages: one ? formatRanges(pages).replaceAll(" ", "") : "" }, work);
+        const { blob, ...result } = await (await import("@/lib/pdf/to-office")).toOffice(tool, file, { ...options, pages: one ? pageList(pages) : "" }, work);
         results.push({ ...result, name: file.name });
         const from = plural(result.pages, unit);
         return { blob, detail: result.tables === undefined ? from : `${plural(result.tables, "table")} from ${from}` };

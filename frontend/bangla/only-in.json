@@ -1,0 +1,69 @@
+{
+ "lib/pages.ts": {
+  "page": "পৃষ্ঠা",
+  "pages": "পৃষ্ঠা"
+ },
+ "lib/pdf/accessibility.ts": {
+  "Language": "ভাষা",
+  "Title": "শিরোনাম",
+  "Pictures": "ছবি",
+  "Headings": "শিরোনাম (লেখার ভেতরে)",
+  "Tables": "টেবিল",
+  "Bookmarks": "বুকমার্ক"
+ },
+ "lib/pdf/compare.ts": {
+  "Added": "যোগ হয়েছে"
+ },
+ "lib/pdf/metadata.ts": {
+  "Title": "শিরোনাম",
+  "Author": "লেখক",
+  "Subject": "বিষয়",
+  "Keywords": "মূল শব্দ",
+  "Created": "বানানোর সময়",
+  "Trapped": "ট্র্যাপিং",
+  "dates": "তারিখ",
+  "Yes": "হ্যাঁ",
+  "No": "না",
+  "Name": "নাম",
+  "Size": "আকার",
+  "Pages": "পৃষ্ঠা",
+  "Language": "ভাষা",
+  "Bookmarks": "বুকমার্ক",
+  "Scripts": "স্ক্রিপ্ট",
+  "Print": "প্রিন্ট"
+ },
+ "lib/pdf/navigation.ts": {
+  "Untitled": "নাম নেই"
+ },
+ "lib/pdf/to-office.ts": {
+  "Reading": "পড়া হচ্ছে"
+ },
+ "lib/blanks.ts": {
+  "Choice": "প্রশ্ন"
+ },
+ "components/tools/pick-pages-tool.tsx": {
+  "{0} {1}": "{1} {0}",
+  "Remove": "মুছুন",
+  "Extract": "আলাদা করুন"
+ },
+ "components/tools/attachment-tools.tsx": {
+  "{0} {1}": "{1}: {0}"
+ },
+ "components/tools/editor/workspace.tsx": {
+  "{0} {1}": "{1}: {0}"
+ },
+ "components/tools/compose-tool.tsx": {
+  "text": "লেখা",
+  "Font": "ফন্ট"
+ },
+ "components/tools/editor/tool-bar.tsx": {
+  "Font": "ফন্ট"
+ },
+ "components/tools/watermark-tool.tsx": {
+  "Watermark": "জলছাপ"
+ },
+ "lib/pdf/stamp.ts": {
+  "Page {0}": "Page {0}",
+  "Page {0} of {1}": "Page {0} of {1}"
+ }
+}

@@ -2,9 +2,10 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
+import { digits } from "@/lib/bangla";
 import { baseName, formatBytes, plural } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
-import { formatRanges } from "@/lib/pages";
+import { pageList } from "@/lib/pages";
 import type { WorkOptions } from "@/lib/pdf/document";
 import { PdfError } from "@/lib/pdf/error";
 import type { OcrOptions } from "@/lib/pdf/read-scan";
@@ -83,7 +84,7 @@ export function ScanForm({ kind: which = "scans", fetches = 6, title, action, op
   const pdf = items.find(({ file }) => isPdf(file));
   const mixed = !!pdf && items.length > 1;
   const count = pdf?.info?.pages ?? 0;
-  const choice = pageChoice(count, (pdf && typed[pdf.id]) ?? (count === 1 ? "1" : `1-${Math.min(count, max)}`), (text) => pdf && setTyped({ ...typed, [pdf.id]: text }));
+  const choice = pageChoice(count, (pdf && typed[pdf.id]) ?? digits(count === 1 ? "1" : `1-${Math.min(count, max)}`), (text) => pdf && setTyped({ ...typed, [pdf.id]: text }));
   const pages = [...choice.pages].sort((a, b) => a - b);
   const thumbnails = useMemo(() => pdf && openLater(pdf.file), [pdf?.file]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => thumbnails?.close(), [thumbnails]);
@@ -91,7 +92,7 @@ export function ScanForm({ kind: which = "scans", fetches = 6, title, action, op
   const start = () =>
     runner.run(async (options) => {
       const name = baseName(items[0].file.name);
-      if (pdf) return work({ file: pdf.file, name, language, chosen: pages, pages: formatRanges(pages).replaceAll(" ", ""), count, unit: "page" }, options);
+      if (pdf) return work({ file: pdf.file, name, language, chosen: pages, pages: pageList(pages), count, unit: "page" }, options);
       const { blob } = await (await import("@/lib/pdf/from-images")).imagesToPdf(items.map(({ file }) => file), { size: "a4", margin: 0 }, options);
       if (blob.size > LIMITS.totalBytes) throw new PdfError(`These pictures are larger than ${formatBytes(LIMITS.totalBytes)} together, the most this tool can handle. Use fewer at a time.`);
       const file = new File([blob], "pictures.pdf", { type: blob.type });

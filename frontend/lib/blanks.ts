@@ -1,3 +1,4 @@
+import { digits } from "./bangla";
 import type { Box } from "./editor";
 import { shortName, ticks, type FieldType } from "./form";
 import { labelFor, type Words } from "./labels";
@@ -10,6 +11,7 @@ type Room = { left: number; top: number; right: number; bottom: number; area: nu
 
 const DATE = /\b(date|dated|dob|d\.o\.b|birth ?day)\b|তারিখ|জন্মদিন/i;
 const SIGNATURE = /\b(signature|sign(ed)?( here| by)?)\b|স্বাক্ষর|সাক্ষর|দস্তখত/i;
+const CHOICE = "Choice"; // the name of circles without words
 const MOST = 300; // on one page: more isn't a form
 
 /**
@@ -221,7 +223,7 @@ export function findBlanks({ data, width, height }: Picture, scale: number, all:
       // Circles beside or below each other belong together.
       const mate = found.find((other) => other.type === "radio" && other.name && ((Math.abs(other.y - one.y) < 4 && Math.abs(other.x - one.x) < 200) || (Math.abs(other.x - one.x) < 4 && Math.abs(other.y - one.y) < 40)));
       one.choice = shortName(label ?? "");
-      one.name = mate?.name ?? (shortName(labelFor(one, words, false, taken) ?? "") || `Choice ${found.filter((other) => other.name.startsWith("Choice ")).length + 1}`);
+      one.name = mate?.name ?? (shortName(labelFor(one, words, false, taken) ?? "") || `${CHOICE} ${digits(found.filter((other) => other.name.startsWith(`${CHOICE} `)).length + 1)}`);
       continue;
     }
     const row = isCell(one) ? words.filter(({ box: at }) => at.x + at.w < one.x + 2 && at.y + at.h / 2 > one.y && at.y + at.h / 2 < one.y + one.h).sort((a, b) => b.box.x - a.box.x)[0] : undefined;

@@ -301,7 +301,7 @@ const pdfToImages = (name: string, choice: string, related: string[]): LiveConte
     UPLOADED,
     { q: "Should I choose JPG or PNG?", a: choice },
     { q: "Which level of detail do I need?", a: "Screen suits email and websites. Standard suits most uses. Print makes the largest, sharpest images." },
-    { q: "Does this pull out the photos inside a PDF?", a: "No. It saves a picture of each whole page. A tool for extracting the photos themselves is planned." },
+    { q: "Does this pull out the photos inside a PDF?", a: "No. It saves a picture of each whole page. To get the photos themselves, use Extract Images." },
     LOCKED,
   ],
   related,

@@ -6,6 +6,7 @@ import { Modal } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { moveItem } from "@/components/ui/sortable";
 import { toast } from "@/components/ui/toast";
+import { LOCALE } from "@/lib/bangla";
 import { boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
 import { changeItem, commit, redo, removedIn, selectedIn, settle, undo, type State } from "@/lib/editing-state";
 import { baseName, plural } from "@/lib/format";
@@ -174,7 +175,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     else if (one === "signature" || one === "initials") setMaking(one);
     else if (one === "date") {
       const { size } = looks.text;
-      on.add({ ...looks.text, ...placed(size * 8, size * 1.35), kind: "text", text: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) }, "select");
+      on.add({ ...looks.text, ...placed(size * 8, size * 1.35), kind: "text", text: new Date().toLocaleDateString(LOCALE ?? "en-GB", { day: "numeric", month: "long", year: "numeric" }) }, "select");
     } else choose(one);
   };
   /** At the same place on each page, or as near to it as a smaller page allows. */

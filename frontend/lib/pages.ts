@@ -1,3 +1,5 @@
+import { digits } from "./bangla";
+
 /** One page of a new document: a page of the source (counted from 0), or null for a blank one. */
 export type PageRef = { page: number | null; turn?: number; /** Only for a blank page. Without it, the page is as large as the one before it. */ size?: [number, number]; /** Keeps only its size and rotation. Links to it still work. */ bare?: boolean };
 
@@ -29,7 +31,7 @@ export function parseRanges(text: string, pageCount: number): { groups: number[]
   return { groups };
 }
 
-/** The reverse: [0, 1, 2, 4] becomes "1-3, 5". */
+/** The reverse, for people: [0, 1, 2, 4] becomes "1-3, 5". */
 export function formatRanges(pages: Iterable<number>) {
   const runs: [number, number][] = [];
   for (const page of [...new Set(pages)].sort((a, b) => a - b)) {
@@ -37,11 +39,14 @@ export function formatRanges(pages: Iterable<number>) {
     if (run && run[1] === page - 1) run[1] = page;
     else runs.push([page, page]);
   }
-  return runs.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}-${b + 1}`)).join(", ");
+  return digits(runs.map(([a, b]) => (a === b ? `${a + 1}` : `${a + 1}-${b + 1}`)).join(", "));
 }
 
 /** "page 2", or "pages 1-3, 5". */
 export const namePages = (pages: number[]) => `${new Set(pages).size === 1 ? "page" : "pages"} ${formatRanges(pages)}`;
+
+/** For programs: "1-3,5", also on the Bangla site. */
+export const pageList = (pages: Iterable<number>) => latinDigits(formatRanges(pages)).replaceAll(" ", "");
 
 /** Page numbers from 0, in groups of `size`. */
 export const chunk = (pageCount: number, size: number) =>

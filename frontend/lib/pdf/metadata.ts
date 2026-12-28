@@ -1,4 +1,5 @@
 import { ParseSpeeds, PDFArray, PDFDict, PDFName, PDFNumber, PDFParser, PDFRawStream, PDFRef, PDFStream, type PDFObject } from "@cantoo/pdf-lib";
+import { digits, LOCALE } from "@/lib/bangla";
 import { formatBytes, plural } from "@/lib/format";
 import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
 import { withoutPhotoDetails } from "./from-images";
@@ -21,7 +22,7 @@ const DETAILS: Record<string, string> = {
   Title: "Title", Author: "Author", Subject: "Subject", Keywords: "Keywords", Creator: "Made in", Producer: "Converted by", CreationDate: "Created", ModDate: "Last changed", Trapped: "Trapped",
 };
 const REMOVED: Record<string, string> = { Creator: "app names", Producer: "app names", CreationDate: "dates", ModDate: "dates" };
-const PAPER: Record<string, string> = { "210 × 297 mm": "A4", "148 × 210 mm": "A5", "297 × 420 mm": "A3", "216 × 279 mm": "US Letter", "216 × 356 mm": "US Legal" };
+const PAPER: Record<string, string> = { "210x297": "A4", "148x210": "A5", "297x420": "A3", "216x279": "US Letter", "216x356": "US Legal" };
 
 const isJpeg = (object: unknown): object is PDFRawStream => {
   if (!(object instanceof PDFRawStream)) return false;
@@ -39,7 +40,7 @@ export async function describePdf(file: File, password?: string): Promise<Descri
     const known = info as Record<string, unknown>;
     const show = (value: unknown) => {
       const date = typeof value === "string" && value.startsWith("D:") ? PDFDateString.toDateObject(value) : null;
-      if (date) return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+      if (date) return date.toLocaleString(LOCALE, { dateStyle: "medium", timeStyle: "short" });
       return typeof value === "object" && value && "name" in value ? String(value.name) : String(value);
     };
 
@@ -49,7 +50,7 @@ export async function describePdf(file: File, password?: string): Promise<Descri
       const sides = [width, height].map((points) => Math.round((points / 72) * 25.4));
       if (page.getRotation().angle % 180) sides.reverse();
       const size = `${sides[0]} × ${sides[1]} mm`;
-      const paper = PAPER[size] ?? (PAPER[`${sides[1]} × ${sides[0]} mm`] && `${PAPER[`${sides[1]} × ${sides[0]} mm`]} sideways`);
+      const paper = PAPER[sides.join("x")] ?? (PAPER[sides.toReversed().join("x")] && `${PAPER[sides.toReversed().join("x")]} sideways`);
       const label = paper ? `${paper} (${size})` : size;
       sizes.set(label, (sizes.get(label) ?? 0) + 1);
     }
@@ -61,7 +62,7 @@ export async function describePdf(file: File, password?: string): Promise<Descri
       file: [
         { name: "Name", value: file.name },
         { name: "Size", value: formatBytes(file.size) },
-        { name: "Pages", value: String(doc.getPageCount()) },
+        { name: "Pages", value: digits(doc.getPageCount()) },
         { name: "Page size", value: sizes.size === 1 ? [...sizes.keys()][0] : [...sizes].map(([size, count]) => `${size}: ${plural(count, "page")}`).join("\n") },
         { name: "PDF version", value: String(known.PDFFormatVersion) },
         ...(known.Language ? [{ name: "Language", value: String(known.Language) }] : []),
@@ -79,7 +80,7 @@ export async function describePdf(file: File, password?: string): Promise<Descri
         { name: "Attached files", value: names.length ? names.join("\n") : "No" },
         { name: "Scripts", value: yes(scripts) },
         { name: "Digital signature", value: known.IsSignaturesPresent ? "Yes, not checked here" : "No" },
-        { name: "Photos with camera details", value: photos ? String(photos) : "No" },
+        { name: "Photos with camera details", value: photos ? digits(photos) : "No" },
       ],
       ...(password === undefined ? { permissions: [] } : await readProtection(file)),
     };

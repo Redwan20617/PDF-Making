@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";
+import { digits } from "@/lib/bangla";
 import { baseName, plural } from "@/lib/format";
 import { formatRanges } from "@/lib/pages";
 import type { StampOptions } from "@/lib/pdf/page-text";
@@ -23,7 +24,7 @@ const STAMPS: Record<string, Record<string, string>> = {
 function Stamp({ pdf }: { pdf: OnePdf }) {
   const { file, info } = pdf;
   const runner = useJob();
-  const choice = usePageChoice(info.pages, "1");
+  const choice = usePageChoice(info.pages, digits(1));
   const [ready, setReady] = useState("APPROVED"); // empty for the visitor's own words
   const [own, setOwn] = useState("");
   const [below, setBelow] = useState("");

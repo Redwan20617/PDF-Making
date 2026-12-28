@@ -1,5 +1,7 @@
 import io
+import json
 import os
+import pathlib
 import secrets
 import subprocess
 import sys
@@ -13,7 +15,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, ImageDraw, ImageFont
 
 from app import settings
-from app.main import app
+from app.main import PROBLEMS, app
 from tests import office_samples
 from tests.samples import add_page, picture, write
 
@@ -270,3 +272,9 @@ def wait_until(ready, seconds=10):
     while not ready():
         assert time.monotonic() < stop
         time.sleep(0.02)
+
+
+def test_every_message_has_its_bangla():
+    """The Bangla site looks the server's messages up in this file."""
+    words = json.loads((pathlib.Path(__file__).parents[2] / "frontend/bangla/while-running.json").read_text("utf-8"))
+    assert [message for _, message in PROBLEMS.values() if message not in words] == []

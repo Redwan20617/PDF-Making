@@ -16,6 +16,10 @@ export function SortableArea({ ids, layout, onMove, children }: Props) {
       id={useId()}
       sensors={sensors}
       collisionDetection={closestCenter}
+      accessibility={{
+        screenReaderInstructions: { draggable: "Drag to reorder" },
+        announcements: { onDragStart: () => undefined, onDragOver: ({ over }) => (over ? `Place ${ids.indexOf(over.id) + 1} of ${ids.length}` : undefined), onDragEnd: () => undefined, onDragCancel: () => undefined },
+      }}
       onDragEnd={({ active, over }) => over && active.id !== over.id && onMove(ids.indexOf(active.id), ids.indexOf(over.id))}
     >
       <SortableContext items={ids} strategy={layout === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
