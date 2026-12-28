@@ -1,10 +1,11 @@
 import { BY_SCRIPT, isComplex, isSigns, replaced, rowOf, signOf, standIn } from "./office-fonts";
+import { chartIn } from "./office-chart";
 import { damaged, openOffice, type Links } from "./office-file";
 import { outlineOf, type Outline } from "./office-outlines";
 import { PdfError } from "./pdf/error";
 import { numberIn } from "./word";
 import { mathOf } from "./word-math";
-import { colorOf, emu, themeOf, within, type Paint, type Theme } from "./word-shapes";
+import { colorOf, DASHES, emu, patternOf, themeOf, within, type Paint, type Theme } from "./word-shapes";
 import { attrs, kid, kids, safe } from "./word-xml";
 
 // Reads what's on the slides of a PowerPoint file. Lengths are points, from the top left of the slide. Angles are degrees, clockwise.
@@ -50,8 +51,6 @@ const merge = (looks: Look[]): Look => {
 /** A place where text gets its look from: a list with a style for each level, or one look for all of them. */
 type Style = { list?: Element; look?: Look };
 
-const DASHES: Record<string, number[]> = { dot: [1, 3], sysDot: [1, 1], dash: [4, 3], sysDash: [3, 1], lgDash: [8, 3], dashDot: [4, 3, 1, 3], sysDashDot: [3, 1, 1, 1], lgDashDot: [8, 3, 1, 3], lgDashDotDot: [8, 3, 1, 3, 1, 3], sysDashDotDot: [3, 1, 1, 1, 1, 1] };
-
 /** The table styles that PowerPoint knows without writing them in the file. The first is what new tables get. */
 const MEDIUM = ["{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}", "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}", "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}", "{00A15C55-8517-42AA-B614-E9B94910E393}", "{7DF18680-E054-41AD-8BC1-D1AEF772440D}", "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}"];
 const GRID = "{5940675A-B579-460E-94D1-54222C63F5DA}";
@@ -79,7 +78,8 @@ type Sheet = { parts: Part[]; theme: Theme; styles: Part | undefined; /** Its pa
 type Where = Sheet & { links: Links; into: (at: At) => At; group?: Fill | null; holders: boolean };
 
 export async function openPowerPoint(file: File) {
-  const { xml, linksOf, partOf, main, links, pictureAt, title } = await openOffice(file, "PowerPoint");
+  const office = await openOffice(file, "PowerPoint");
+  const { xml, linksOf, partOf, main, links, pictureAt, title } = office;
   const root = xml(main);
   if (root?.localName !== "presentation") throw damaged("PowerPoint");
   const { cx, cy } = attrs(kid(root, "sldSz"));
@@ -131,10 +131,8 @@ export async function openPowerPoint(file: File) {
     if (one.localName === "grpFill") return group;
     if (one.localName === "blipFill") return pictureIn(one, links) ?? null;
     if (one.localName === "pattFill") {
-      const [front, back] = ["fgClr", "bgClr"].map((name) => colorOf(kid(one, name), theme));
-      // shortcut: a pattern is one color in between, draw its dots and lines when someone misses them
-      const dense = (parseInt(/^pct(\d+)/.exec(attrs(one).prst ?? "")?.[1] ?? "30") || 30) / 100;
-      return front && back ? { kind: "color", color: `#${[1, 3, 5].map((at) => Math.round([front, back].reduce((sum, { color }, i) => sum + parseInt(color.slice(at, at + 2), 16) * (i ? 1 - dense : dense), 0)).toString(16).padStart(2, "0")).join("")}`, alpha: back.alpha } : null;
+      const paint = patternOf(one, theme);
+      return paint ? { kind: "color", ...paint } : null;
     }
     if (one.localName === "gradFill") {
       const stops = kids(kid(one, "gsLst"), "gs").flatMap((stop) => {
@@ -470,13 +468,23 @@ export async function openPowerPoint(file: File) {
     };
   }
 
+  function chartOf(data: Element | undefined, { x, y, w, h }: At, { links, theme }: Where): Item[] {
+    const chart = chartIn(office, links, data, w, h, { app: "PowerPoint", theme, fonts });
+    if (!chart) return missing.charts++, [];
+    const box: At = { x, y, w, h, turn: 0, flip: [false, false] };
+    return [
+      ...chart.parts.map(({ d, fill, line }): Item => ({ ...box, shape: { parts: [{ d, whole: true }] }, fills: fill ? [{ kind: "color", ...fill }] : [], line: line && { ...line, join: 1, tips: [] } })),
+      ...chart.texts.map((text): Item => ({ ...box, fills: [], words: { ...text, x: x - w / 2 + text.x, y: y - h / 2 + text.y, anchor: "t", over: 2 } })),
+    ];
+  }
   function itemsOf(list: Element | undefined, where: Where): Item[] {
     return [...(list?.children ?? [])].flatMap((one): Item[] => {
       const name = one.localName;
       if (name === "AlternateContent") {
         const [choice, other] = [kids(one, "Choice"), kid(one, "Fallback")];
-        if (within(choice[0], "chart") && !within(choice[0], "sp")) return missing.charts++, [];
-        return itemsOf(choice.find((one) => /^(a14|p14|v)$/.test(attrs(one).Requires ?? "") && !within(one, "contentPart")) ?? other, where);
+        const items = itemsOf(choice.find((one) => /^(a14|p14|v)$/.test(attrs(one).Requires ?? "") && !within(one, "contentPart")) ?? other, where);
+        if (!items.length && within(choice[0], "chart") && !within(choice[0], "sp")) missing.charts++;
+        return items;
       }
       const about = kid([...one.children].find(({ localName }) => /^nv/.test(localName)), "cNvPr");
       if (isOn(attrs(about).hidden)) return [];
@@ -497,7 +505,7 @@ export async function openPowerPoint(file: File) {
           const made = tableOf(table, where);
           return made ? [{ ...box, to, fills: [], words: { html: made.html, x: box.x - box.w / 2 + made.width / 2, y: box.y, w: made.width, h: box.h, turn: 0, anchor: "t", over: 0 } }] : [];
         }
-        if (/chart/.test(attrs(data).uri ?? "")) return missing.charts++, [];
+        if (/chart/.test(attrs(data).uri ?? "")) return chartOf(data, box, where);
         if (/diagram/.test(attrs(data).uri ?? "")) {
           const info = open(where.links.get(attrs(kid(data, "relIds")).dm)?.target);
           const drawing = open(where.links.get(attrs(within(info?.root, "dataModelExt")).relId)?.target);

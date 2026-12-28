@@ -50,7 +50,7 @@ In this order:
 
 Then the smaller ones:
 
-- **Other conversions. Mostly done (B):** HTML, Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. PDF/A needs a server. Word, Excel and PowerPoint to PDF work in both: in the browser on a site without a server, and with LibreOffice where there's one, which also reads DOC, XLS and PPT files and draws charts. Later: charts, colors that follow a formula, shadows, and a font as wide as Cambria (Caladea is free).
+- **Other conversions. Mostly done (B):** HTML, Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. PDF/A needs a server. Word, Excel and PowerPoint to PDF work in both: in the browser on a site without a server, and with LibreOffice where there's one, which also reads DOC, XLS and PPT files. Charts are drawn in both. Later: surface charts and the new kinds of Office 2016, colors that follow a formula, shadows, and a font as wide as Cambria (Caladea is free).
 - **Page tools, later:** stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).

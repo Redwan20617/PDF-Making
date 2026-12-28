@@ -267,6 +267,24 @@ This runs when the site is built without a server. It shares the opening of the 
 - Hidden slides aren't in the PDF, but they count in the numbers on the slides.
 - The table styles that PowerPoint offers aren't in the file. `usualTable` knows the most common ones. A table in another ready-made style comes out without its colors when the file doesn't have the style.
 
+## Charts from Word, Excel and PowerPoint in the browser
+
+All three programs store a chart in the same way, so one piece of code draws it for all three tools:
+
+1. **`lib/office-chart.ts` reads the chart and draws it** as lines, areas and texts, each with its place. `chartIn` finds the chart in the file. `drawSparkline` draws the small charts in Excel cells.
+2. **`lib/chart-math.ts` has the numbers behind it:** round steps for an axis, dates, curves and trend lines. `lib/number-format.ts` writes numbers as the format in the file says, for cells and charts.
+3. **Each tool puts the result on its page.** PowerPoint to PDF adds the parts to the slide like shapes. Word and Excel to PDF put them into the hidden frame as an SVG (`data-office-chart`), and `lib/page-reader.ts` hands its paths to the writer as they are.
+
+**Rules that aren't obvious:**
+
+- The numbers come from the copy that the chart keeps. Files from other programs often have none, and then an Excel chart reads the cells.
+- An axis starts at zero, unless all values are close to each other: less than a sixth of the largest apart.
+- Labels that don't fit next to each other are first broken into rows. If a word is still too wide, some of the short ones are left out, and long ones are turned.
+- A chart that can't be drawn counts as left out, and the result page says so: surfaces, the new kinds of Office 2016 (maps, waterfalls and so on), and anything that fails. PowerPoint and Word store a picture of the new kinds, and that's used when it's there.
+- Numbers from a file are limited before they're used, because one wrong step on an axis could keep the browser busy forever. Very long paths are split, because PDF readers get slow with them.
+
+**In the Bangla build,** words that Office adds to a chart, such as "Chart Title" and "Thousands", stay English. They belong to the document. They're in `bangla/same.json`.
+
 ## Browser or server?
 
 The brief describes sending every file to a server. It also says to use that design only where appropriate, so work is split:

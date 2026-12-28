@@ -1,9 +1,10 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import type { Bookmark } from "@/lib/bookmarks";
 import type { LinkItem } from "@/lib/editor";
-import { FILL, openExcel, rangesOf, shown, visible, type Cell, type Excel, type Run, type Sheet } from "@/lib/excel";
+import { openExcel, rangesOf, visible, type Cell, type Excel, type Run, type Sheet } from "@/lib/excel";
 import { familyFor, isIn, type Font, type Line, type Look, type Range } from "@/lib/excel-looks";
 import { addressOf } from "@/lib/links";
+import { FILL, shown } from "@/lib/number-format";
 import { replaced } from "@/lib/office-fonts";
 import { readPage, type Mark, type Reading } from "@/lib/page-reader";
 import { loadStyle, widthOf, wrap, type Style } from "@/lib/type";

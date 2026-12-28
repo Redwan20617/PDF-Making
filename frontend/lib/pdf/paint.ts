@@ -8,6 +8,9 @@ import { openTypesetter } from "./typeset";
 /** Which part of a reading goes where. Heights are those of the reading, the rest are points. */
 type Part = { from: number; to: number; /** Where its left edge and `from` go, from the top left of the page. */ left: number; top: number; scale: number };
 
+/** The commands for a path. */
+export const path = (d: string) => d.replace(/([MLCZ])([^MLCZ]*)/g, (_, kind, at) => `${at} ${{ M: "m", L: "l", C: "c", Z: "h" }[kind as "M"]}\n`);
+
 /** Draws what was read from a web page on pages of a PDF. */
 export async function openPainter(doc: PDFDocument) {
   const type = await openTypesetter(doc);
@@ -47,6 +50,15 @@ export async function openPainter(doc: PDFDocument) {
     if (mark.kind === "picture") {
       if (!images.has(mark.key)) images.set(mark.key, embed(doc, mark.src, mark.source, Math.max(w, h)));
       return through(`q ${[w, 0, 0, h, left, low].map(n).join(" ")} cm ${nameFor(page, "XObject", (await images.get(mark.key)!).ref)} Do Q\n`);
+    }
+    if (mark.kind === "lines") {
+      const drawn = mark.parts.map(({ d, fill, line }) => {
+        const filled = fill && `${see(page, fill.alpha)}${rgb(fill.color).join(" ")} rg\n${path(d)}f`;
+        const lined = line && `${see(page, line.alpha)}${rgb(line.color).join(" ")} RG ${n(line.thick)} w ${Math.max(0, line.cap)} J ${line.dash.length ? `[${line.dash.map(n).join(" ")}] 0 d ` : ""}\n${path(d)}S`;
+        return [filled, lined].map((one) => (one ? `q ${one} Q\n` : "")).join("");
+      });
+      const by = (scale / mark.per).toFixed(5);
+      return `q ${by} 0 0 -${by} ${n(left)} ${n(low + h)} cm 1 j\n${drawn.join("")}Q\n`;
     }
     const color = rgb(mark.color).join(" ");
     const round = mark.kind !== "text" ? mark.round * scale : 0;

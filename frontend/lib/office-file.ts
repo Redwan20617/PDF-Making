@@ -1,5 +1,7 @@
 import { strFromU8, unzipSync, type Unzipped } from "fflate";
+import { familyOf } from "./page-reader";
 import { PdfError } from "./pdf/error";
+import { loadStyle } from "./type";
 import { attrs, kids } from "./word-xml";
 
 // Opens Word, Excel and PowerPoint files: each is a ZIP of XML files that point to each other.
@@ -42,6 +44,7 @@ export async function checkOffice(file: File, app: App) {
   );
 }
 
+export type Office = Awaited<ReturnType<typeof openOffice>>;
 export async function openOffice(file: File, app: App) {
   await checkOffice(file, app);
   const parts = unpack(new Uint8Array(await file.arrayBuffer()), app);
@@ -61,6 +64,15 @@ export async function openOffice(file: File, app: App) {
   };
   const partOf = (links: Links, kind: string) => [...links.values()].find((link) => link.kind === kind)?.target;
   const main = partOf(linksOf(""), "officeDocument") ?? { Word: "word/document.xml", Excel: "xl/workbook.xml", PowerPoint: "ppt/presentation.xml" }[app];
+
+  // Charts are laid out here, so their fonts have to be there first.
+  const charts = Object.keys(parts).filter((name) => /\/charts\/chart[^/]*\.xml$/i.test(name));
+  if (charts.length) {
+    const text = [...charts, ...Object.keys(parts).filter((name) => /\/theme\/[^/]*\.xml$/i.test(name))].map((name) => new TextDecoder().decode(parts[name])).join("");
+    const bangla = /[\u0980-\u09ff]/.test(text);
+    const families = new Set([...new Set([...text.matchAll(/latin typeface="([^"+]+)"/g)].map(([, name]) => name)), "Calibri", ...(bangla ? ["serif"] : [])].map(familyOf));
+    await Promise.all([...families].flatMap((family) => [false, true].flatMap((bold) => [false, true].map((italic) => loadStyle({ family, bold, italic }, bangla ? "aক" : "a")))));
+  }
 
   const pictures = new Map<string, string | undefined>();
   /** The address of a picture. Missing for kinds that browsers can't show, such as EMF drawings. */

@@ -1,3 +1,4 @@
+import { chartHtml, chartIn } from "./office-chart";
 import { damaged, openOffice, type Links } from "./office-file";
 import { asRoman } from "./page-reader";
 import { drawShape, themeOf } from "./word-shapes";
@@ -132,7 +133,8 @@ function line(side: Record<string, string> | undefined) {
 const thickness = (css: string) => parseFloat(css) || 0;
 
 export async function openWord(file: File): Promise<Word> {
-  const { xml, linksOf, partOf: partIn, main, links, pictureAt: pictureIn, title } = await openOffice(file, "Word");
+  const office = await openOffice(file, "Word");
+  const { xml, linksOf, partOf: partIn, main, links, pictureAt: pictureIn, title } = office;
   const body = kid(xml(main), "body");
   if (!body) throw damaged("Word");
   const partOf = (kind: string) => partIn(links, kind);
@@ -340,12 +342,15 @@ export async function openWord(file: File): Promise<Word> {
   }
   /** The same thing in a new and an old way: the new one, if it gives something. */
   const alternate = (one: Element, read: (part: Element) => string) => {
+    const before = { ...word.missing };
+    let lost = before;
     for (const part of [...kids(one, "Choice"), ...kids(one, "Fallback")]) {
-      const { pictures, charts } = word.missing;
+      word.missing = { ...before };
       const made = read(part);
       if (made) return made;
-      if (kid(one, "Fallback") !== part) word.missing = { pictures, charts };
+      lost = { pictures: Math.max(lost.pictures, word.missing.pictures), charts: Math.max(lost.charts, word.missing.charts) };
     }
+    word.missing = lost;
     return "";
   };
 
@@ -433,7 +438,10 @@ export async function openWord(file: File): Promise<Word> {
     const { place } = at;
     const shape = drawShape(one, theme, {
       picture: (id) => pictureAt(place, id),
-      chart: () => void word.missing.charts++,
+      chart(data, w, h) {
+        const chart = chartIn(office, place.links, data, w, h, { app: "Word", theme, fonts });
+        return chart ? chartHtml(chart, w, h) : (word.missing.charts++, "");
+      },
       text: (content, ink) => blocks(content, { ...place, in: "box", p: undefined, r: undefined, ink }),
     });
     if (!shape) return "";
@@ -555,7 +563,8 @@ export async function openWord(file: File): Promise<Word> {
         const started = k === 0;
         const id = started && at.id ? ` id="${at.id}"` : "";
         if (started && !row && rows.length > 1 && !out.endsWith(PAGE_BREAK)) return; // only the break is in it
-        out += `${started ? at.before : ""}<${tag}${id} class="p" data-left="${n(left)}" data-tabs="${tabs.join(",")}" style="${css};${paper(started ? (adds ? gap + before : Math.max(gap, before)) + rest - spare : 0)}${started ? "" : ";text-indent:0"}${drop ? ";float:left;padding-right:3pt" : ""}">${row || empty}</${tag}>`;
+        const holds = tag === "p" && /<(div|p|table)\b/.test(row) ? "div" : tag; // a `p` would end where a box in it starts
+        out += `${started ? at.before : ""}<${holds}${id} class="p" data-left="${n(left)}" data-tabs="${tabs.join(",")}" style="${css};${paper(started ? (adds ? gap + before : Math.max(gap, before)) + rest - spare : 0)}${started ? "" : ";text-indent:0"}${drop ? ";float:left;padding-right:3pt" : ""}">${row || empty}</${holds}>`;
       });
       gap = near(below) ? 0 : auto("after") ? 14 : tw(look.spacing?.after);
       rest = spare;

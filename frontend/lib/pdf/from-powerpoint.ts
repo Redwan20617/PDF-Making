@@ -10,15 +10,12 @@ import { savePdf, type WorkOptions } from "./document";
 import { n, rgb } from "./edit";
 import { fitTabs } from "./from-word";
 import { saveNavigation } from "./navigation";
-import { openPainter } from "./paint";
+import { openPainter, path } from "./paint";
 import { nameFor } from "./stamp";
 
 const POINT = 0.75; // in one CSS pixel
 const EDGE = 60; // free space around each text while the browser lays it out, for letters that stick out
 const RIGHT = Math.PI / 180;
-
-/** The commands for a path. */
-const path = (d: string) => d.replace(/([MLCZ])([^MLCZ]*)/g, (_, kind, at) => `${at} ${{ M: "m", L: "l", C: "c", Z: "h" }[kind as "M"]}\n`);
 
 /** Makes a PDF from a PowerPoint file (PPTX), with a page for each slide. Shapes stay sharp at any size, and text stays text. */
 export async function powerPointToPdf(file: File, name: string, work: WorkOptions = {}) {
@@ -110,9 +107,9 @@ export async function powerPointToPdf(file: File, name: string, work: WorkOption
   }
 
   /** Fills a path. */
-  async function paint(page: PDFPage, { d, fill: shade }: Part, fill: Fill, { w, h }: At) {
+  async function paint(page: PDFPage, { d, fill: shade, whole }: Part, fill: Fill, { w, h }: At) {
     const by = shade || 0;
-    if (fill.kind === "color") return `q ${painter.see(page, fill.alpha)}${rgb(lit(fill.color, by)).join(" ")} rg\n${path(d)}f* Q\n`;
+    if (fill.kind === "color") return `q ${painter.see(page, fill.alpha)}${rgb(lit(fill.color, by)).join(" ")} rg\n${path(d)}${whole ? "f" : "f*"} Q\n`;
     if (fill.kind === "gradient") {
       const { angle, scaled, middle, stops } = fill;
       const [cos, sin] = [Math.cos((angle ?? 0) * RIGHT), Math.sin((angle ?? 0) * RIGHT)];

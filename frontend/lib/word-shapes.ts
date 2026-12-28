@@ -5,9 +5,11 @@ import { attrs, kid, kids, safe, type Spot } from "./word-xml";
 export type Theme = { fonts: Record<string, { latin: string; cs: string }>; colors: Record<string, string> };
 export type Paint = { color: string; alpha: number };
 export type Shape = { html: string; w: number; h: number; /** Missing when it stands in the text like a letter. */ spot?: { x: Spot; y: Spot; wrap: "none" | "square" | "top"; behind: boolean; /** Space to the text: top, right, bottom, left. */ around: number[] } };
-export type Help = { picture: (id: string | undefined) => string | undefined; chart: () => void; /** The paragraphs in a box, with the color of text that has none. */ text: (content: Element, ink?: string) => string };
+export type Help = { picture: (id: string | undefined) => string | undefined; chart: (/** Its `graphicData`. */ data: Element | undefined, w: number, h: number) => string; /** The paragraphs in a box, with the color of text that has none. */ text: (content: Element, ink?: string) => string };
 
-export const emu = (value: string | undefined) => (parseFloat(value ?? "") || 0) / 12700;
+/** The number in an attribute. Damaged files have some that no color or place can be worked out from. */
+const sane = (value: string | undefined) => Math.max(-1e10, Math.min(1e10, parseFloat(value ?? "") || 0));
+export const emu = (value: string | undefined) => sane(value) / 12700;
 const n = (value: number) => String(Math.round(value * 100) / 100);
 export const within = (one: Element | undefined | null, name: string) => (one ? [...one.getElementsByTagNameNS("*", name)][0] : undefined) as Element | undefined;
 
@@ -16,7 +18,10 @@ export function themeOf(root: Element | undefined): Theme {
     const one = within(root, `${which}Font`);
     return { latin: attrs(kid(one, "latin")).typeface ?? "", cs: attrs(kid(one, "cs")).typeface || (attrs(kids(one, "font").find((font) => attrs(font).script === "Beng")).typeface ?? "") };
   };
-  const colors = Object.fromEntries([...(within(root, "clrScheme")?.children ?? [])].map((one) => [one.localName, attrs(one.firstElementChild).lastClr ?? attrs(one.firstElementChild).val]));
+  const colors = Object.fromEntries([...(within(root, "clrScheme")?.children ?? [])].flatMap((one) => {
+    const { lastClr, val = "" } = attrs(one.firstElementChild);
+    return /^[\da-f]{6}$/i.test(lastClr ?? val) ? [[one.localName, lastClr ?? val]] : []; // they go into the styles of a page
+  }));
   return { fonts: { major: font("major"), minor: font("minor") }, colors: { ...colors, tx1: colors.dk1, bg1: colors.lt1, tx2: colors.dk2, bg2: colors.lt2 } };
 }
 
@@ -52,7 +57,7 @@ export function colorOf(one: Element | undefined | null, theme: Theme): Paint | 
   const said = [...(one?.children ?? [])].find(({ localName }) => /Clr$/.test(localName));
   if (!said) return undefined;
   const { val = "", lastClr, r, g, b, hue, sat, lum } = attrs(said);
-  const share = (value: string | undefined) => (parseFloat(value ?? "") || 0) / 100000;
+  const share = (value: string | undefined) => sane(value) / 100000;
   let parts =
     said.localName === "scrgbClr" ? [r, g, b].map((part) => fromLight(share(part)))
     : said.localName === "hslClr" ? inHsl([0, 0, 0], () => [(share(hue) * 100000) / 60000, share(sat), share(lum)])
@@ -74,11 +79,22 @@ export function colorOf(one: Element | undefined | null, theme: Theme): Paint | 
   }
   return { color: hexOf(parts), alpha: clamp(alpha) };
 }
-function fillOf(one: Element | undefined | null, theme: Theme) {
+/** One color for a pattern. */
+export function patternOf(one: Element, theme: Theme): Paint | undefined {
+  const [front, back] = ["fgClr", "bgClr"].map((name) => colorOf(kid(one, name), theme));
+  // shortcut: a pattern is one color in between, draw its dots and lines when someone misses them
+  const dense = (parseInt(/^pct(\d+)/.exec(attrs(one).prst ?? "")?.[1] ?? "30") || 30) / 100;
+  return front && back && { color: hexOf(partsOf(front.color.slice(1)).map((part, i) => part * dense + partsOf(back.color.slice(1))[i] * (1 - dense))), alpha: back.alpha };
+}
+export function fillOf(one: Element | undefined | null, theme: Theme) {
   if (kid(one, "solidFill")) return colorOf(kid(one, "solidFill"), theme);
+  if (kid(one, "pattFill")) return patternOf(kid(one, "pattFill")!, theme);
   const steps = kids(kid(kid(one, "gradFill"), "gsLst"), "gs");
   return steps.length ? colorOf(steps[Math.floor((steps.length - 1) / 2)], theme) : undefined;
 }
+
+/** How long the parts of a dashed line are, in widths of the line. */
+export const DASHES: Record<string, number[]> = { dot: [1, 3], sysDot: [1, 1], dash: [4, 3], sysDash: [3, 1], lgDash: [8, 3], dashDot: [4, 3, 1, 3], sysDashDot: [3, 1, 1, 1], lgDashDot: [8, 3, 1, 3], lgDashDotDot: [8, 3, 1, 3, 1, 3], sysDashDotDot: [3, 1, 1, 1, 1, 1] };
 
 type Look = { w: number; h: number; shape?: Outline; fill?: Paint; ink?: Paint; thick: number; dash?: boolean; turn: number; flip: [boolean, boolean]; tips?: [boolean, boolean]; round?: number };
 /** Draws a shape. `inside` is the HTML of what's in it. */
@@ -128,11 +144,12 @@ export function modern(one: Element, w: number, h: number, theme: Theme, help: H
     const cut = attrs(kid(fill, "srcRect"));
     return src ? image(src, w, h, ["l", "t", "r", "b"].map((side) => (parseFloat(cut[side] ?? "0") || 0) / 100000), turn, flip) : "";
   }
+  if (one.localName === "graphicFrame") return help.chart(within(one, "graphicData"), w, h);
   if (one.localName === "wgp" || one.localName === "grpSp") {
     const [from, room] = [attrs(kid(frame, "chOff")), attrs(kid(frame, "chExt"))];
     const [across, down] = [w / (emu(room.cx) || w), h / (emu(room.cy) || h)];
     const inside = [...one.children].map((part) => {
-      const its = within(kid(part, "spPr") ?? kid(part, "grpSpPr"), "xfrm");
+      const its = kid(part, "xfrm") ?? within(kid(part, "spPr") ?? kid(part, "grpSpPr"), "xfrm");
       if (!its) return "";
       const [at, size] = [attrs(kid(its, "off")), attrs(kid(its, "ext"))];
       return `<div style="position:absolute;left:${n((emu(at.x) - emu(from.x)) * across)}pt;top:${n((emu(at.y) - emu(from.y)) * down)}pt">${modern(part, emu(size.cx) * across, emu(size.cy) * down, theme, help)}</div>`;
@@ -221,8 +238,7 @@ export function drawShape(one: Element, theme: Theme, help: Help): Shape | undef
     const [w, h] = [emu(cx), emu(cy)];
     const data = within(holder, "graphicData");
     if (!holder || !data || attrs(kid(holder, "docPr")).hidden === "1") return undefined;
-    if (/chart|diagram/i.test(attrs(data).uri ?? "")) return void help.chart();
-    const html = [...data.children].map((part) => modern(part, w, h, theme, help)).join("");
+    const html = /chart|diagram/i.test(attrs(data).uri ?? "") ? help.chart(data, w, h) : [...data.children].map((part) => modern(part, w, h, theme, help)).join("");
     if (!html) return undefined;
     if (holder.localName === "inline") return { html, w, h };
     const spot = (name: string): Spot => {

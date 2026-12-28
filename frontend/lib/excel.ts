@@ -1,4 +1,5 @@
-import { format, getFormatFromId } from "numfmt";
+import { getFormatFromId } from "numfmt";
+import { chartHtml, chartIn, drawSparkline, type Data } from "./office-chart";
 import { damaged, openOffice, type Links } from "./office-file";
 import { isSigns, signOf } from "./office-fonts";
 import { isIn, joined, openLooks, rulesIn, TABLE_PARTS, type Extra, type Font, type Look, type Range } from "./excel-looks";
@@ -77,29 +78,15 @@ const decoded = (text: string) => text.replace(/_x([0-9a-f]{4})_/gi, (_, code) =
 
 /** How this device writes a date. Some formats in Excel follow the settings of the computer that shows them. */
 const localDate = () => new Intl.DateTimeFormat(undefined, { year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(2003, 0, 2)).map(({ type, value }) => ({ day: "d".repeat(value.length), month: "m".repeat(value.length), year: "yyyy" })[type as "day"] ?? (/^[-/. ]+$/.test(value) ? value : "")).join("");
-const BANGLA = /\[\$[^\]]*-0?5[0-9a-f]{6}\]/i; // a format that asks for Bangla digits
-export const FILL = "\u0001"; // where a format puts as much space as there is
-const COLORS: Record<string, string> = { black: "#000000", white: "#ffffff", red: "#ff0000", green: "#00ff00", blue: "#0000ff", yellow: "#ffff00", magenta: "#ff00ff", cyan: "#00ffff" };
-/** A value as its cell shows it. */
-export function shown(value: number | string | boolean, code: string, epoch1904: boolean): { text: string; color?: string } {
-  if (typeof value === "boolean") return { text: value ? "TRUE" : "FALSE" };
-  if (code === "General" || (typeof value === "string" && !code.includes("@") && !code.includes(";"))) return { text: typeof value === "string" ? value : format("General", value) };
-  try {
-    const text = format(code, value, { epoch1904, fillChar: FILL, dateErrorNumber: false });
-    const color = COLORS[/^\s*\[(black|white|red|green|blue|yellow|magenta|cyan)\]/i.exec(code.split(";")[typeof value === "string" ? 3 : value < 0 ? 1 : value === 0 ? 2 : 0] ?? "")?.[1].toLowerCase() ?? ""];
-    return { text: BANGLA.test(code) ? text.replace(/\d/g, (digit) => String.fromCharCode(0x9e6 + Number(digit))) : text, color };
-  } catch {
-    return { text: String(value) };
-  }
-}
-
 const DIGIT: Record<Font["family"], number> = { calibri: 0.507, sans: 0.556, serif: 0.5, mono: 0.6 }; // how wide it is, in letter heights
 
+const plainIn = (value: Cell["value"]) => (typeof value === "object" ? value.map(({ text }) => text).join("") : value);
 /** Whether an empty cell shows anything. */
 export const visible = ({ fill, sides }: Look) => (!!fill && fill !== "#ffffff") || !!(sides.top ?? sides.right ?? sides.bottom ?? sides.left);
 
 export async function openExcel(file: File): Promise<Excel> {
-  const { xml, linksOf, partOf, main, links, pictureAt, title } = await openOffice(file, "Excel");
+  const office = await openOffice(file, "Excel");
+  const { xml, linksOf, partOf, main, links, pictureAt, title } = office;
   const book = xml(main);
   if (!kid(book, "sheets")) throw damaged("Excel");
   const theme = themeOf(xml(partOf(links, "theme")));
@@ -141,10 +128,34 @@ export async function openExcel(file: File): Promise<Excel> {
     const { name, id, state } = attrs(one);
     const link = links.get(id);
     if (!link || /hidden/i.test(state ?? "")) return [];
-    if (link.kind === "chartsheet") return void missing.charts++, [];
     const root = xml(link.target);
-    return root ? [readSheet(root, name, linksOf(link.target), (which) => own.find((said) => said.sheet === index && said.name === `_xlnm.${which}`)?.text)] : [];
+    if (!root) return [];
+    const sheet = readSheet(root, name, linksOf(link.target), (which) => own.find((said) => said.sheet === index && said.name === `_xlnm.${which}`)?.text);
+    if (link.kind !== "chartsheet") return [sheet];
+    // One chart that fills a page
+    const { page, drawings } = sheet;
+    if (attrs(kid(root, "pageSetup")).orientation !== "portrait" && page.width < page.height) [page.width, page.height] = [page.height, page.width];
+    const [w, h] = [page.width - page.left - page.right, page.height - page.top - page.bottom];
+    return [{ ...sheet, wide: () => w, high: h, drawings: drawings.map((one) => ({ ...one, from: { x: 0, y: 0 }, to: undefined, w, h })) }];
   });
+  /** What's in a range of cells of any sheet. */
+  function cellsAt(range: string): Data {
+    const [, quoted, plain] = /'((?:[^']|'')+)'!|([^!'(,]+)!/.exec(range) ?? [];
+    const sheet = sheets.find(({ name }) => name.toLowerCase() === (quoted?.replace(/''/g, "'") ?? plain)?.toLowerCase());
+    const ranges = rangesOf(range);
+    const code = (sheet && ranges[0] && sheet.look(ranges[0].top, ranges[0].left).format) || "General";
+    const tables = ranges.map(({ top, left, bottom, right }) =>
+      Array.from({ length: Math.max(0, Math.min(bottom, sheet?.end.row ?? 0) - top) }, (_, i) => Array.from({ length: Math.max(0, Math.min(right, sheet!.end.col) - left) }, (_, k) => {
+        const value = plainIn(sheet!.rows.get(top + i)?.cells[left + k]?.value);
+        return typeof value === "boolean" ? undefined : value;
+      })),
+    );
+    // Categories in groups have a column for each level, or a row if they lie next to each other.
+    const [table] = tables;
+    if (tables.length !== 1 || table.length < 2 || table[0].length < 2) return { cells: tables.flat(2), code, above: [] };
+    const levels = (table.length < table[0].length ? table : table[0].map((_, col) => table.map((row) => row[col]))).reverse();
+    return { cells: levels[0], code, above: levels.slice(1).map((level) => level.flatMap((text, at) => (text === undefined || text === "" ? [] : [{ at, text: String(text) }]))) };
+  }
   return { title, usual, sheets, names, fonts, epoch1904, missing };
 
   function readSheet(root: Element, name: string, links: Links, named: (which: string) => string | undefined): Sheet {
@@ -155,7 +166,7 @@ export async function openExcel(file: File): Promise<Excel> {
     const rows: Sheet["rows"] = new Map();
     const end = { row: 0, col: 0 };
     const reach = (row: number, col: number) => void ([end.row, end.col] = [Math.max(end.row, row + 1), Math.max(end.col, col + 1)]);
-        const goes: Sheet["links"] = []; // links from cells
+    const goes: Sheet["links"] = []; // links from cells
 
     let row = -1;
     for (const line of kid(root, "sheetData")?.children ?? []) {
@@ -205,10 +216,7 @@ export async function openExcel(file: File): Promise<Excel> {
       const [range] = rangesOf(ref ?? "");
       return range && style ? [{ range, parts: looks.tableStyle(style), heads: number(headerRowCount, 1), totals: number(totalsRowCount), first: isOn(showFirstColumn), last: isOn(showLastColumn), rowStripes: isOn(showRowStripes), colStripes: isOn(showColumnStripes) }] : [];
     });
-    const valueAt = (row: number, col: number) => {
-      const value = rows.get(row)?.cells[col]?.value;
-      return typeof value === "object" ? value.map(({ text }) => text).join("") : value;
-    };
+    const valueAt = (row: number, col: number) => plainIn(rows.get(row)?.cells[col]?.value);
     const { rules, left } = rulesIn(root, looks, rangesOf, valueAt, (ranges) =>
       ranges.flatMap((range) => {
         const values = [];
@@ -217,7 +225,6 @@ export async function openExcel(file: File): Promise<Excel> {
       }),
     );
     missing.rules += left;
-    missing.charts += root.getElementsByTagNameNS("*", "sparkline").length;
 
     function inTable(row: number, col: number): Extra | undefined {
       const table = tables.find(({ range }) => isIn(range, row, col));
@@ -262,7 +269,7 @@ export async function openExcel(file: File): Promise<Excel> {
     }
     for (const { range } of tables) reach(range.bottom - 1, range.right - 1);
 
-    const drawings = drawingsIn(partOf(links, "drawing"));
+    const drawings = [...drawingsIn(partOf(links, "drawing")), ...sparklinesIn(root, merged)];
     for (const { from, to } of drawings) if (from.row !== undefined) reach(to?.row ?? from.row, to?.col ?? from.col!);
     for (const one of kids(kid(root, "hyperlinks"), "hyperlink")) {
       const { ref, id, location } = attrs(one);
@@ -310,6 +317,23 @@ export async function openExcel(file: File): Promise<Excel> {
     };
   }
 
+  function chartAt(links: Links, data: Element | undefined, w: number, h: number) {
+    const chart = chartIn(office, links, data, w, h, { app: "Excel", theme, fonts, epoch1904, cells: cellsAt });
+    return chart ? chartHtml(chart, w, h) : (missing.charts++, "");
+  }
+  /** Small charts in cells. */
+  function sparklinesIn(root: Element, merged: Range[]): Drawing[] {
+    const known = new Map<Element, Data["cells"][]>(); // the values of each group
+    return [...root.getElementsByTagNameNS("*", "sparkline")].flatMap((one) => {
+      const [range] = rangesOf(kid(one, "sqref")?.textContent ?? "");
+      const from = kid(one, "f")?.textContent;
+      if (!range || !from) return [];
+      const group = one.parentElement!.parentElement!;
+      const { bottom, right } = merged.find(({ top, left }) => top === range.top && left === range.left) ?? range;
+      const all = () => known.get(group) ?? known.set(group, kids(one.parentElement!, "sparkline").map((other) => cellsAt(kid(other, "f")?.textContent ?? "").cells)).get(group)!;
+      return [{ from: { row: range.top, col: range.left, x: 0, y: 0 }, to: { row: bottom, col: right, x: 0, y: 0 }, w: 0, h: 0, html: (w, h) => chartHtml(drawSparkline(group, cellsAt(from).cells, all, w, h, looks.colorOf), w, h) }];
+    });
+  }
   /** The pictures and shapes that lie on a sheet. */
   function drawingsIn(path: string | undefined): Drawing[] {
     const links = path ? linksOf(path) : undefined;
@@ -323,13 +347,12 @@ export async function openExcel(file: File): Promise<Excel> {
       };
       const [at, size] = [attrs(kid(anchor, "pos")), attrs(kid(anchor, "ext"))];
       const inside = [...anchor.children, ...(kid(kid(anchor, "AlternateContent"), "Choice")?.children ?? [])];
-      if (inside.some((one) => one.localName === "graphicFrame")) missing.charts++;
-      return inside.filter((one) => /^(pic|sp|cxnSp|grpSp)$/.test(one.localName) && attrs(within(one, "cNvPr")).hidden !== "1").map((one) => ({
+      return inside.filter((one) => /^(pic|sp|cxnSp|grpSp|graphicFrame)$/.test(one.localName) && attrs(within(one, "cNvPr")).hidden !== "1").map((one) => ({
         from: place("from") ?? { x: point(at.x), y: point(at.y) },
         to: place("to"),
         w: point(size.cx),
         h: point(size.cy),
-        html: (w, h) => modern(one, w, h, theme, { picture: (id) => pictureAt(links!, id) ?? void missing.pictures++, chart: () => void missing.charts++, text: words }),
+        html: (w, h) => modern(one, w, h, theme, { picture: (id) => pictureAt(links!, id) ?? void missing.pictures++, chart: (data, w, h) => chartAt(links!, data, w, h), text: words }),
       }));
     });
   }

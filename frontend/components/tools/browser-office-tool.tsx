@@ -119,7 +119,7 @@ function Notes({ app, failed, fonts, pictures, charts, empty, rules, hidden, cha
       {split && <p>Some columns didn&apos;t fit on the page, so they&apos;re on pages of their own. To keep all columns together, go back and choose “Shrink to fit all columns on the page”.</p>}
       {old.length > 0 && <p>Bangla text in {old.join(", ")} will show the wrong letters. That&apos;s an old kind of font that this tool doesn&apos;t have. Convert the text to Unicode first, or save the file as PDF in {app}.</p>}
       {other.length > 0 && <p>This tool doesn&apos;t have {other.join(", ")}, so it used similar fonts. {app === "PowerPoint" ? "Check that lines still break where you want them." : "Check that lines and pages still break where you want them."}</p>}
-      {charts > 0 && <p>This tool can&apos;t draw charts and SmartArt, so they aren&apos;t in the PDF. Left out: {charts}. In {app}, copy each one, paste it as a picture, and convert the file again.</p>}
+      {charts > 0 && <p>This tool can&apos;t draw some kinds of charts and SmartArt, so they aren&apos;t in the PDF. Left out: {charts}. In {app}, copy each one, paste it as a picture, and convert the file again.</p>}
       {pictures > 0 && app === "Excel" && <p>Some pictures couldn&apos;t be drawn, so they aren&apos;t in the PDF: {pictures}. This happens with pictures in headers or inside a cell, and with EMF, WMF and TIFF pictures.</p>}
       {pictures > 0 && app !== "Excel" && <p>Browsers can&apos;t show some kinds of pictures, such as EMF, WMF and TIFF, so they aren&apos;t in the PDF. Left out: {pictures}.</p>}
       {empty > 0 && <p>Some formulas have no result stored in the file, so their cells are empty in the PDF: {empty}. Open the file in Excel, save it, and convert it again.</p>}

@@ -6,9 +6,12 @@ import { addFonts, ascentOf, cssFamily, cssFont, loadStyle, type Style } from ".
 // The browser lays a web page out, and this reads where everything went. Measures are CSS pixels from the top left of the page.
 type Rect = { x: number; y: number; w: number; h: number };
 type Paint = { /** Letters behind "#". */ color: string; /** How see-through it is, from 0 to 1. */ alpha: number };
+/** A path of M, L, C and Z, from the top left of its drawing. */
+type Lines = { d: string; fill?: Paint; line?: Paint & { thick: number; dash: number[]; cap: number } };
 export type Mark = Rect & { /** What cuts it off, such as a box that hides what doesn't fit. */ clip?: Rect } & (
     | (Paint & { kind: "box"; round: number })
     | (Paint & { kind: "stroke"; thick: number; dash: number; round: number })
+    | { kind: "lines"; alpha: number; /** Points of its paths in one CSS pixel. */ per: number; parts: Lines[] }
     | { kind: "picture"; alpha: number; source: CanvasImageSource & { width: number; height: number }; src: string; key: string }
     | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean | "unjoined"; /** Degrees to the left, around the start of the text. */ turn?: number })
   );
@@ -38,7 +41,7 @@ const FAMILY: [RegExp, Family][] = [
   [/arial|helvet|sans|verdana|tahoma|trebuchet|roboto|inter|system|ui|arimo|gothic|open|lato|poppins|montserrat|siyam|solaiman|kalpurush|nikosh|siliguri|vrinda/, "sans"],
   [/times|serif|georgia|cambria|garamond|palatino|book|roman|tinos|sutonny/, "serif"],
 ];
-function familyOf(names: string): Family {
+export function familyOf(names: string): Family {
   for (const name of names.toLowerCase().split(",")) for (const [known, family] of FAMILY) if (known.test(name)) return family;
   return "serif"; // what browsers use when a page doesn't say
 }
@@ -263,6 +266,8 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     const layer = placed || look.float !== "none" ? newLayer() : into;
     const before = whole.length;
     const box = await draw(one, look, around, layer, layer !== into);
+    const turn = Number((one as HTMLElement).dataset?.officeTurn);
+    if (turn && placed) for (const mark of layer.front) if (mark.kind === "text") turned(mark, box, turn);
     if (placed) into.placed.push({ z: parseInt(look.zIndex) || 0, marks: inOrder(layer) });
     else if (layer !== into) into.floats = into.floats.concat(inOrder(layer));
     if (look.display === "block" && Number(look.orphans) > 1 && /^(p|li|h\d)$/.test(one.localName)) {
@@ -358,6 +363,11 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
 
     if (starts) layer.own = layer.back.length;
 
+    if (tag === "svg" && one.hasAttribute("data-office-chart")) {
+      add({ kind: "lines", ...box, alpha, per: (one as SVGSVGElement).viewBox.baseVal.width / box.w || 1, parts: [...one.children].map(linesIn) }, layer.front);
+      whole.push({ top: box.y, bottom: box.y + box.h, soft: false });
+      return box;
+    }
     if (tag === "img" || tag === "svg" || tag === "canvas") {
       const image = tag === "svg" ? await drawing(one as SVGSVGElement) : (one as HTMLImageElement);
       if (image?.naturalWidth && shown) {
@@ -574,6 +584,22 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
   const behind = [page.documentElement, page.body].map((one) => view.getComputedStyle(one)).map((look) => [paint(look.backgroundColor), middleColor(look.backgroundImage)].find((one) => one && one.alpha > 0)).find(Boolean);
   const height = marks.reduce((most, { y, h, clip }) => Math.max(most, clip ? Math.min(y + h, clip.y + clip.h) : y + h), 0);
   return { marks, links, headings, places, whole, breaks, heads, height, background: behind?.color };
+}
+
+/** What a path in a chart looks like. */
+function linesIn(one: Element): Lines {
+  const said = (name: string) => one.getAttribute(name) ?? "";
+  const numbers = (name: string) => said(name).split(" ").map(Number).filter(Number.isFinite);
+  const inked = (name: string) => (said(name) && said(name) !== "none" ? { color: paint(said(name)).color, alpha: Number(said(`${name}-opacity`) || 1) || 0 } : undefined);
+  const line = inked("stroke");
+  return { d: said("d").replace(/[^MLCZ\d.\s-]/g, ""), fill: inked("fill"), line: line && { ...line, thick: numbers("stroke-width")[0] ?? 1, dash: numbers("stroke-dasharray").filter((_, i) => said("stroke-dasharray") && i < 12), cap: ["butt", "round", "square"].indexOf(said("stroke-linecap")) } };
+}
+/** Turns a text around the middle of its box. `turn` is in degrees, clockwise. */
+function turned(mark: Mark & { kind: "text" }, box: Rect, turn: number) {
+  const [cos, sin] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
+  const [cx, cy] = [box.x + box.w / 2, box.y + box.h / 2];
+  const [dx, dy] = [mark.x - cx, mark.base - cy];
+  Object.assign(mark, { x: cx + dx * cos - dy * sin, base: cy + dx * sin + dy * cos, y: cy - 1, h: 2, turn: -turn });
 }
 
 const inside = (one: Rect, all: Rect) => one.x >= all.x - 0.5 && one.y >= all.y - 0.5 && one.x + one.w <= all.x + all.w + 0.5 && one.y + one.h <= all.y + all.h + 0.5;

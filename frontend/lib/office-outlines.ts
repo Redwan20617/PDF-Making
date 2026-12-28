@@ -2,7 +2,7 @@ import { attrs, kids } from "./word-xml";
 
 // The outlines of the shapes in Office files, by the names and measures of the file format (ECMA-376, part 1, 20.1.10.56).
 /** One of the areas or lines of a shape, as an SVG path of M, L, C and Z. */
-export type Part = { d: string; /** How much lighter (up to 1) or darker (down to -1) it is than the shape. */ fill?: number | false; line?: false };
+export type Part = { d: string; /** Parts of it that lie on each other don't make holes. */ whole?: true; /** How much lighter (up to 1) or darker (down to -1) it is than the shape. */ fill?: number | false; line?: false };
 export type Outline = { parts: Part[]; /** Where text goes: left, top, right, bottom. Everywhere when missing. */ text?: number[] };
 
 const n = (value: number) => String(Math.round(value * 100) / 100);

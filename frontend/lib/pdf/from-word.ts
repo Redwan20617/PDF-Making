@@ -221,6 +221,7 @@ export async function wordToPdf(file: File, name: string, work: WorkOptions = {}
         sheet.notes.push(...notes);
         sheet.y += Math.max(...made.pieces.map(({ from, to, head }) => Math.min(end, startAt(to)) - from + (head ? head.bottom - head.top : 0))); // with the space under it
         from = made.to;
+        if (from < end - 0.5 && startAt(from) >= from && !(blocks[block]?.top < end - 0.5)) from = end; // only the space after the last text is left
       }
       if (from < end - 0.5) {
         sheet = startSheet(index, false);
