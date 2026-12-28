@@ -89,6 +89,8 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 | `lib/editing-state.ts` | Steps, undo and redo, without any interface |
 | `lib/type.ts` | Places letters. The screen and the file both use it, so they agree |
 | `lib/pdf/read-page.ts` | Finds the lines on a page, with the font, size, color and place of each letter |
+| `lib/pdf/paragraphs.ts` | Joins lines into paragraphs, with their alignment and line spacing |
+| `lib/pdf/page-pictures.ts` | Finds the pictures on a page, and moves, resizes, replaces or removes them |
 | `lib/pdf/bangla.ts` | Puts Bangla letters in spoken order, and notices when a PDF holds the wrong ones |
 | `lib/pdf/content.ts` | Finds and removes text commands in a page's contents |
 | `lib/pdf/typeset.ts` | Writes our own fonts into a PDF, with only the letters used |
@@ -103,6 +105,20 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 4. The new line uses the PDF's own font, with the letters it has anywhere in the file. What wasn't changed keeps its exact spacing. If a letter is missing, or Bangla changes in the middle of a word, the whole line switches to our nearest font and the editor says so. Bangla words are also stored as plain text next to their shapes ("ActualText"), so that other apps can search them.
 
 Two libraries read the same page here: PDF.js says how it looks, and our own code changes the commands. If they don't agree on the number and the letters of the commands, no line is offered.
+
+Lines that belong together open as one paragraph. While it's typed in, `lib/type.ts` breaks the rows again. Rows that weren't changed keep their exact spacing.
+
+### How pictures that are in the PDF are changed
+
+- `page-pictures.ts` follows the drawing commands and numbers the pictures in the order they're drawn. The number is what a change refers to, because a picture has no other name that's its own.
+- A moved or resized picture stays where it is in the commands, with one more matrix around the block that paints only that picture. So what's in front of it and behind it stays the same.
+- A deleted picture's block goes, but not the marks around it, which describe the page to screen readers. Names that no command uses anymore leave the page's list, and data that nothing uses leaves the file.
+- The page on the screen is drawn from the same changed commands that are saved. While something is dragged, a copy of that part of the page follows the pointer.
+
+### What's selected
+
+- Something of the PDF that was only chosen is in `pending`, and isn't part of the document until it changes. So choosing never makes a step or marks the file as changed.
+- `selected` is set when exactly one thing is chosen, and `group` when there are more, always on one page. Redact, Links and the form tools know only `selected`: the page view offers groups only where it's given `several`.
 
 `harfbuzzjs` can't go through Next.js's bundler, so the browser loads it from `/harfbuzz/` when it's first needed.
 

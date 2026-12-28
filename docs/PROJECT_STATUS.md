@@ -14,7 +14,22 @@ Last updated: 28 December 2026
 
 71 of 80 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: Bijoy to Unicode
+## Latest: whole paragraphs, pictures and several things at once in the PDF Editor
+
+The PDF Editor changed one line at a time and couldn't touch pictures that were in the PDF already. Its tool "Edit text" is now "Edit PDF".
+
+- **Whole paragraphs.** Click one and type. The words go on to the next row and keep their font, size, color and alignment, justified text included. Alignment and line spacing can be set, and a handle makes the paragraph wider or narrower.
+- **Pictures that are in the PDF.** Move, resize, replace, copy or delete them. A moved picture stays in front of and behind the same things as before. The data of a deleted or replaced picture leaves the file too, unless another page uses it.
+- **Several things at once.** Hold Shift and click, or drag a box around them. On a phone, "Select several" does the same. Then move, line up, copy or delete them together. That works for the PDF's own words and pictures and for what was added, and it's one step to undo.
+- **Files created:** `frontend/lib/pdf/paragraphs.ts`, `frontend/lib/pdf/page-pictures.ts`.
+- **Files changed, mainly:** `frontend/lib/editor.ts`, `editing-state.ts`, `type.ts` and `live-tools.ts`, `frontend/lib/pdf/edit.ts`, `editing.ts`, `read-page.ts` and `content.ts`, `frontend/components/tools/editor/`, `frontend/bangla/`.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** new tests for typing in paragraphs, for finding and changing pictures, and for groups, at phone and computer sizes. The whole version for the live site: 460 passed, 4 skipped on purpose. The version with our server: 428 passed, 48 skipped, because they are for the browser version or only for one screen size.
+- **Also checked:** in 118 sample PDFs, the longest texts of the first page were moved there and back and saved. 116 pages look the same as before. On the other two, words that were hidden under something came to the front. 150 pictures from the sample PDFs, each left alone, deleted, moved, made smaller, replaced and copied: left alone, the page is the same to the pixel, and nothing outside the picture's own box ever changed. 16,000 random steps of choosing, moving, deleting and undoing lost or doubled nothing. Finger gestures were tried with a phone's touch events in Chrome.
+- **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
+- **Known limits:** see "Known limits" below. The main one: a paragraph that grows can cover what's under it, because the rest of the page doesn't move.
+
+## Before that: Bijoy to Unicode
 
 A new tool, and the first that isn't in the brief's list. Many offices, schools and courts in Bangladesh have Word files typed with Bijoy, in a font such as SutonnyMJ. Without that font, such text looks like "evsjv‡`k". The tool turns it into normal Bangla, in the browser, with no upload.
 
@@ -31,7 +46,7 @@ A new tool, and the first that isn't in the brief's list. Many offices, schools 
 - **On the live site since 28 December 2026.** There, all 168 addresses in the sitemap open, the letter came out right on the English and the Bangla page at phone size, and all tests for the browser version were run: 446 passed, 4 skipped on purpose.
 - **Known limits:** only fonts of the Bijoy family. Old Excel, PowerPoint and TXT files have to be pasted as text. Pasted English turns into Bangla letters too.
 
-## Before that: long PDFs to Word, and Unlock PDF without the owner's password
+## Earlier: long PDFs to Word, and Unlock PDF without the owner's password
 
 Two problems that were reported from the live site.
 
@@ -408,7 +423,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 ## Phase 3, part 3: PDF Editor and Annotate PDF
 
 - **PDF Editor:** a full-window workspace with page thumbnails, zoom, search, undo and redo. Add text, JPG and PNG images, shapes, drawings, highlights and notes. Move, resize, restyle, copy and delete them.
-- **Change words that are already in the PDF.** This is its own mode, "Edit text", apart from adding text on top. A changed line keeps its font, size, color and place, and nothing else on the page moves. The old words are taken out of the page, not covered.
+- **Change words and pictures that are already in the PDF.** This is its own mode, "Edit PDF", apart from adding things on top. Changed words keep their font, size, color and place, and nothing else on the page moves. The old words are taken out of the page, not covered.
 - **Honest about what can't be changed:** scans, old Bijoy fonts and files that hold wrong letters are refused with a reason. If the PDF's font lacks a letter, the line switches to a similar font and the editor says so.
 - **Bangla:** new text has the right conjuncts, brings its own font along, and can be searched and copied.
 - **Annotate PDF:** highlight, underline, strike out, draw, shapes, arrows, notes, and a comment on any of them. They're saved as standard PDF comments, and the page's own contents stay untouched.
@@ -609,10 +624,12 @@ Checked separately, on a cloud machine:
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
 - In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. For PowerPoint, OCR PDF first and then PDF to PowerPoint works, with more to repair.
 - PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there, and Bijoy to Unicode can change the Word file afterwards. None of this was tried with a real Bijoy document, because we have none.
-- **The editor changes one line at a time.** Text doesn't flow on to the next line, and the lines below don't move.
+- **In the editor, a paragraph that grows can cover what's under it.** The rest of the page doesn't move. A row in the middle of a paragraph that starts with something like "1." splits it in two, and Arabic and Hebrew stay line by line.
+- **Changed words are drawn on top of the page.** Words that were partly or fully hidden under something else become visible when they're changed.
+- **Only real pictures can be chosen in the editor.** Logos and borders that are drawn with lines can't. Pictures inside an embedded drawing move only as a whole, and a few pictures sit in a tight frame that cuts them off when they're moved out of it.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.
 - Emoji and letters of scripts such as Hindi and Chinese are added as small pictures, which can't be searched. Rows with Arabic become one picture.
-- The editor can't turn things by any angle, select several at once, or change comments that are already in a file.
+- The editor can't turn things by any angle, or change comments that are already in a file.
 - **Finding blanks isn't perfect.** It works by shape, so unusual layouts, very faint scans and pages photographed at an angle can give wrong or missing fields. In a scan, blanks get plain names such as "Text 1", because its words can't be read until OCR (Phase 4).
 - Totals and other scripts in a form don't run in our tools. Those fields are marked, so that people can fill them in themselves.
 - Forms made only for Adobe's apps (XFA) can't be opened. The tool says so.
