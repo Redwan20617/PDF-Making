@@ -65,6 +65,15 @@ test("a tool that can't load its other half doesn't blame the file", async ({ pa
   await expect(page.getByText("A part of this tool couldn't be loaded.")).toBeVisible();
 });
 
+for (const part of ["fonts/", "harfbuzz.wasm", "harfbuzz-subset.wasm"])
+  test(`nor does one that can't load ${part}`, async ({ page }) => {
+    await page.goto("/tools/html-to-pdf");
+    await choose(page, { name: "a.html", mimeType: "text/html", buffer: Buffer.from("<p>Hello</p>") });
+    await page.route(`**/*${part}*`, (route) => route.fulfill({ status: 503 })); // a server that's busy for a moment
+    await act(page, "Make PDF");
+    await expect(page.getByText("A part of this tool couldn't be loaded.")).toBeVisible();
+  });
+
 const WITHOUT = `for (const [from, names] of [[Map.prototype, ["getOrInsert", "getOrInsertComputed"]], [WeakMap.prototype, ["getOrInsert", "getOrInsertComputed"]], [Math, ["sumPrecise"]],
   [Uint8Array.prototype, ["toHex", "toBase64", "setFromBase64"]], [Uint8Array, ["fromHex", "fromBase64"]], [Promise, ["try"]], [URL, ["parse"]],
   [Set.prototype, ["union", "intersection", "difference", "isSubsetOf", "isSupersetOf", "isDisjointFrom"]], [Iterator.prototype, ["map", "filter", "some", "toArray"]], [globalThis, ["Iterator"]]]) for (const name of names) delete from[name];`;
