@@ -975,6 +975,23 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["merge-pdf", "compress-pdf", "protect-pdf"],
   },
+  "excel-to-pdf": {
+    formats: "XLSX, XLSM",
+    limit: `Up to 20 files, ${formatBytes(LIMITS.webBytes)} each and ${total} in total`,
+    title: "Convert Excel to PDF, with all columns on the page, without uploading it",
+    privacy,
+    steps: ["Drop your Excel files on the page or choose them from your device.", "For wide sheets, choose whether to keep the page setup in the file or to shrink the sheet so all columns fit.", "Select Convert, look at the pages, then download the PDF. Several PDFs come together as a ZIP."],
+    faqs: [
+      UPLOADED,
+      { q: "Why are some columns on a separate page?", a: "The sheet is wider than the paper, so it breaks as it would in print. Choose Shrink to fit all columns on the page to keep them together." },
+      { q: "Which sheets are converted?", a: "All of them except hidden ones, one after another in the same PDF. If the file has a print area, only that area is included." },
+      { q: "Will the PDF look the same as in Excel?", a: "Close, but not always exactly. Numbers, dates, colors, lines, joined cells, table styles, pictures, headers, footers and repeated rows are kept. The letters use similar fonts of our own. Charts, SmartArt and colors that follow a formula are left out, and the tool tells you when that happens. If it has to match exactly, choose “Save as” and “PDF” in Excel." },
+      { q: "Does it work with Bangla?", a: "Yes. Bangla letters and conjuncts come out right, and the words in the PDF can be searched and copied. Text in an old font such as Bijoy isn't stored as Bangla letters, so it doesn't work." },
+      { q: "Can I convert an old XLS file?", a: "Not directly. Open it in Excel or Google Sheets, save it as XLSX, and convert the new file." },
+      FREE,
+    ],
+    related: ["merge-pdf", "extract-pdf-pages", "compress-pdf"],
+  },
   "html-to-pdf": {
     formats: "HTML, MHTML",
     limit: formatBytes(LIMITS.webBytes),

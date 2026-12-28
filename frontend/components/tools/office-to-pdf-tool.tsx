@@ -1,11 +1,11 @@
 "use client";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Select } from "@/components/ui/field";
 import { formatBytes, plural } from "@/lib/format";
 import { SERVER } from "@/lib/limits";
 import { isBijoy, officeToPdf, type OfficeTool } from "@/lib/office";
 import { PdfError } from "@/lib/pdf/error";
+import { WideSheets } from "./browser-office-tool";
 import { convertEach, NotConverted, type Failed } from "./convert-each";
 import { FileList, useFileList, type Kind } from "./file-list";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
@@ -67,12 +67,7 @@ export function OfficeToPdfTool({ tool }: { tool: OfficeTool }) {
 
   const content = (
     <FileList list={list} describe={({ type }) => type}>
-      {tool === "excel-to-pdf" && (
-        <Select label="Wide sheets" hint={fit ? "Small text can be hard to read on very wide sheets." : "Columns that don't fit go on extra pages, as when you print."} value={String(fit)} onChange={(event) => setFit(event.target.value === "true")}>
-          <option value="false">Keep the page setup in the file</option>
-          <option value="true">Shrink to fit all columns on the page</option>
-        </Select>
-      )}
+      {tool === "excel-to-pdf" && <WideSheets fit={fit} onChange={setFit} />}
       {view}
       <ActionBar>
         <p className="text-sm text-muted sm:self-center">Uploads {items.length === 1 ? "your file" : "your files"} to our server, then deletes {items.length === 1 ? "it" : "them"}.</p>

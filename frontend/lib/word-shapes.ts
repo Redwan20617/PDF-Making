@@ -1,14 +1,14 @@
 import { attrs, kid, kids, safe, type Spot } from "./word-xml";
 
-// Pictures, boxes, lines and turned words in Word files, as HTML. Lengths are points.
+// Pictures, boxes, lines and turned words in Word and Excel files, as HTML. Lengths are points.
 export type Theme = { fonts: Record<string, { latin: string; cs: string }>; colors: Record<string, string> };
 type Paint = { color: string; alpha: number };
 export type Shape = { html: string; w: number; h: number; /** Missing when it stands in the text like a letter. */ spot?: { x: Spot; y: Spot; wrap: "none" | "square" | "top"; behind: boolean; /** Space to the text: top, right, bottom, left. */ around: number[] } };
-type Help = { picture: (id: string | undefined) => string | undefined; chart: () => void; /** The paragraphs in a box, with the color of text that has none. */ text: (content: Element, ink?: string) => string };
+export type Help = { picture: (id: string | undefined) => string | undefined; chart: () => void; /** The paragraphs in a box, with the color of text that has none. */ text: (content: Element, ink?: string) => string };
 
 const emu = (value: string | undefined) => (parseFloat(value ?? "") || 0) / 12700;
 const n = (value: number) => String(Math.round(value * 100) / 100);
-const within = (one: Element | undefined | null, name: string) => (one ? [...one.getElementsByTagNameNS("*", name)][0] : undefined) as Element | undefined;
+export const within = (one: Element | undefined | null, name: string) => (one ? [...one.getElementsByTagNameNS("*", name)][0] : undefined) as Element | undefined;
 
 export function themeOf(root: Element | undefined): Theme {
   const font = (which: string) => {
@@ -20,7 +20,7 @@ export function themeOf(root: Element | undefined): Theme {
 }
 
 /** The color in an element such as `solidFill`. */
-function colorOf(one: Element | undefined | null, theme: Theme): Paint | undefined {
+export function colorOf(one: Element | undefined | null, theme: Theme): Paint | undefined {
   const said = [...(one?.children ?? [])].find(({ localName }) => /Clr$/.test(localName));
   if (!said) return undefined;
   const { val = "", lastClr } = attrs(said);
@@ -99,8 +99,8 @@ function draw({ w, h, kind, own, fill, ink, thick, dash, turn, flip, tips, round
   return `<div style="position:relative;box-sizing:border-box;width:${n(w)}pt;height:${n(h)}pt;${box}">${picture}${inside}</div>`;
 }
 /** Text in a box, at the top, in the middle or at the bottom of it. */
-const words = (html: string, pads: number[], at: string | undefined) =>
-  html && `<div style="position:relative;box-sizing:border-box;width:100%;height:100%;padding:${pads.map((pad) => `${n(pad)}pt`).join(" ")};display:flex;flex-direction:column;justify-content:${{ ctr: "center", middle: "center", b: "flex-end", bottom: "flex-end" }[at ?? ""] ?? "flex-start"}"><div>${html}</div></div>`;
+const words = (html: string, pads: number[], at: string | undefined, middle = false) =>
+  html && `<div style="position:relative;box-sizing:border-box;width:100%;height:100%;padding:${pads.map((pad) => `${n(pad)}pt`).join(" ")};display:flex;flex-direction:column;justify-content:${{ ctr: "center", middle: "center", b: "flex-end", bottom: "flex-end" }[at ?? ""] ?? "flex-start"}"><div${middle ? ' style="align-self:center"' : ""}>${html}</div></div>`;
 
 /** A picture, cut and turned as Word shows it. */
 function image(src: string, w: number, h: number, cut: number[] = [0, 0, 0, 0], turn = 0, flip = [false, false]) {
@@ -115,8 +115,8 @@ function image(src: string, w: number, h: number, cut: number[] = [0, 0, 0, 0], 
   return cut.some(Boolean) ? `<div style="width:${n(w)}pt;height:${n(h)}pt;overflow:hidden">${picture}</div>` : picture;
 }
 
-/** What's in a drawing of Word 2007 and later: one thing, or a group of them. */
-function modern(one: Element, w: number, h: number, theme: Theme, help: Help): string {
+/** What's in a drawing since Office 2007: one thing, or a group of them. */
+export function modern(one: Element, w: number, h: number, theme: Theme, help: Help): string {
   const [said, frame] = [kid(one, "spPr") ?? kid(one, "grpSpPr"), within(kid(one, "spPr") ?? kid(one, "grpSpPr"), "xfrm")];
   const { rot, flipH, flipV } = attrs(frame);
   const [turn, flip] = [(parseFloat(rot ?? "0") || 0) / 60000, [flipH === "1", flipV === "1"] as [boolean, boolean]];
@@ -137,17 +137,18 @@ function modern(one: Element, w: number, h: number, theme: Theme, help: Help): s
     });
     return inside.some(Boolean) ? `<div style="position:relative;width:${n(w)}pt;height:${n(h)}pt">${inside.join("")}</div>` : "";
   }
-  if (one.localName !== "wsp") return "";
+  if (!/^(wsp|sp|cxnSp)$/.test(one.localName)) return "";
   const [style, border] = [kid(one, "style"), kid(said, "ln")];
   const themed = (name: string) => (attrs(kid(style, name)).idx !== "0" ? colorOf(kid(style, name), theme) : undefined);
   const fill = kid(said, "noFill") ? undefined : (fillOf(said, theme) ?? themed("fillRef"));
   const ink = kid(border, "noFill") ? undefined : (fillOf(border, theme) ?? themed("lnRef"));
   const kind = attrs(kid(said, "prstGeom")).prst ?? "rect";
-  const about = attrs(kid(one, "bodyPr"));
+  const body = kid(one, "txBody"); // in Excel
+  const about = attrs(kid(body ?? one, "bodyPr"));
   const pad = (side: string, usual: number) => (about[side] === undefined ? usual : emu(about[side]));
-  const content = within(kid(one, "txbx"), "txbxContent");
+  const content = body ?? within(kid(one, "txbx"), "txbxContent");
   const letters = colorOf(kid(style, "fontRef"), theme)?.color;
-  const text = content ? words(help.text(content, letters), [pad("tIns", 3.6), pad("rIns", 7.2), pad("bIns", 3.6), pad("lIns", 7.2)], about.anchor) : "";
+  const text = content ? words(help.text(content, letters), [pad("tIns", 3.6), pad("rIns", 7.2), pad("bIns", 3.6), pad("lIns", 7.2)], about.anchor, about.anchorCtr === "1") : "";
   return draw({ w, h, kind, own: drawnBy(kid(said, "custGeom"), w, h), fill, ink, thick: emu(attrs(border).w) || 0.75, dash: /dash|dot/i.test(attrs(kid(border, "prstDash")).val ?? ""), turn, flip, tips: [!/^(|none)$/.test(attrs(kid(border, "headEnd")).type ?? ""), !/^(|none)$/.test(attrs(kid(border, "tailEnd")).type ?? "")], round: kind === "roundRect" ? Math.min(w, h) / 6 : 0 }, text);
 }
 

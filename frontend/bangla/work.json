@@ -479,9 +479,12 @@
  "Writing page {0} of {1}": "{1}টির মধ্যে পৃষ্ঠা {0} লেখা হচ্ছে",
  "This isn't a web page.": "এটি ওয়েব পাতা নয়।",
  "There's no web page in this file.": "এই ফাইলে কোনো ওয়েব পাতা নেই।",
- "This file is damaged, or isn't really a Word file.": "ফাইলটি নষ্ট, অথবা আসলে Word ফাইল নয়।",
- "This file is too large when it's unpacked. Make its pictures smaller in Word, then try again.": "খোলার পর ফাইলটি অনেক বড় হয়ে যায়। Word-এ ছবিগুলো ছোট করে আবার চেষ্টা করুন।",
- "This file is locked with a password. Open it in Word, remove the password, save it, and use the new file.": "ফাইলে পাসওয়ার্ড দেওয়া আছে। Word-এ খুলে পাসওয়ার্ড সরিয়ে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
  "This is the old Word format (DOC). Open the file in Word, choose “Save as” and “Word Document (.docx)”, and use the new file.": "এটি Word-এর পুরোনো ধরনের ফাইল (DOC)। Word-এ খুলে “Save as” থেকে “Word Document (.docx)” বেছে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
- "Laying out the pages": "পৃষ্ঠা সাজানো হচ্ছে"
+ "Laying out the pages": "পৃষ্ঠা সাজানো হচ্ছে",
+ "This file is too large when it's unpacked. Make its pictures smaller in {0}, then try again.": "খোলার পর ফাইলটি অনেক বড় হয়ে যায়। {0}-এ ছবিগুলো ছোট করে আবার চেষ্টা করুন।",
+ "This file is locked with a password. Open it in {0}, remove the password, save it, and use the new file.": "ফাইলে পাসওয়ার্ড দেওয়া আছে। {0}-এ খুলে পাসওয়ার্ড সরিয়ে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
+ "This is the old Excel format (XLS). Open the file in Excel, choose “Save as” and “Excel Workbook (.xlsx)”, and use the new file.": "এটি Excel-এর পুরোনো ধরনের ফাইল (XLS)। Excel-এ খুলে “Save as” থেকে “Excel Workbook (.xlsx)” বেছে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
+ "The margins of the sheet “{0}” leave no room on the page. Make them smaller in Excel, then try again.": "“{0}” শিটের মার্জিন এত বড় যে পৃষ্ঠায় কোনো জায়গা থাকে না। Excel-এ মার্জিন ছোট করে আবার চেষ্টা করুন।",
+ "This file would become more than {0} pages, the most this tool can make. In Excel, select the part you need, set it as the print area, then try again.": "এই ফাইল থেকে {0} পৃষ্ঠার বেশি হবে, যা এই টুলের সীমার বাইরে। Excel-এ দরকারি অংশটুকু বেছে প্রিন্ট এরিয়া ঠিক করুন, তারপর আবার চেষ্টা করুন।",
+ "There's nothing to put in a PDF. All sheets in this file are empty or hidden.": "PDF-এ দেওয়ার মতো কিছু নেই। এই ফাইলের সব শিট খালি বা লুকানো।"
 }

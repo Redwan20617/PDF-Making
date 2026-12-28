@@ -226,7 +226,6 @@
  "Convert to the long-term archive format.": "বহুদিন সংরক্ষণের উপযোগী ধরনে রূপান্তর করুন।",
  "Word to PDF": "Word থেকে PDF",
  "Excel to PDF": "Excel থেকে PDF",
- "Convert XLS and XLSX files.": "XLS ও XLSX ফাইল রূপান্তর করুন।",
  "PowerPoint to PDF": "PowerPoint থেকে PDF",
  "Convert PPT and PPTX files.": "PPT ও PPTX ফাইল রূপান্তর করুন।",
  "JPG to PDF": "JPG থেকে PDF",
@@ -312,5 +311,6 @@
  "See and save files embedded in a PDF.": "PDF-এর সঙ্গে জুড়ে দেওয়া ফাইল দেখুন ও নামিয়ে নিন।",
  "Font Inspector": "ফন্ট দেখুন",
  "See which fonts a PDF uses and whether they're embedded.": "PDF-এ কোন কোন ফন্ট আছে এবং সেগুলো ভেতরে দেওয়া আছে কি না দেখুন।",
- "Turn a Word document into a PDF.": "Word ডকুমেন্ট থেকে PDF বানান।"
+ "Turn a Word document into a PDF.": "Word ডকুমেন্ট থেকে PDF বানান।",
+ "Turn an Excel file into a PDF.": "Excel ফাইল থেকে PDF বানান।"
 }

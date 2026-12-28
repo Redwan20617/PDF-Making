@@ -5,7 +5,7 @@ There are three ways. Start with the easiest, and move on when you need more.
 | | Free, on GitHub Pages | Free, on Cloudflare | On a rented server |
 |---|---|---|---|
 | Good for | Showing the site and trying it out | A public site | Everything |
-| Tools | The 68 that work in the browser. Excel and PowerPoint to PDF are marked "Soon" | The same 68 | All 70 |
+| Tools | The 69 that work in the browser. PowerPoint to PDF is marked "Soon" | The same 69 | All 70 |
 | Uploads | None | None | For Word, Excel and PowerPoint to PDF |
 | Cost | Nothing | Nothing | About €9 to €15 a month, and the address |
 | Address | `redwan20617.github.io/PDF-Making` | A free one, such as `potro.yourname.workers.dev`, or your own | Your own |

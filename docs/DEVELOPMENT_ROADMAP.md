@@ -16,7 +16,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 
 **What this means for us**
 
-- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 68 of our 70 tools, files never leave the device, unless the site runs with our server: then Word to PDF uses it too. Do as much as possible in the browser, and say so on each page.
+- **Our opening is privacy.** Smallpdf's merge page says files go to its servers and are deleted after an hour. In 69 of our 70 tools, files never leave the device, unless the site runs with our server: then Word and Excel to PDF use it too. Do as much as possible in the browser, and say so on each page.
 - **Our second opening is Bangla.** iLovePDF's menu offers 26 languages, and Bangla isn't one of them. Our whole site has been in Bangla too since 28 December 2026.
 - **Merge has caught up.** Smallpdf shows every page while merging and accepts images. Ours now does both.
 - **They limit server work and batch size,** which fits our decision: browser tools are free and unlimited, and only server tools have limits.
@@ -50,7 +50,7 @@ In this order:
 
 Then the smaller ones:
 
-- **Other conversions. Mostly done (B):** HTML, Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. PDF/A needs a server. Word to PDF works in both: in the browser on a site without a server, and with LibreOffice where there's one, which also reads DOC files and draws charts. Later: charts, a font as wide as Cambria (Caladea is free), and Excel and PowerPoint in the browser.
+- **Other conversions. Mostly done (B):** HTML, Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. PDF/A needs a server. Word and Excel to PDF work in both: in the browser on a site without a server, and with LibreOffice where there's one, which also reads DOC and XLS files and draws charts. Later: charts, colors that follow a formula, a font as wide as Cambria (Caladea is free), and PowerPoint in the browser.
 - **Page tools, later:** stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
 - **Editor, later:** text that flows on to the next line across a paragraph, selecting several things at once, turning things by any angle, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).

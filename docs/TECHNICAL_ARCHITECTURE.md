@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 68 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
+   └── PDF work for 69 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
-Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, Word to PDF works in the browser.
+Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, Word and Excel to PDF work in the browser.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -25,6 +25,7 @@ Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, Word
 | Optimize for Web, and packing in Compress PDF | qpdf 12 through `@neslinesli93/qpdf-wasm` (ISC; qpdf itself is Apache-2.0) | Putting a file in web order and packing it tightly are well-known jobs of qpdf. It runs in a worker, from our own address |
 | PDF to Word, Excel and PowerPoint in the browser | Python 3.14 through `pyodide` (MPL-2.0), with pypdfium2, Pillow (MIT-CMU), lxml (BSD-3-Clause), and python-docx, openpyxl and python-pptx (MIT) | It runs the same program as our server, so there's one engine to keep. See below |
 | Checking signatures | `pkijs` and `asn1js` (BSD-3-Clause) | They read the certificates. The sums themselves are done by the browser's own encryption |
+| Numbers in Excel to PDF | `numfmt` (MIT, no other packages) | Writes numbers and dates the way Excel's formats say, including fractions, conditions and Bangla month names |
 | Reading Markdown | `marked` (MIT) | Small and widely used. We only use its reader, never its HTML |
 | Server | FastAPI (MIT) on Python 3.12 | As the brief asks |
 | Compression on the server | pikepdf (MPL-2.0), Pillow (MIT-CMU) | Reads and writes the PDF, and makes its pictures smaller. For the planned API only: the site does this in the browser |
@@ -230,13 +231,32 @@ This runs when the site is built without a server. It uses the reader and the wr
 - Letters aren't moved closer or joined unless the file asks for it, so the writer turns that off (`plain`).
 - The height of a row comes from the font that the file names, not from the one that replaces it (`ROWS` in `word.ts`).
 
+## Excel to PDF in the browser
+
+This runs when the site is built without a server. It shares the opening of the file (`lib/office-file.ts`), the fonts, the shapes and the writer with Word to PDF:
+
+1. **`lib/excel.ts` reads the XLSX:** cells, sizes of rows and columns, page setup, print areas, links and drawings. `lib/excel-looks.ts` works out how each cell looks, from styles, themes, table styles and rules (conditional formatting).
+2. **`lib/pdf/from-excel.ts` cuts pages** the way Excel does: at the edge of the paper, at breaks that someone added, with repeated rows and columns, or made smaller to fit. Pages without anything on them are left out.
+3. **It places the texts itself,** without laying out a web page, because a sheet can have a million cells. Only drawings go through the hidden frame that Word to PDF uses.
+4. **`lib/pdf/paint.ts` writes it all,** as for web pages.
+
+**Rules that aren't obvious:**
+
+- The width of a column counts digits of the usual font, rounded to whole pixels, plus 5 pixels. LibreOffice makes them a few percent wider, so it can need more pages.
+- Text goes on over the next cells as long as they're empty. Numbers never do: without a format they lose digits, others get smaller, down to half, and then become "###".
+- Excel saves the height of each row. Our fonts can need one more line than the ones in the file, so wrapped text may get up to 30% smaller to stay in its cell. Rows without a height, in files from other programs, get as high as their text.
+- Two cells share the line between them, and the thicker one wins.
+- Results of formulas come from the file. Nothing is calculated, and the page says so when a result is missing.
+
+**In the Bangla build,** "Header" and "Choice" in `lib/excel.ts` are parts of the file format. They're in `bangla/only-in.json`.
+
 ## Browser or server?
 
 The brief describes sending every file to a server. It also says to use that design only where appropriate, so work is split:
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office, Word files to PDF when there's no server | Office files to PDF. AI later |
+| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office, Word and Excel files to PDF when there's no server | Office files to PDF. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |

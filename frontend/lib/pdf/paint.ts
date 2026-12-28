@@ -47,9 +47,11 @@ export async function openPainter(doc: PDFDocument) {
     const shape = round > 0.3 ? frame(left, low, w, h, round) : `${[left, low, w, h].map(n).join(" ")} re`;
     if (mark.kind === "box") return through(`${color} rg ${shape} f\n`);
     if (mark.kind === "stroke") return through(`${color} RG ${n(mark.thick * scale)} w ${mark.dash ? `[${n(mark.dash * scale)}] 0 d ` : ""}${shape} S${mark.dash ? " [] 0 d" : ""}\n`);
-    const drawn = await type.write(mark.text, { ...mark.style, color: mark.color }, mark.size * scale, x(mark.x), y(mark.base), (kind, ref) => nameFor(page, kind, ref), mark.spacing * scale, mark.plain);
+    const [cos, sin] = [Math.cos, Math.sin].map((of) => of(((mark.turn ?? 0) * Math.PI) / 180).toFixed(5));
+    const [from, base] = mark.turn ? [0, 0] : [x(mark.x), y(mark.base)];
+    const drawn = await type.write(mark.text, { ...mark.style, color: mark.color }, mark.size * scale, from, base, (kind, ref) => nameFor(page, kind, ref), mark.spacing * scale, mark.plain);
     pictured ||= / Do Q$/m.test(drawn);
-    return through(`${color} rg\n${drawn}`);
+    return through(mark.turn ? `q ${cos} ${sin} ${-Number(sin)} ${cos} ${n(x(mark.x))} ${n(y(mark.base))} cm ${color} rg\n${drawn}Q\n` : `${color} rg\n${drawn}`);
   }
 
   return {

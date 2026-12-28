@@ -80,5 +80,10 @@
  },
  "lib/word.ts": {
   "Choice": "Choice"
+ },
+ "lib/excel.ts": {
+  "Header": "Header",
+  "Footer": "Footer",
+  "Choice": "Choice"
  }
 }

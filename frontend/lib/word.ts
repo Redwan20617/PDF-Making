@@ -1,7 +1,7 @@
-import { strFromU8, unzipSync, type Unzipped } from "fflate";
+import { damaged, openOffice, type Links } from "./office-file";
 import { asRoman } from "./page-reader";
-import { PdfError } from "./pdf/error";
 import { drawShape, themeOf } from "./word-shapes";
+import { isSigns, replaced, signOf } from "./office-fonts";
 import { mathOf } from "./word-math";
 import { attrs, kid, kids, safe, type Spot } from "./word-xml";
 
@@ -73,12 +73,10 @@ const byText = ({ from }: Spot) => !/^(page|margin|topMargin|bottomMargin)$/.tes
 type Look = Record<string, Record<string, string>>;
 type Style = { base?: string; p: Look; r: Look; table: Look; cell: Look; row: Look; parts: Map<string, { p: Look; r: Look; cell: Look; table: Look }> };
 type Level = { start: number; format: string; text: string; after: string; align: string; restart?: number; legal: boolean; p: Look; r: Look };
-type Links = Map<string, { target: string; outside: boolean }>;
 /** Where a text is: its links, what it takes from the table around it, and how things with their own place are put. */
 type Place = { links: Links; folder: string; in: "flow" | "page" | "box"; section: number; p?: Look; r?: Look; ink?: string; note?: string; width: number };
 type Field = { code: string; result: boolean; link?: string; done?: boolean };
 
-const MOST = 500 * 1024 ** 2; // bytes, unpacked
 const FLAT = /^(pBdr|numPr|tblBorders|tcBorders|tblCellMar|tcMar|pgBorders)$/;
 const tw = (twips: string | undefined) => (parseFloat(twips ?? "") || 0) / 20;
 const n = (value: number) => String(Math.round(value * 100) / 100);
@@ -88,17 +86,6 @@ const BY_SCRIPT = new RegExp(`(?:[${COMPLEX}]+(?:\\s+(?=[${COMPLEX}]))?)+|[^${CO
 
 /** How high a row is, in letter heights, in fonts that we don't have. */
 const ROWS: [RegExp, number][] = [[/calibri|carlito/i, 1.2207], [/courier|cousine/i, 1.1328], [/cambria|caladea/i, 1.1724], [/georgia/i, 1.1362], [/verdana/i, 1.2153], [/tahoma/i, 1.207], [/segoe/i, 1.3301], [/trebuchet/i, 1.1611], [/aptos/i, 1.2207]];
-const SAME = /^(calibri( light)?|carlito|arial|arimo|helvetica|liberation (sans|serif|mono)|times( new roman)?|tinos|courier( new)?|cousine|symbol|wingdings( [23])?|webdings|noto (sans|serif) bengali|ms gothic|segoe ui (symbol|emoji)|cambria math)$/i;
-
-// Letters of the fonts Symbol and Wingdings, which draw signs in place of letters.
-const SYMBOL: Record<number, string> = { 0x44: "Δ", 0x46: "Φ", 0x47: "Γ", 0x4c: "Λ", 0x50: "Π", 0x51: "Θ", 0x53: "Σ", 0x57: "Ω", 0x59: "Ψ", 0x61: "α", 0x62: "β", 0x63: "χ", 0x64: "δ", 0x65: "ε", 0x66: "φ", 0x67: "γ", 0x68: "η", 0x69: "ι", 0x6b: "κ", 0x6c: "λ", 0x6d: "μ", 0x6e: "ν", 0x70: "π", 0x71: "θ", 0x72: "ρ", 0x73: "σ", 0x74: "τ", 0x77: "ω", 0x78: "ξ", 0x79: "ψ", 0x7a: "ζ", 0xa3: "≤", 0xa5: "∞", 0xac: "←", 0xad: "↑", 0xae: "→", 0xaf: "↓", 0xb0: "°", 0xb1: "±", 0xb3: "≥", 0xb4: "×", 0xb7: "•", 0xb8: "÷", 0xb9: "≠", 0xba: "≡", 0xbb: "≈", 0xce: "∈", 0xd6: "√", 0xd7: "·", 0xde: "⇒", 0xe5: "∑", 0xf2: "∫" };
-const WINGDINGS: Record<number, string> = { 0x28: "☎", 0x2a: "✉", 0x46: "☞", 0x4a: "☺", 0x6c: "●", 0x6d: "○", 0x6e: "■", 0x6f: "□", 0x71: "❑", 0x72: "❒", 0x73: "⬧", 0x74: "⧫", 0x75: "◆", 0x76: "❖", 0x77: "⬥", 0x9e: "·", 0x9f: "•", 0xa1: "○", 0xa7: "▪", 0xa8: "◻", 0xab: "★", 0xd8: "➢", 0xdf: "←", 0xe0: "→", 0xe1: "↑", 0xe2: "↓", 0xe8: "➔", 0xf0: "⇨", 0xfb: "✗", 0xfc: "✓", 0xfd: "☒", 0xfe: "☑" };
-const signOf = (font: string, text: string) =>
-  text.replace(/[\u0021-\u00ff\uf020-\uf0ff]/g, (letter) => {
-    const code = letter.charCodeAt(0) & 0xff;
-    return (/wingdings|webdings/i.test(font) ? WINGDINGS : SYMBOL)[code] ?? (letter.charCodeAt(0) > 0xff ? "•" : letter);
-  });
-const isSigns = (font: string | undefined) => /^(symbol|wingdings|webdings)/i.test(font ?? "");
 
 /** A number as Word writes it in lists and on pages. */
 export function numberIn(format: string, count: number) {
@@ -150,54 +137,11 @@ function line(side: Record<string, string> | undefined) {
 }
 const thickness = (css: string) => parseFloat(css) || 0;
 
-function unpack(bytes: Uint8Array): Unzipped {
-  let size = 0;
-  try {
-    const parts = unzipSync(bytes, {
-      filter: ({ name, originalSize }) => {
-        if (!/\.(xml|rels)$|\/media\//i.test(name) || size > MOST) return false;
-        size += originalSize;
-        return size <= MOST;
-      },
-    });
-    if (size <= MOST) return parts;
-  } catch {
-    throw new PdfError("This file is damaged, or isn't really a Word file.");
-  }
-  throw new PdfError("This file is too large when it's unpacked. Make its pictures smaller in Word, then try again.");
-}
-
-/** Checks a file without reading all of it. */
-export async function checkWord(file: File) {
-  const start = new Uint8Array(await file.slice(0, 2).arrayBuffer());
-  if (start[0] === 0x50 && start[1] === 0x4b) return;
-  if (start[0] !== 0xd0 || start[1] !== 0xcf) throw new PdfError("This file is damaged, or isn't really a Word file.");
-  const locked = strFromU8(new Uint8Array(await file.arrayBuffer()), true).includes("E\0n\0c\0r\0y\0p\0t\0e\0d\0P\0a\0c\0k\0a\0g\0e");
-  throw new PdfError(locked ? "This file is locked with a password. Open it in Word, remove the password, save it, and use the new file." : "This is the old Word format (DOC). Open the file in Word, choose “Save as” and “Word Document (.docx)”, and use the new file.");
-}
-
 export async function openWord(file: File): Promise<Word> {
-  await checkWord(file);
-  const parts = unpack(new Uint8Array(await file.arrayBuffer()));
-  const parser = new DOMParser();
-  const xml = (path: string | undefined) => {
-    const bytes = path === undefined ? undefined : (parts[path] ?? parts[Object.keys(parts).find((name) => name.toLowerCase() === path.toLowerCase()) ?? ""]);
-    const root = bytes && parser.parseFromString(new TextDecoder(bytes[0] === 0xff ? "utf-16le" : bytes[0] === 0xfe ? "utf-16be" : "utf-8").decode(bytes), "text/xml").documentElement;
-    return root && !root.getElementsByTagName("parsererror").length ? root : undefined;
-  };
-  const linksOf = (path: string): Links => {
-    const [, folder, name] = /^(.*\/)?([^/]*)$/.exec(path)!;
-    return new Map(kids(xml(`${folder ?? ""}_rels/${name}.rels`), "Relationship").map((one) => {
-      const { Id, Target = "", TargetMode, Type = "" } = attrs(one);
-      const target = TargetMode === "External" ? Target : new URL(Target, `file:///${folder ?? ""}`).pathname.slice(1);
-      return [Id, { target, outside: TargetMode === "External", kind: Type.split("/").pop() }];
-    }));
-  };
-  const main = [...linksOf("")].map(([, link]) => link as { target: string; kind?: string }).find(({ kind }) => kind === "officeDocument")?.target ?? "word/document.xml";
+  const { xml, linksOf, partOf: partIn, main, links, pictureAt: pictureIn, title } = await openOffice(file, "Word");
   const body = kid(xml(main), "body");
-  if (!body) throw new PdfError("This file is damaged, or isn't really a Word file.");
-  const links = linksOf(main);
-  const partOf = (kind: string) => [...links.values()].map((link) => link as { target: string; kind?: string }).find((link) => link.kind === kind)?.target;
+  if (!body) throw damaged("Word");
+  const partOf = (kind: string) => partIn(links, kind);
   const theme = themeOf(xml(partOf("theme")));
 
   /** What an element says about the look of a text, a table or a page. */
@@ -296,26 +240,15 @@ export async function openWord(file: File): Promise<Word> {
   const kinds = new Map(kids(xml(partOf("fontTable")), "font").map((one) => [attrs(one).name, attrs(kid(one, "family")).val]));
   const back = isOn(kid(settings, "displayBackgroundShape") && attrs(kid(settings, "displayBackgroundShape"))) ? attrs(kid(body.parentElement, "background")).color : undefined;
 
-  const word: Word = { css: "", sections: [], notes: [], loose: [], evenOdd, background: hexIn(back), title: "", fonts: [], missing: { pictures: 0, charts: 0 }, usualTab: tw(attrs(kid(settings, "defaultTabStop")).val) || 36, changed: false };
-  word.title = [...(xml("docProps/core.xml")?.children ?? [])].find(({ localName }) => localName === "title")?.textContent?.trim() ?? "";
+  const word: Word = { css: "", sections: [], notes: [], loose: [], evenOdd, background: hexIn(back), title, fonts: [], missing: { pictures: 0, charts: 0 }, usualTab: tw(attrs(kid(settings, "defaultTabStop")).val) || 36, changed: false };
   const fonts = new Set<string>();
   const classes = new Map<string, string>();
   const classFor = (css: string) => classes.get(css) ?? classes.set(css, `r${classes.size}`).get(css)!;
-  const pictures = new Map<string, string | undefined>();
   let ids = 0;
 
   function pictureAt(place: Pick<Place, "links">, id: string | undefined) {
-    const link = place.links.get(id ?? "");
-    if (!link || link.outside) return void word.missing.pictures++;
-    if (!pictures.has(link.target)) {
-      const bytes = parts[link.target];
-      const kind = { png: "png", jpg: "jpeg", jpeg: "jpeg", jpe: "jpeg", gif: "gif", bmp: "bmp", webp: "webp", svg: "svg+xml" }[link.target.split(".").pop()!.toLowerCase()];
-      let letters = "";
-      if (bytes && kind) for (let at = 0; at < bytes.length; at += 0x8000) letters += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
-      pictures.set(link.target, letters ? `data:image/${kind};base64,${btoa(letters)}` : undefined);
-    }
-    const src = pictures.get(link.target);
-    if (!src) word.missing.pictures++; // such as EMF drawings, which browsers can't show
+    const src = pictureIn(place.links, id);
+    if (!src) word.missing.pictures++;
     return src;
   }
 
@@ -817,6 +750,6 @@ export async function openWord(file: File): Promise<Word> {
   word.css = `html{overflow:hidden}body{margin:0}.p,h1,h2,h3,h4,h5,h6{margin:0;font:400 10pt/0 serif;white-space:pre-wrap;overflow-wrap:break-word}a{color:inherit;text-decoration:none}body img,body svg{max-width:none!important}
     table{border-collapse:collapse;table-layout:fixed}td{padding:0;vertical-align:top;font-size:1pt}.tab,.sign{display:inline-block;text-indent:0;white-space:pre}.tab{height:0;line-height:0;text-align:right;overflow:visible}.sign{display:inline}
     ${[...classes].map(([css, name]) => `.${name}{${css}}`).join("\n")}`;
-  word.fonts = [...fonts].filter((font) => !SAME.test(font));
+  word.fonts = replaced(fonts);
   return word;
 }

@@ -10,7 +10,7 @@ export type Mark = Rect & { /** What cuts it off, such as a box that hides what 
     | (Paint & { kind: "box"; round: number })
     | (Paint & { kind: "stroke"; thick: number; dash: number; round: number })
     | { kind: "picture"; alpha: number; source: CanvasImageSource & { width: number; height: number }; src: string; key: string }
-    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean })
+    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean; /** Degrees to the left, around the start of the text. */ turn?: number })
   );
 export type Reading = {
   title: string;

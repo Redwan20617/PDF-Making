@@ -47,7 +47,7 @@ const USE_CASES = [
 const FAQS = [
   { q: "Which tools work today?", a: `${live} of the ${TOOLS.length} tools at the top of this page. The others are listed so you can see where the product is going, and each one is marked “Soon” until it really works.` },
   { q: "Are there file limits?", a: `Up to ${formatBytes(LIMITS.totalBytes)} at a time, and each tool lists its own limits. Tools that run in your browser can be used as often as you like.` },
-  { q: "Is my document private?", a: toolBySlug("excel-to-pdf")?.live
+  { q: "Is my document private?", a: process.env.SERVER_TOOLS
       ? "Most tools never upload your file. A few jobs, such as converting Word or Excel files to PDF, need our server. Those pages say so before you add a file, and we delete it as soon as you have the result."
       : "Yes. Every tool that works today runs in your browser, so your file is never uploaded." },
   { q: "How is my file processed?", a: "In most tools your browser reads the file, does the work on your device, and checks the result before offering the download. Each tool's page says where the work happens." },

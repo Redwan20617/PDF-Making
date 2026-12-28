@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Faqs, PageHeading } from "@/components/section";
 import { AttachmentViewer, AttachTool, RemoveAttachmentsTool } from "@/components/tools/attachment-tools";
 import { AccessibilityTool, DirectionTool, FontsTool } from "@/components/tools/check-tools";
+import { BrowserOfficeTool } from "@/components/tools/browser-office-tool";
 import { CompareTool } from "@/components/tools/compare-tool";
 import { ComposeTool } from "@/components/tools/compose-tool";
 import { CompressTool } from "@/components/tools/compress-tool";
@@ -39,7 +40,6 @@ import { SplitTool } from "@/components/tools/split-tool";
 import { StampTool } from "@/components/tools/stamp-tool";
 import { ExtractTablesTool, PdfToCsvTool, PdfToEpubTool, PdfToHtmlTool, PdfToJsonTool, PdfToMarkdownTool } from "@/components/tools/structure-tools";
 import { WatermarkTool } from "@/components/tools/watermark-tool";
-import { WordTool } from "@/components/tools/word-tool";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs, type Crumb } from "@/components/ui/breadcrumbs";
 import { buttonClass } from "@/components/ui/button";
@@ -72,8 +72,8 @@ const WORKSPACES: Record<string, ReactNode> = {
   "pdf-to-jpg": <PdfToImagesTool format="jpg" />,
   "pdf-to-png": <PdfToImagesTool format="png" />,
   "compress-pdf": <CompressTool />,
-  "word-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="word-to-pdf" /> : <WordTool />,
-  "excel-to-pdf": <OfficeToPdfTool tool="excel-to-pdf" />,
+  "word-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="word-to-pdf" /> : <BrowserOfficeTool app="Word" />,
+  "excel-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="excel-to-pdf" /> : <BrowserOfficeTool app="Excel" />,
   "powerpoint-to-pdf": <OfficeToPdfTool tool="powerpoint-to-pdf" />,
   "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,
   "pdf-to-excel": <PdfToOfficeTool tool="pdf-to-excel" />,
