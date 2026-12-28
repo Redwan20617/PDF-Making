@@ -14,6 +14,13 @@ export async function openPainter(doc: PDFDocument) {
   const images = new Map<string, Promise<PDFImage>>();
   const faded = new Map<string, ReturnType<typeof doc.context.register>>();
   let pictured = false;
+  /** Makes what follows see-through. */
+  const see = (page: PDFPage, alpha: number) => {
+    if (alpha >= 0.99) return "";
+    const key = alpha.toFixed(2);
+    if (!faded.has(key)) faded.set(key, doc.context.register(doc.context.obj({ Type: "ExtGState", ca: Number(key), CA: Number(key) })));
+    return `${nameFor(page, "ExtGState", faded.get(key)!)} gs `;
+  };
 
   /** The commands that draw the marks between two heights. What goes on in the next part is cut off. */
   async function part(page: PDFPage, marks: Mark[], { from, to, left, top, scale }: Part) {
@@ -34,9 +41,8 @@ export async function openPainter(doc: PDFDocument) {
   }
 
   async function draw(page: PDFPage, mark: Mark, box: (mark: Mark) => readonly [number, number, number, number], x: (at: number) => number, y: (at: number) => number, scale: number) {
-    const see = mark.alpha < 0.99 ? mark.alpha.toFixed(2) : undefined;
-    if (see && !faded.has(see)) faded.set(see, doc.context.register(doc.context.obj({ Type: "ExtGState", ca: Number(see), CA: Number(see) })));
-    const through = (drawn: string) => (see ? `q ${nameFor(page, "ExtGState", faded.get(see)!)} gs ${drawn}Q\n` : drawn);
+    const alpha = see(page, mark.alpha);
+    const through = (drawn: string) => (alpha ? `q ${alpha}${drawn}Q\n` : drawn);
     const [left, low, w, h] = box(mark);
     if (mark.kind === "picture") {
       if (!images.has(mark.key)) images.set(mark.key, embed(doc, mark.src, mark.source, Math.max(w, h)));
@@ -54,8 +60,18 @@ export async function openPainter(doc: PDFDocument) {
     return through(mark.turn ? `q ${cos} ${sin} ${-Number(sin)} ${cos} ${n(x(mark.x))} ${n(y(mark.base))} cm ${color} rg\n${drawn}Q\n` : `${color} rg\n${drawn}`);
   }
 
+  /** The name of a picture on a page, and its size in dots. Missing when the browser can't open it. */
+  async function image(page: PDFPage, src: string, most: number) {
+    const picture = Object.assign(new Image(), { src });
+    if (!(await picture.decode().then(() => picture.naturalWidth, () => 0))) return undefined;
+    if (!images.has(src)) images.set(src, embed(doc, src, picture, most));
+    return { name: nameFor(page, "XObject", (await images.get(src)!).ref), width: picture.naturalWidth, height: picture.naturalHeight };
+  }
+
   return {
     part,
+    see,
+    image,
     /** Gives a page what was drawn for it. */
     put: (page: PDFPage, commands: string) => page.node.set(PDFName.of("Contents"), doc.context.register(doc.context.flateStream(commands))),
     finish: () => type.finish(),

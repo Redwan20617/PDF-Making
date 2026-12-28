@@ -12,3 +12,19 @@ export const signOf = (font: string, text: string) =>
     return (/wingdings|webdings/i.test(font) ? WINGDINGS : SYMBOL)[code] ?? (letter.charCodeAt(0) > 0xff ? "•" : letter);
   });
 export const isSigns = (font: string | undefined) => /^(symbol|wingdings|webdings)/i.test(font ?? "");
+
+const COMPLEX = "\\u0590-\\u109f\\u200c\\u200d\\ufb1d-\\ufdff\\ufe70-\\ufefc"; // scripts that Office calls complex, and gives a font of their own
+/** Splits text where the kind of script changes. */
+export const BY_SCRIPT = new RegExp(`(?:[${COMPLEX}]+(?:\\s+(?=[${COMPLEX}]))?)+|[^${COMPLEX}]+`, "g");
+const HAS_COMPLEX = new RegExp(`[${COMPLEX}]`);
+export const isComplex = (text: string) => HAS_COMPLEX.test(text);
+
+/** How high a row is, in letter heights, in fonts that we don't have. */
+const ROWS: [RegExp, number][] = [[/calibri|carlito/i, 1.2207], [/courier|cousine/i, 1.1328], [/cambria|caladea/i, 1.1724], [/georgia/i, 1.1362], [/verdana/i, 1.2153], [/tahoma/i, 1.207], [/segoe/i, 1.3301], [/trebuchet/i, 1.1611], [/aptos/i, 1.2207]];
+export const rowOf = (font: string, complex: boolean) => (complex ? 1.2 : (ROWS.find(([known]) => known.test(font))?.[1] ?? 1.1499));
+/** The font whose letters are the most like those of another. `used` collects what the file asks for. */
+export function standIn(font: string, complex: boolean, used: Set<string>) {
+  if (isSigns(font) && !complex) return "Times New Roman"; // its dots are the most alike
+  used.add(font);
+  return complex && !/sans|nirmala|siliguri|arial|calibri|segoe|tahoma/i.test(font) ? "Noto Serif Bengali" : font; // the most like Nikosh, SolaimanLipi and Vrinda
+}

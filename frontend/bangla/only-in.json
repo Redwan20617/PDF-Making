@@ -78,12 +78,8 @@
  "lib/type.ts": {
   "Page {0}": "Page {0}"
  },
- "lib/word.ts": {
-  "Choice": "Choice"
- },
  "lib/excel.ts": {
   "Header": "Header",
-  "Footer": "Footer",
-  "Choice": "Choice"
+  "Footer": "Footer"
  }
 }

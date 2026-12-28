@@ -18,7 +18,7 @@ function load() {
 // Attributes and places whose texts are for the browser or for our code, not for people.
 const FOR_CODE = /^(className|panelClassName|href|id|type|role|viewBox|d|fill|stroke|key|name|accept|src|rel|target|variant|size|tone|lang|htmlFor|inputMode|autoComplete|align|method|httpEquiv|style|data-.*|aria-(live|labelledby|describedby|controls|haspopup|current|orientation))$/;
 const COMPARED = new Set([ts.SyntaxKind.EqualsEqualsEqualsToken, ts.SyntaxKind.ExclamationEqualsEqualsToken, ts.SyntaxKind.InKeyword]);
-const CALLS_FOR_CODE = /^(import|require|fetch|name|key|new URL|.*\.(getElementById|querySelector|querySelectorAll|closest|matches|addEventListener|removeEventListener|getContext|createElement|createObjectURL|getItem|setItem|removeItem|startsWith|endsWith|includes|indexOf|split|of|has|get|lookup|lookupMaybe|setProperty|getPropertyValue|dispatchEvent|postMessage))$/;
+const CALLS_FOR_CODE = /^(kids?|within|import|require|fetch|name|key|new URL|.*\.(getElementById|querySelector|querySelectorAll|closest|matches|addEventListener|removeEventListener|getContext|createElement|createObjectURL|getItem|setItem|removeItem|startsWith|endsWith|includes|indexOf|split|of|has|get|lookup|lookupMaybe|setProperty|getPropertyValue|dispatchEvent|postMessage))$/;
 
 /** File names, addresses, markup, commands of a PDF and class names. They're left alone, and not listed. */
 const LIKE_CODE = /^(\{\d+\})?[-\w]*\.\w+$|^\s*(\{\d+\}\s*)*[<\/^\\]|^[a-z]+:|\bre f\n?$|(^|\s)-?[a-z]+(-[a-z0-9]+|:[a-z-]+)*-(\d|\[|[a-z]+-\d)/;

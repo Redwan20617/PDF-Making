@@ -1,7 +1,7 @@
 import { damaged, openOffice, type Links } from "./office-file";
 import { asRoman } from "./page-reader";
 import { drawShape, themeOf } from "./word-shapes";
-import { isSigns, replaced, signOf } from "./office-fonts";
+import { BY_SCRIPT, isComplex, isSigns, replaced, rowOf, signOf, standIn } from "./office-fonts";
 import { mathOf } from "./word-math";
 import { attrs, kid, kids, safe, type Spot } from "./word-xml";
 
@@ -81,12 +81,6 @@ const FLAT = /^(pBdr|numPr|tblBorders|tcBorders|tblCellMar|tcMar|pgBorders)$/;
 const tw = (twips: string | undefined) => (parseFloat(twips ?? "") || 0) / 20;
 const n = (value: number) => String(Math.round(value * 100) / 100);
 const isOn = (value: Record<string, string> | undefined) => !!value && !/^(0|false|off|none)$/.test(value.val ?? "1");
-const COMPLEX = "\\u0590-\\u109f\\u200c\\u200d\\ufb1d-\\ufdff\\ufe70-\\ufefc"; // scripts that Word calls complex, and gives a font and size of their own
-const BY_SCRIPT = new RegExp(`(?:[${COMPLEX}]+(?:\\s+(?=[${COMPLEX}]))?)+|[^${COMPLEX}]+`, "g");
-
-/** How high a row is, in letter heights, in fonts that we don't have. */
-const ROWS: [RegExp, number][] = [[/calibri|carlito/i, 1.2207], [/courier|cousine/i, 1.1328], [/cambria|caladea/i, 1.1724], [/georgia/i, 1.1362], [/verdana/i, 1.2153], [/tahoma/i, 1.207], [/segoe/i, 1.3301], [/trebuchet/i, 1.1611], [/aptos/i, 1.2207]];
-
 /** A number as Word writes it in lists and on pages. */
 export function numberIn(format: string, count: number) {
   if (/roman/i.test(format)) return format === "upperRoman" ? asRoman(count).toUpperCase() : asRoman(count);
@@ -258,11 +252,9 @@ export async function openWord(file: File): Promise<Word> {
   /** The CSS of a text. */
   function cssOf(look: Look, complex: boolean, lines: Lines, ink: string | undefined, small = false) {
     let font = (complex ? look.rFonts?.cs : (look.rFonts?.ascii ?? look.rFonts?.hAnsi)) ?? "Times New Roman";
-    if (complex && !/sans|nirmala|siliguri|arial|calibri|segoe|tahoma/i.test(font)) fonts.add(font), (font = "Noto Serif Bengali"); // the most like Nikosh, SolaimanLipi and Vrinda
-    else if (isSigns(font)) font = "Times New Roman"; // its dots are the most alike
-    else fonts.add(font);
+    font = standIn(font, complex, fonts);
     let size = (parseFloat((complex ? look.szCs : look.sz)?.val ?? "20") || 20) / 2;
-    const rows = complex ? 1.2 : (ROWS.find(([known]) => known.test(font))?.[1] ?? 1.1499);
+    const rows = rowOf(font, complex);
     const lift = look.vertAlign?.val;
     const raised = lift === "superscript" || lift === "subscript";
     const full = size;
@@ -274,7 +266,7 @@ export async function openWord(file: File): Promise<Word> {
     const under = [look.u && !/^none$/.test(look.u.val ?? "single") && "underline", (isOn(look.strike) || isOn(look.dstrike)) && "line-through"].filter(Boolean).join(" ");
     const kind = { swiss: "sans-serif", modern: "monospace", roman: "serif" }[kinds.get(font) ?? ""] ?? (/sans|gothic|aptos|grotesk/i.test(font) ? "sans-serif" : "serif");
     return [
-      `font:${isOn(complex ? look.iCs : look.i) ? "italic " : ""}${isOn(complex ? look.bCs : look.b) ? 700 : 400} ${n(size)}pt/${high} '${font.replace(/['"\\;{}]/g, "")}',${kind}`,
+      `font:${isOn(complex ? look.iCs : look.i) ? "italic " : ""}${isOn(complex ? look.bCs : look.b) ? 700 : 400} ${n(size)}pt/${high} '${font.replace(/['"\\;{}<]/g, "")}',${kind}`,
       `color:${color}`,
       under && `text-decoration:${under}`,
       behind && `background:${behind}`,
@@ -293,7 +285,7 @@ export async function openWord(file: File): Promise<Word> {
     const all = isOn(look.cs) || isOn(look.rtl);
     const pieces = all ? [text] : (text.match(BY_SCRIPT) ?? []);
     return pieces.map((piece) => {
-      const complex = all || new RegExp(`[${COMPLEX}]`).test(piece);
+      const complex = all || isComplex(piece);
       const small = isOn(look.smallCaps) && !isOn(look.caps);
       return (small ? piece.split(/(\p{Ll}+)/u) : [piece]).filter(Boolean).map((part) => {
         const low = small && /^\p{Ll}/u.test(part);

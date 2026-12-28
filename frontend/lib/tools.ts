@@ -75,7 +75,7 @@ export const TOOLS: Tool[] = [
     ["pdf-to-pdfa", "PDF to PDF/A", "Convert to the long-term archive format.", FileCheck],
     ["word-to-pdf", "Word to PDF", "Turn a Word document into a PDF.", FileText],
     ["excel-to-pdf", "Excel to PDF", "Turn an Excel file into a PDF.", FileSpreadsheet],
-    ["powerpoint-to-pdf", "PowerPoint to PDF", "Convert PPT and PPTX files.", Presentation],
+    ["powerpoint-to-pdf", "PowerPoint to PDF", "Turn a PowerPoint file into a PDF.", Presentation],
     ["jpg-to-pdf", "JPG to PDF", "Turn one or more JPG images into a PDF.", Images],
     ["png-to-pdf", "PNG to PDF", "Turn one or more PNG images into a PDF.", Images],
     ["html-to-pdf", "HTML to PDF", "Save a web page as a PDF.", FileCode],

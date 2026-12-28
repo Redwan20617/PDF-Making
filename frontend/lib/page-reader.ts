@@ -10,7 +10,7 @@ export type Mark = Rect & { /** What cuts it off, such as a box that hides what 
     | (Paint & { kind: "box"; round: number })
     | (Paint & { kind: "stroke"; thick: number; dash: number; round: number })
     | { kind: "picture"; alpha: number; source: CanvasImageSource & { width: number; height: number }; src: string; key: string }
-    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean; /** Degrees to the left, around the start of the text. */ turn?: number })
+    | (Paint & { kind: "text"; base: number; size: number; style: Style; text: string; spacing: number; /** Letters stand as wide as they are, never closer together or joined. */ plain?: boolean | "unjoined"; /** Degrees to the left, around the start of the text. */ turn?: number })
   );
 export type Reading = {
   title: string;
@@ -388,7 +388,7 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     const write = (text: string, { x, y, w, h }: Rect) => {
       if (!shown || !ink.alpha || !size) return;
       const at = inner.clip;
-      const mark: Mark = { kind: "text", x, y, w, h, base: y + ascent, size, style, color: ink.color, alpha: ink.alpha * alpha, text, spacing, plain: look.fontKerning === "none" };
+      const mark: Mark = { kind: "text", x, y, w, h, base: y + ascent, size, style, color: ink.color, alpha: ink.alpha * alpha, text, spacing, plain: look.fontKerning === "none" || (look.fontVariantLigatures === "none" && "unjoined") };
       if (!inside({ x: x + w / 2, y: y + h / 2, w: 0, h: 0 }, at)) return; // hidden
       const spare = Math.max(0, parseFloat(look.lineHeight) - h) || 0; // between the rows
       whole.push({ top: y - (word ? 0 : spare / 2), bottom: y + h + spare / (word ? 1 : 2), soft: false });

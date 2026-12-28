@@ -74,7 +74,7 @@ const WORKSPACES: Record<string, ReactNode> = {
   "compress-pdf": <CompressTool />,
   "word-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="word-to-pdf" /> : <BrowserOfficeTool app="Word" />,
   "excel-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="excel-to-pdf" /> : <BrowserOfficeTool app="Excel" />,
-  "powerpoint-to-pdf": <OfficeToPdfTool tool="powerpoint-to-pdf" />,
+  "powerpoint-to-pdf": process.env.SERVER_TOOLS ? <OfficeToPdfTool tool="powerpoint-to-pdf" /> : <BrowserOfficeTool app="PowerPoint" />,
   "pdf-to-word": <PdfToOfficeTool tool="pdf-to-word" />,
   "pdf-to-excel": <PdfToOfficeTool tool="pdf-to-excel" />,
   "pdf-to-powerpoint": <PdfToOfficeTool tool="pdf-to-powerpoint" />,

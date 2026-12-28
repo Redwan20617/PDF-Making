@@ -14,7 +14,7 @@ export const MARGIN = 28; // points, about 1 cm
  * The name for a font, picture or setting in the list a page uses. Many pages often share one list, so an entry that's
  * already there is used again. Copying the list to every page can make a long PDF 20 times larger.
  */
-export function nameFor(page: PDFPage, kind: "Font" | "XObject" | "ExtGState", ref: PDFRef) {
+export function nameFor(page: PDFPage, kind: "Font" | "XObject" | "ExtGState" | "Shading", ref: PDFRef) {
   const { node, doc } = page;
   const branch = (parent: PDFDict, key: PDFName) => {
     if (!parent.lookupMaybe(key, PDFDict)) parent.set(key, doc.context.obj({}));

@@ -992,6 +992,23 @@ export const LIVE: Record<string, LiveContent> = {
     ],
     related: ["merge-pdf", "extract-pdf-pages", "compress-pdf"],
   },
+  "powerpoint-to-pdf": {
+    formats: "PPTX, PPTM, PPSX",
+    limit: `Up to 20 files, ${formatBytes(LIMITS.webBytes)} each and ${total} in total`,
+    title: "Convert PowerPoint to PDF, one slide on each page, without uploading it",
+    privacy,
+    steps: ["Drop your PowerPoint files on the page or choose them from your device.", "Add more files if you like. Each one becomes its own PDF.", "Select Convert, look at the pages, then download the PDF. Several PDFs come together as a ZIP."],
+    faqs: [
+      UPLOADED,
+      { q: "Will the PDF look the same as in PowerPoint?", a: "Close, but not always exactly. Text, pictures, shapes, tables, SmartArt, backgrounds and slide numbers keep their place. The letters use similar fonts of our own, so a line can end somewhere else. Charts, shadows and 3-D effects are left out, and the tool tells you when a chart is missing. If it has to match exactly, choose “Save as” and “PDF” in PowerPoint." },
+      { q: "What happens to animations, videos and notes?", a: "Each slide becomes one still page, with everything on it visible. Videos show a picture at most. Speaker notes and hidden slides are left out." },
+      { q: "Does it work with Bangla?", a: "Yes. Bangla letters and conjuncts come out right, and the words in the PDF can be searched and copied. Text in an old font such as Bijoy isn't stored as Bangla letters, so it doesn't work." },
+      { q: "Can I convert an old PPT file?", a: "Not directly. Open it in PowerPoint or Google Slides, save it as PPTX, and convert the new file." },
+      { q: "Do links still work?", a: "Yes, links to websites and to other slides can still be clicked. The titles of the slides become bookmarks in the PDF." },
+      FREE,
+    ],
+    related: ["merge-pdf", "compress-pdf", "add-page-numbers"],
+  },
   "html-to-pdf": {
     formats: "HTML, MHTML",
     limit: formatBytes(LIMITS.webBytes),

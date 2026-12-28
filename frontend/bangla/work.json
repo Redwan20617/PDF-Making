@@ -486,5 +486,8 @@
  "This is the old Excel format (XLS). Open the file in Excel, choose “Save as” and “Excel Workbook (.xlsx)”, and use the new file.": "এটি Excel-এর পুরোনো ধরনের ফাইল (XLS)। Excel-এ খুলে “Save as” থেকে “Excel Workbook (.xlsx)” বেছে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
  "The margins of the sheet “{0}” leave no room on the page. Make them smaller in Excel, then try again.": "“{0}” শিটের মার্জিন এত বড় যে পৃষ্ঠায় কোনো জায়গা থাকে না। Excel-এ মার্জিন ছোট করে আবার চেষ্টা করুন।",
  "This file would become more than {0} pages, the most this tool can make. In Excel, select the part you need, set it as the print area, then try again.": "এই ফাইল থেকে {0} পৃষ্ঠার বেশি হবে, যা এই টুলের সীমার বাইরে। Excel-এ দরকারি অংশটুকু বেছে প্রিন্ট এরিয়া ঠিক করুন, তারপর আবার চেষ্টা করুন।",
- "There's nothing to put in a PDF. All sheets in this file are empty or hidden.": "PDF-এ দেওয়ার মতো কিছু নেই। এই ফাইলের সব শিট খালি বা লুকানো।"
+ "There's nothing to put in a PDF. All sheets in this file are empty or hidden.": "PDF-এ দেওয়ার মতো কিছু নেই। এই ফাইলের সব শিট খালি বা লুকানো।",
+ "This is the old PowerPoint format (PPT). Open the file in PowerPoint, choose “Save as” and “PowerPoint Presentation (.pptx)”, and use the new file.": "এটি PowerPoint-এর পুরোনো ধরনের ফাইল (PPT)। PowerPoint-এ খুলে “Save as” থেকে “PowerPoint Presentation (.pptx)” বেছে সেভ করুন, তারপর নতুন ফাইলটি দিন।",
+ "Laying out the slides": "স্লাইড সাজানো হচ্ছে",
+ "There's nothing to put in a PDF.": "PDF-এ দেওয়ার মতো কিছু নেই।"
 }

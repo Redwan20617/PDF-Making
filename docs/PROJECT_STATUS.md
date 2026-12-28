@@ -7,14 +7,31 @@ Last updated: 28 December 2026
 | 0. Project audit | Done |
 | 1. Design and foundation | Done |
 | 2. Core PDF tools | Done. All 12 priority tools work, and Change Page Size and Grayscale PDF as well |
-| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages, Word and Excel files to PDF in the browser. Left: PDF/A, which needs a server |
+| 3. Conversion and editing | In progress. Parts 1 to 7 are done: Word, Excel and PowerPoint to PDF and back, the PDF editor with annotations, fillable forms, page tools, Redact PDF, and signing, checking, comparing and repairing, and web pages and Word, Excel and PowerPoint files to PDF in the browser. Left: PDF/A, which needs a server |
 | 4. OCR and extraction | Parts 1 to 4 are done: OCR PDF, Bangla OCR, Image to Text, PDF to Text, Scanned PDF to Word and Excel, PDF to Markdown, HTML, EPUB, JSON and CSV, and extracting tables, images and links |
 | 5 to 8 | Not started |
 | 9. Production readiness | Started: the browser tools are public at https://redwan20617.github.io/PDF-Making/. The setups for a free Cloudflare account and a rented server are ready too |
 
-70 of 79 tools work. 69 of them can run in the browser. PowerPoint to PDF needs our server, and the server needs hosting before the public can use it. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
+70 of 79 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: Excel to PDF without a server
+## Latest: PowerPoint to PDF without a server
+
+PowerPoint to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded. It was the last finished tool that the public site didn't have.
+
+- **What it takes:** up to 20 PPTX, PPTM or PPSX files at a time, 50 MB each. For an old PPT file, a locked or a damaged one, the page says what to do.
+- **What comes out:** one PDF for each file, with a page for each slide in the size of the slides, real text in English and Bangla, links to websites and between slides, and a bookmark for each title. Several PDFs come as a ZIP.
+- **What's kept:** designs from layouts and masters, backgrounds, pictures (also cropped, turned and see-through), about 180 kinds of shapes with their colors, gradients, lines and arrowheads, groups, SmartArt, tables, lists with signs and numbers, columns, turned text, formulas and slide numbers. Shapes stay sharp when you zoom in.
+- **The result says what's different:** charts and pictures that were left out, hidden slides, fonts that were replaced, and old Bangla fonts such as SutonnyMJ.
+- **With our server, nothing changes.** There the server still makes the PDF, because LibreOffice also reads PPT files and draws charts.
+- **Files created:** `frontend/lib/powerpoint.ts`, `frontend/lib/office-outlines.ts`, `frontend/lib/pdf/from-powerpoint.ts`, `frontend/tests/powerpoint.spec.ts`.
+- **Files changed, mainly:** `frontend/components/tools/browser-office-tool.tsx`, `frontend/lib/word-shapes.ts`, `office-file.ts`, `office-fonts.ts` and `page-reader.ts`, `frontend/lib/pdf/paint.ts` and `typeset.ts`, `frontend/lib/live-tools.ts` and `tools.ts`, `frontend/scripts/bangla.cjs` and `frontend/bangla/`.
+- **Shapes in Word and Excel files are better too:** more kinds, and colors closer to Office.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** five new tests for PowerPoint to PDF, at phone and computer sizes. One of them found that links in text couldn't be clicked, which is fixed. The whole version for the live site: 413 passed, 3 skipped on purpose. The version with our server: 391 passed, 37 skipped, because they are for the browser version or only for one screen size. The English and the Bangla page make the same PDFs.
+- **Also checked, next to LibreOffice:** 30 presentations: 9 made for this with 180 shapes, tables, pictures and Bangla, 15 designs that come with LibreOffice, and 6 from our own PDF to PowerPoint. They were compared by eye. Most take about a second, and 100 crowded slides take 22 seconds. All 30 PDFs are clean in a strict checker (qpdf). 77 Word and Excel files were converted before and after this work, and no PDF changed.
+- **Not exactly like PowerPoint:** see "Known limitations". **Not checked:** Microsoft PowerPoint itself, real presentations from offices, Safari, Firefox and a real phone.
+
+## Before that: Excel to PDF without a server
 
 Excel to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded.
 
@@ -32,7 +49,7 @@ Excel to PDF needed our server, so the public site showed it as "Soon". Now it w
 - **Not exactly like Excel:** see "Known limitations". **Not checked:** Microsoft Excel itself, real Excel files from offices, Safari, Firefox and a real phone.
 - **On the live site since 28 December 2026.** There, all 164 addresses in the sitemap open, and all tests for the browser version pass on phone and computer sizes (403, and three skipped on purpose).
 
-## Before that: Word to PDF without a server
+## Earlier: Word to PDF without a server
 
 Word to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded.
 
@@ -567,12 +584,13 @@ Checked separately, on a cloud machine:
 - **HTML to PDF** is close to the page, not the same. It uses our own fonts, which look like the common ones. Shadows, turned text, moving parts, tiny background patterns and banners at the bottom of the window are left out, and a gradient becomes one color. Pages that a program builds while they load can be empty when they're stored as plain HTML.
 - **Word to PDF in the browser** is close to Word, not the same. Fonts such as Cambria, Georgia and Nikosh are replaced by similar ones, so rows and pages can end somewhere else. Charts, SmartArt, and EMF, WMF and TIFF pictures are left out, and the result says so. Notes longer than a page run over its edge, text doesn't flow around the outline of a shape, and pages with text from top to bottom or with columns of different widths come out with usual rows and equal columns.
 - **Excel to PDF in the browser** is close to what Excel prints, not the same. Charts, small charts in cells, SmartArt, pictures in headers or inside a cell, and colors and icons that follow a formula are left out, and the result says so. Printed row numbers and column letters, and slanted lines, are left out without a word, and a pattern inside a cell becomes one color. Formulas aren't calculated: a file that Excel never saved can have empty cells, and the result says so. When a file doesn't say which paper it's for, it gets A4.
+- **PowerPoint to PDF in the browser** is close to PowerPoint, not the same. Charts, and EMF, WMF and TIFF pictures are left out, and the result says so. Shadows, glow and 3-D effects are left out without a word. A pattern becomes one color, a gradient that follows a rectangle becomes round, and pictures as bullets become dots. Letters that stand on each other are turned instead. Tables in the less common ready-made styles can lose their colors. Fonts such as Cambria and Georgia are replaced, so a line can end somewhere else.
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
 - The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
 - Needs a browser from early 2024 or later. Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The Bangla texts haven't been read by someone who speaks Bangla.
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
-- Only the browser tools are public. PowerPoint to PDF needs a rented server, which costs money each month.
+- The public site has no server. A rented one would add old Office files (DOC, XLS, PPT) and charts, and costs money each month.
 
 - **OCR makes mistakes.** Clear print in the pages we made ourselves had 0 to 5 wrong letters in 100, and up to 8 in one font (Ani). No real scans or phone photos from users have been tried yet, and those will do worse. Handwriting, very blurry pictures and decorative letters can't be read.
 - **Tables don't survive OCR well.** Their columns can come out one after another instead of row by row.

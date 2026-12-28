@@ -6,10 +6,10 @@
 Browser ── pages ───────────── Next.js (frontend/)
    │                               │
    │                               └── /api/v1/* is passed on ── FastAPI (backend/) ── one program for each file
-   └── PDF work for 69 of the 70 tools happens here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
+   └── PDF work for all 70 tools can happen here: @cantoo/pdf-lib (read, write), PDF.js (previews, page images), Tesseract (reading scans), and Python with PDFium (PDFs and scans to Office)
 ```
 
-Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, Word and Excel to PDF work in the browser.
+Three tools use the server: Word, Excel and PowerPoint to PDF. Without one, they work in the browser.
 
 | Part | Choice | Why |
 |---|---|---|
@@ -248,7 +248,24 @@ This runs when the site is built without a server. It shares the opening of the 
 - Two cells share the line between them, and the thicker one wins.
 - Results of formulas come from the file. Nothing is calculated, and the page says so when a result is missing.
 
-**In the Bangla build,** "Header" and "Choice" in `lib/excel.ts` are parts of the file format. They're in `bangla/only-in.json`.
+**In the Bangla build,** "Header" and "Footer" in `lib/excel.ts` are parts of the file format. They're in `bangla/only-in.json`. Names that go to `kid`, `kids` and `within` are never translated.
+
+## PowerPoint to PDF in the browser
+
+This runs when the site is built without a server. It shares the opening of the file, the fonts, the colors and the writer with Word and Excel to PDF:
+
+1. **`lib/powerpoint.ts` reads the PPTX:** for each slide, a list of things with a box, what they're filled with, their line and their text. What a shape doesn't say itself comes from the same placeholder in the layout, then from the master, then from the theme.
+2. **`lib/office-outlines.ts` draws the ready-made shapes** (arrows, stars, callouts and so on, about 180 kinds) with the handles that change them, and shapes that someone drew freely. Word and Excel to PDF use it too.
+3. **One hidden frame lays out all texts** of all slides, one below the other, as for Word files. Tables are texts too.
+4. **`lib/pdf/from-powerpoint.ts` writes the pages.** Shapes become real lines and areas of the PDF, so they're sharp at any size. Texts are put on top at their place, turned if they have to be.
+
+**Rules that aren't obvious,** found by comparing with LibreOffice:
+
+- A shape in a group is first placed in the group, then stretched, mirrored and turned with it. Mirrored shapes keep their text readable.
+- PowerPoint puts all space between rows above the letters, and browsers put half of it below. So each paragraph is moved by the difference.
+- Space given as a percentage counts from 1.2 times the size of the letters.
+- Hidden slides aren't in the PDF, but they count in the numbers on the slides.
+- The table styles that PowerPoint offers aren't in the file. `usualTable` knows the most common ones. A table in another ready-made style comes out without its colors when the file doesn't have the style.
 
 ## Browser or server?
 
@@ -256,7 +273,7 @@ The brief describes sending every file to a server. It also says to use that des
 
 | | Browser | Server |
 |---|---|---|
-| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office, Word and Excel files to PDF when there's no server | Office files to PDF. AI later |
+| Used for | Page-level work, copying text, OCR, compression, PDFs and scans to Office, Office files to PDF when there's no server | Office files to PDF. AI later |
 | Privacy | The file never leaves the device | Uploaded, processed, deleted after use |
 | Cost per use | None | Processing, storage, traffic |
 | Usage limits | **Can't be enforced** | Enforced by the backend |

@@ -48,7 +48,7 @@ function boxesIn(page: Document) {
 }
 
 /** Tabs have no width in HTML. Gives each the one that takes it to its stop. */
-function fitTabs(page: Document, usual: number) {
+export function fitTabs(page: Document, usual: number) {
   for (const sign of page.querySelectorAll<HTMLElement>(".sign[data-side=right]")) sign.style.marginLeft = `${-sign.getBoundingClientRect().width}px`;
   const dots = new Map<string, number>();
   const all = [...page.querySelectorAll<HTMLElement>(".p")].flatMap((one) => {
@@ -66,11 +66,11 @@ function fitTabs(page: Document, usual: number) {
     const look = getComputedStyle(one);
     const left = parseFloat(one.dataset.left!) / POINT;
     const stops = one.dataset.tabs!.split(",").filter(Boolean).map((stop) => stop.split(" ")).map(([at, kind, leader]) => ({ at: parseFloat(at) / POINT, kind, leader }));
-    return [{ one, tabs, after, left, stops, width: one.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight), inset: parseFloat(look.borderLeftWidth) + parseFloat(look.paddingLeft) }];
+    return [{ one, tabs, after, left, stops, usual: parseFloat(one.dataset.usual!) / POINT || usual, width: one.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight), inset: parseFloat(look.borderLeftWidth) + parseFloat(look.paddingLeft) }];
   });
   // All first tabs, then all second ones: measuring and changing in turn would lay out the page for each.
   for (let i = 0; all.some(({ tabs }) => tabs[i]); i++) {
-    const wide = all.map(({ one, tabs, after, left, stops, width, inset }) => {
+    const wide = all.map(({ one, tabs, after, left, stops, usual, width, inset }) => {
       const tab = tabs[i];
       if (!tab) return undefined;
       const x = tab.getBoundingClientRect().left - one.getBoundingClientRect().left - inset + left;

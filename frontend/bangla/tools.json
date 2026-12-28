@@ -503,7 +503,6 @@
  "Upright": "লম্বালম্বি",
  "Normal": "স্বাভাবিক",
  "Word files (DOCX)": "Word ফাইল (DOCX)",
- "This tool doesn&apos;t have {0}, so it used similar fonts. Check that lines and pages still break where you want them.": "এই টুলে {0} নেই, তাই কাছাকাছি ফন্ট ব্যবহার হয়েছে। লাইন ও পৃষ্ঠা ঠিক জায়গায় ভাঙছে কি না দেখে নিন।",
  "Browsers can&apos;t show some kinds of pictures, such as EMF, WMF and TIFF, so they aren&apos;t in the PDF. Left out: {0}.": "ব্রাউজার EMF, WMF ও TIFF-এর মতো কিছু ধরনের ছবি দেখাতে পারে না, তাই সেগুলো PDF-এ নেই। বাদ পড়েছে: {0}টি।",
  "Changes that were tracked in the file are shown as if you had accepted them. Comments are left out.": "ফাইলে যেসব পরিবর্তন চিহ্নিত ছিল (Track Changes), সেগুলো মেনে নেওয়া হয়েছে ধরে দেখানো হয়েছে। মন্তব্য বাদ দেওয়া হয়েছে।",
  "Some letters, such as emoji, aren&apos;t in the fonts of this tool. They were added as pictures, so they can&apos;t be searched or copied.": "ইমোজির মতো কিছু অক্ষর এই টুলের ফন্টে নেই। সেগুলো ছবি হিসেবে যোগ হয়েছে, তাই খোঁজা বা কপি করা যাবে না।",
@@ -513,5 +512,10 @@
  "Some columns didn&apos;t fit on the page, so they&apos;re on pages of their own. To keep all columns together, go back and choose “Shrink to fit all columns on the page”.": "কিছু কলাম পৃষ্ঠায় আঁটেনি, তাই সেগুলো আলাদা পৃষ্ঠায় আছে। সব কলাম একসঙ্গে রাখতে ফিরে গিয়ে “সব কলাম এক পৃষ্ঠায় আঁটাতে ছোট করুন” বেছে নিন।",
  "Some formulas have no result stored in the file, so their cells are empty in the PDF: {0}. Open the file in Excel, save it, and convert it again.": "কিছু সূত্রের ফল ফাইলে সেভ করা নেই, তাই PDF-এ এই কয়টি ঘর খালি: {0}। ফাইলটি Excel-এ খুলে সেভ করুন, তারপর আবার রূপান্তর করুন।",
  "Some colors or icons in this file follow a formula, and this tool can&apos;t work those out. The numbers and texts are all there.": "এই ফাইলের কিছু রং বা চিহ্ন সূত্র দিয়ে ঠিক হয়, যা এই টুল বের করতে পারে না। সংখ্যা ও লেখা সবই আছে।",
- "Some pictures couldn&apos;t be drawn, so they aren&apos;t in the PDF: {0}. This happens with pictures in headers or inside a cell, and with EMF, WMF and TIFF pictures.": "কিছু ছবি আঁকা যায়নি, তাই PDF-এ এই কয়টি নেই: {0}। হেডারের ছবি, ঘরের ভেতরে বসানো ছবি এবং EMF, WMF ও TIFF ছবিতে এমন হয়।"
+ "Some pictures couldn&apos;t be drawn, so they aren&apos;t in the PDF: {0}. This happens with pictures in headers or inside a cell, and with EMF, WMF and TIFF pictures.": "কিছু ছবি আঁকা যায়নি, তাই PDF-এ এই কয়টি নেই: {0}। হেডারের ছবি, ঘরের ভেতরে বসানো ছবি এবং EMF, WMF ও TIFF ছবিতে এমন হয়।",
+ "PowerPoint files (PPTX)": "PowerPoint ফাইল (PPTX)",
+ "This tool doesn&apos;t have {0}, so it used similar fonts. {1}": "এই টুলে {0} নেই, তাই কাছাকাছি ফন্ট ব্যবহার হয়েছে। {1}",
+ "Check that lines still break where you want them.": "লাইন ঠিক জায়গায় ভাঙছে কি না দেখে নিন।",
+ "Check that lines and pages still break where you want them.": "লাইন ও পৃষ্ঠা ঠিক জায়গায় ভাঙছে কি না দেখে নিন।",
+ "Hidden slides aren&apos;t in the PDF: {0}. To include them, show them in PowerPoint, save the file, and convert it again.": "লুকানো স্লাইড PDF-এ নেই: {0}টি। সেগুলো রাখতে চাইলে PowerPoint-এ স্লাইডগুলো দেখানোর ব্যবস্থা করুন, ফাইলটি সেভ করুন, তারপর আবার রূপান্তর করুন।"
 }

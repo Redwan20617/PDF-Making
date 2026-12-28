@@ -5,7 +5,7 @@ There are three ways. Start with the easiest, and move on when you need more.
 | | Free, on GitHub Pages | Free, on Cloudflare | On a rented server |
 |---|---|---|---|
 | Good for | Showing the site and trying it out | A public site | Everything |
-| Tools | The 69 that work in the browser. PowerPoint to PDF is marked "Soon" | The same 69 | All 70 |
+| Tools | All 70, in the browser | The same | The same. Word, Excel and PowerPoint to PDF also take old files (DOC, XLS, PPT) and draw charts |
 | Uploads | None | None | For Word, Excel and PowerPoint to PDF |
 | Cost | Nothing | Nothing | About €9 to €15 a month, and the address |
 | Address | `redwan20617.github.io/PDF-Making` | A free one, such as `potro.yourname.workers.dev`, or your own | Your own |

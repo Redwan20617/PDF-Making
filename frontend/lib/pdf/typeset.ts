@@ -33,6 +33,8 @@ const fetched = async (path: string) => {
   return answer.arrayBuffer();
 };
 
+export type Plain = boolean | "unjoined";
+
 /** The name for a font or picture in the list that the text is written with. */
 export type NameFor = (kind: "Font" | "XObject", ref: PDFRef) => PDFName;
 
@@ -41,7 +43,7 @@ export async function openTypesetter(doc: PDFDocument) {
   const { context } = doc;
   const { Blob, Buffer, Face: FontFile, Feature, Font, shape } = await (import(/* turbopackIgnore: true */ LIBRARY) as Promise<typeof import("harfbuzzjs")>);
   const faces = new Map<string, Face>();
-  const unpaired = ["kern", "liga", "clig"].map((name) => new Feature(name, 0));
+  const [kern, ...joins] = ["kern", "liga", "clig"].map((name) => new Feature(name, 0));
 
   async function open(path: string) {
     const known = faces.get(path);
@@ -87,8 +89,8 @@ export async function openTypesetter(doc: PDFDocument) {
   }
 
   return {
-    /** The commands that write one row, starting at x,y. The color must be set already. `spacing` is extra room after each letter, and `plain` writes letters without moving or joining pairs. */
-    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor, spacing = 0, plain = false) {
+    /** The commands that write one row, starting at x,y. The color must be set already. `spacing` is extra room after each letter, and `plain` writes letters without moving or joining pairs, or only without joining them. */
+    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor, spacing = 0, plain: Plain = false) {
       const faces = await Promise.all(fontFiles(style).map(open));
       // Scripts that run from right to left change the order of the whole row.
       const runs = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe]/.test(text) ? [{ face: undefined, text }] : runsOf(text, faces);
@@ -103,7 +105,7 @@ export async function openTypesetter(doc: PDFDocument) {
         const buffer: Shaper = new Buffer();
         buffer.addText(run);
         buffer.guessSegmentProperties();
-        shape(face.font, buffer, plain ? unpaired : undefined);
+        shape(face.font, buffer, plain === "unjoined" ? joins : plain ? [kern, ...joins] : undefined);
         const infos = buffer.getGlyphInfos();
         const places = buffer.getGlyphPositions();
         const starts = [...new Set(infos.map(({ cluster }) => cluster)), run.length];
