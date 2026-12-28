@@ -264,11 +264,9 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     if (look.display === "inline" || !(/[1-9]/.test(look.borderWidth) || paint(look.backgroundColor).alpha > 0 || look.boxShadow !== "none")) return;
     if (box.h < 350) return void whole.push({ top: box.y, bottom: box.y + box.h, soft: true });
     // The edge of a large box stays with the first and last row in it.
-    const parts = whole.slice(before).filter(({ soft }) => !soft);
-    if (parts.length) {
-      whole.push({ top: box.y, bottom: Math.max(box.y, Math.min(...parts.map(({ bottom }) => bottom))), soft: true });
-      whole.push({ top: Math.max(...parts.map(({ top }) => top)), bottom: box.y + box.h, soft: true });
-    }
+    let [first, last] = [Infinity, -Infinity];
+    for (let i = before; i < whole.length; i++) if (!whole[i].soft) [first, last] = [Math.min(first, whole[i].bottom), Math.max(last, whole[i].top)];
+    if (first < Infinity) whole.push({ top: box.y, bottom: first, soft: true }, { top: last, bottom: box.y + box.h, soft: true });
   }
 
   async function draw(one: Element, look: CSSStyleDeclaration, around: Around, layer: Layer, starts: boolean): Promise<Rect> {
@@ -427,7 +425,7 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
       }
     };
     let width: number | undefined;
-    const blank = () => (width ??= spaceOf(node, look, style, size) + spacing);
+    const blank = () => (width ??= spaceOf(look, style, size) + spacing);
     for (const { 0: word, index } of text.matchAll(/[^\s\u200b\u00ad]+/g)) {
       range.setStart(node, index);
       range.setEnd(node, index + word.length);
@@ -453,7 +451,8 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
     done(/\s$/.test(text) ? " " : "");
   }
   const spaces = new Map<string, number>();
-  function spaceOf(node: Text, look: CSSStyleDeclaration, style: Style, size: number) {
+  const numbers = new Map<Element, Map<Element, number>>(); // of the items in each list
+  function spaceOf(look: CSSStyleDeclaration, style: Style, size: number) {
     const key = `${JSON.stringify(style)} ${size} ${look.wordSpacing}`;
     if (!spaces.has(key)) {
       pen!.font = cssFont(style, 100);
@@ -464,15 +463,19 @@ async function read(view: Window & typeof globalThis, page: Document, width: num
 
   function marker(one: Element, look: CSSStyleDeclaration, box: Rect, ascent: number, write: (text: string, at: Rect) => void, size: number, style: Style) {
     const list = one.parentElement!;
-    const items = [...list.children].filter((item) => item.localName === "li");
-    let count = list.localName === "ol" && list.hasAttribute("reversed") ? items.length : 1;
-    const step = count > 1 ? -1 : 1;
-    if (list.hasAttribute("start")) count = parseInt(list.getAttribute("start")!) || 1;
-    for (const item of items) {
-      if (item.hasAttribute("value")) count = parseInt(item.getAttribute("value")!) || count;
-      if (item === one) break;
-      count += step;
+    if (!numbers.has(list)) {
+      const items = [...list.children].filter((item) => item.localName === "li");
+      const back = list.localName === "ol" && list.hasAttribute("reversed");
+      let count = list.hasAttribute("start") ? parseInt(list.getAttribute("start")!) || 1 : back ? items.length : 1;
+      const all = new Map<Element, number>();
+      for (const item of items) {
+        if (item.hasAttribute("value")) count = parseInt(item.getAttribute("value")!) || count;
+        all.set(item, count);
+        count += back ? -1 : 1;
+      }
+      numbers.set(list, all);
     }
+    const count = numbers.get(list)!.get(one) ?? 1;
     const text = markerOf(look.listStyleType, count);
     if (!text) return;
     range.selectNodeContents(one);

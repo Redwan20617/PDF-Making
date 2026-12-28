@@ -23,12 +23,12 @@ This tool was planned for the server. But a browser already knows how to lay out
 - **Choices:** A4 or US Letter, upright or sideways, and four sizes of margins.
 - **Safe with pages from strangers:** programs in the page never run, and nothing is loaded from other websites. When pictures or styles are missing for that reason, the result says so.
 - **A web address can't be typed in.** Browsers don't let one site read another. That would need our server.
-- **Also done:** Bangla numbers from Page Numbers are real text now, so they can be searched and copied. A page that doesn't exist says so in both languages.
+- **Also done:** Bangla numbers from Page Numbers are real text now, so they can be searched and copied. On 600 pages that takes 0.9 seconds instead of 7.9. A page that doesn't exist says so in both languages.
 - **Files created:** `frontend/lib/page-reader.ts`, `frontend/lib/web-page.ts`, `frontend/lib/pdf/from-html.ts`, `frontend/components/tools/html-tool.tsx`.
 - **Files changed, mainly:** `frontend/lib/type.ts`, `frontend/lib/pdf/typeset.ts` and `stamp.ts`, `frontend/lib/live-tools.ts`, `frontend/lib/limits.ts`, `frontend/app/tools/[slug]/page.tsx`, `frontend/app/not-found.tsx`, `frontend/bangla/`, `frontend/scripts/bangla.cjs`, and the tests.
 - **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
-- **Tested:** @@TESTS@@
-- **Also checked:** 14 pages were converted and looked at next to Chrome's own print, among them a page of Node.js documentation, a page of PyPI, a page of another PDF site and three of ours. A strict checker found no problems in the PDFs. A page of 1 MB became 284 pages in 7.5 seconds.
+- **Tested:** the version with our server passes 391 tests, and the one for GitHub Pages 379, on phone and computer sizes. Three in each are skipped on purpose. After that, one change made very long pages faster, and the 44 tests around this tool ran again on the version with our server. New tests check the text, links, bookmarks and page breaks, 23 ways in which a page could reach another server, saved pages with styles and pictures, and that the English and the Bangla site make the same PDF.
+- **Also checked:** 14 pages were converted and looked at next to Chrome's own print, among them a page of Node.js documentation, a page of PyPI, a page of another PDF site and three of ours. A strict checker found no problems in the PDFs. A page of 1 MB became 284 pages in 7.5 seconds, and one of 4.8 MB 1,004 pages in 23.
 - **Not exactly like the page:** see "Known limitations". **Not checked:** Safari, Firefox and a real phone.
 - **Not on the live site yet.**
 
@@ -401,7 +401,7 @@ Checked separately, on a cloud machine:
 | 12-megapixel PNG to PDF | 1.8 s, with a 0.9 s freeze |
 | Unlock and re-lock 38 files locked by another program (qpdf) with 128-bit RC4, 128-bit AES and 256-bit AES | Pages look identical, titles and XMP are kept, qpdf finds no problems. Locked again with a Bangla password, they open in qpdf and in PDFium, which Chrome uses |
 | Number, watermark and clean 6 sample PDFs, one of them Bangla | Only the marks changed on the pages; cleaned files look identical. One file has the harmless warning described below |
-| 600-page PDF: watermark, English numbers, Bangla numbers, protect, remove metadata | 0.9 s, 0.9 s, 7.9 s, 1.3 s, 0.3 s. Longest freeze 0.35 s |
+| 600-page PDF: watermark, English numbers, Bangla numbers, protect, remove metadata | 0.9 s, 0.9 s, 0.9 s, 1.3 s, 0.3 s. Longest freeze 0.35 s |
 | Mix 20 pages of 6 sample PDFs, one of them Bangla, in a shuffled order | Every page looks identical to its original, and qpdf finds no problems |
 | Arrange 605 pages from two files | Opens in 0.2 s, merges in 0.9 s, longest freeze 0.1 s |
 | Merge four files, about 196 MB in total (Phase 1) | 1.9 s, longest freeze 0.12 s |
