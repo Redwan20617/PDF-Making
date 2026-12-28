@@ -31,7 +31,7 @@ Every page and every tool now exists in Bangla too, below `/bn`. The globe at th
 - **Tested:** the version with our server passes 381 tests, and the one for GitHub Pages 369, on phone and computer sizes. Three in each are skipped on purpose. New ones check that no text lacks its Bangla, that the menu leads to the same page, and that files come out right.
 - **Also checked:** every button of all 66 browser tools on the Bangla site, and the width of all 95 Bangla pages on a phone. The English tests also ran on a copy where each translated text was marked. That showed one translated text inside a file, "Page 5 of 7", which stays English now when English numbers are chosen.
 - **Not checked:** the wording, by someone who speaks Bangla. No real phone, and neither Safari nor Firefox.
-- **Not published yet.**
+- **On the live site since 28 December 2026.** There, all 158 addresses in the sitemap open, and the tests for the Bangla pages, starting up, merging and the site's pages passed on phone and computer sizes (60, and two skipped on purpose).
 
 ## Before that: buttons that always answer, and every tool on the homepage
 
