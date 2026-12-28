@@ -11,5 +11,10 @@ export class LockedError extends PdfError {
 export function explain(error: unknown, fallback: string) {
   if (error instanceof PdfError) return error.message;
   console.error(error); // unexpected, so leave something to trace it by
+  if (!("withResolvers" in Promise)) return "This browser is too old for this tool. Update it, or try another one."; // PDF.js needs that, so one from early 2024 or later
+  // The connection dropped, or a new version of the site has replaced the files that this page asks for.
+  if (error instanceof Error && (error.name === "ChunkLoadError" || /imported module|failed to fetch|load failed|networkerror/i.test(error.message))) {
+    return "A part of this tool couldn't be loaded. Check your connection, then reload this page and try again.";
+  }
   return fallback;
 }

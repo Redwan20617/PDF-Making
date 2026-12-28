@@ -8,9 +8,10 @@ import { ToolCard } from "@/components/ui/tool-card";
 import { plural } from "@/lib/format";
 import { CATEGORIES, TOOLS } from "@/lib/tools";
 
-export function ToolDirectory({ initialCategory = "all" }: { initialCategory?: string }) {
+/** Every tool, by category, with a search. `short` fits as many as possible on the screen. */
+export function ToolDirectory({ short }: { short?: boolean }) {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState(initialCategory);
+  const [category, setCategory] = useState("all");
 
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
   // A search looks through every category, whichever one is selected.
@@ -22,8 +23,8 @@ export function ToolDirectory({ initialCategory = "all" }: { initialCategory?: s
   const groups = CATEGORIES.map((group) => ({ ...group, tools: matches.filter((tool) => tool.category === group.slug) })).filter((group) => group.tools.length);
 
   return (
-    <div className="grid gap-8">
-      <div className="grid gap-4">
+    <div className={`grid ${short ? "gap-5" : "gap-8"}`}>
+      <div className={`grid ${short ? "gap-3" : "gap-4"}`}>
         <label className="relative block max-w-xl">
           <span className="sr-only">Search tools</span>
           <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted" aria-hidden />
@@ -56,19 +57,21 @@ export function ToolDirectory({ initialCategory = "all" }: { initialCategory?: s
       </div>
 
       {groups.map((group) => (
-        <section key={group.slug} aria-labelledby={`group-${group.slug}`} className="grid gap-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-4">
-            <h3 id={`group-${group.slug}`} className="text-lg">
+        <section key={group.slug} aria-labelledby={`group-${group.slug}`} className={short ? "grid gap-2 lg:grid-cols-[8.5rem_1fr] lg:gap-4" : "grid gap-4"}>
+          <div className={short ? "lg:pt-4" : "flex flex-wrap items-baseline justify-between gap-x-4"}>
+            <h2 id={`group-${group.slug}`} className={short ? "text-base" : "text-lg"}>
               {group.name}
-            </h3>
-            <Link href={`/tools/${group.slug}`} className="text-sm font-medium text-brand-600 hover:underline">
-              About {group.name}
-            </Link>
+            </h2>
+            {!short && (
+              <Link href={`/tools/${group.slug}`} className="text-sm font-medium text-brand-600 hover:underline">
+                About {group.name}
+              </Link>
+            )}
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <ul className={short ? "grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"}>
             {group.tools.map((tool) => (
               <li key={tool.slug}>
-                <ToolCard tool={tool} />
+                <ToolCard tool={tool} short={short} />
               </li>
             ))}
           </ul>

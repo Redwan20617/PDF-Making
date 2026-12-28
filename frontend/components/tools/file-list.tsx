@@ -82,7 +82,7 @@ export function useFileList<Info>(kind: Kind<Info>) {
     );
   }
 
-  // Files chosen on the homepage arrive here.
+  // A file from another tool arrives here.
   const addRef = useRef(add);
   useEffect(() => {
     const files = takeHandedOff();

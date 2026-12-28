@@ -116,7 +116,7 @@ function Split({ pdf }: { pdf: OnePdf }) {
           {view}
           <ActionBar>
             <p className="text-sm text-muted sm:self-center" aria-live="polite">
-              {groups?.length ? `Makes ${plural(groups.length, "file")}.` : maxBytes ? "The number of files depends on what fits." : "Pages you leave out won't be saved."}
+              {groups?.length ? `Makes ${plural(groups.length, "file")}.` : maxBytes ? "The number of files depends on what fits." : "Nothing to split yet. Fill in the box above."}
             </p>
             <Button size="lg" onClick={split} disabled={!maxBytes && !groups?.length}>
               Split PDF

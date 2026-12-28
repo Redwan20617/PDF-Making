@@ -25,7 +25,7 @@ export const get = <T>(dict: PDFDict | undefined, name: string, kind: Kind<T>) =
 const numbers = (list?: PDFArray) => (list ? Array.from({ length: list.size() }, (_, i) => as(list.lookup(i), PDFNumber)?.asNumber() ?? 0) : []);
 
 /** Names in a PDF are bytes. Those of forms are nearly always UTF-8. */
-export const nameOf = (text: string) => key(String.fromCharCode(...new TextEncoder().encode(text)));
+const nameOf = (text: string) => key(String.fromCharCode(...new TextEncoder().encode(text)));
 function nameText(name: PDFName) {
   const bytes = name.asBytes();
   try {
@@ -42,7 +42,7 @@ export function textOf(value: PDFObject | undefined): string {
 }
 
 /** A place and everything it belongs to, itself first. */
-export function family(dict: PDFDict) {
+function family(dict: PDFDict) {
   const all = [dict];
   for (let up = get(dict, "Parent", PDFDict); up && !all.includes(up); up = get(up, "Parent", PDFDict)) all.push(up);
   return all;
@@ -236,7 +236,7 @@ function circle(cx: number, cy: number, r: number) {
 }
 
 /** Draws fields the way they look with an answer in them. Readers only show what's drawn. */
-export async function openDresser(doc: PDFDocument) {
+async function openDresser(doc: PDFDocument) {
   const { context } = doc;
   const type = await openTypesetter(doc);
 

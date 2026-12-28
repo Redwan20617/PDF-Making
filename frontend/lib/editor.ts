@@ -55,7 +55,7 @@ export type TextItem = Base & {
   text: string; size: number; color: string; family: Family | "own"; bold: boolean; italic: boolean; align: "left" | "center" | "right";
   line?: Line;
 };
-export type ImageItem = Base & Box & { kind: "image"; file: File; url: string };
+type ImageItem = Base & Box & { kind: "image"; file: File; url: string };
 /** A line or arrow goes from x,y to x+w,y+h, so its w and h can be negative. */
 export type ShapeItem = Base & Box & { kind: "shape"; shape: Shape; color: string; fill?: string; thick: number };
 export type InkItem = Base & { kind: "ink"; points: Point[]; color: string; thick: number };
@@ -66,7 +66,7 @@ export type Goal = { url: string } | { page: number };
 /** `from` is its place in the page's own list. A link of the PDF that does something else, such as opening a file, has no goal. */
 export type LinkItem = Base & Box & { kind: "link"; goal?: Goal; from?: number };
 export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem | FieldItem | LinkItem;
-export type Kind = Item["kind"];
+type Kind = Item["kind"];
 
 /** A page of the new file. Pages of the PDF appear at most once. */
 export type Sheet = PageRef & { id: number; turn: number; /** Of the page before it's turned here. */ size: [number, number] };

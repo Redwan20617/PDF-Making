@@ -60,7 +60,7 @@ export function loadStyle(style: Style, text = "") {
   return document.fonts.load(cssFont(style, 16), text || "a");
 }
 
-export type Row = { /** From the left of the box. */ x: number; /** The baseline, from the top of the box. */ y: number; text: string; /** Letters of the PDF's own font, when it has them all, with their places in this row's text. */ letters?: Placed[] };
+type Row = { /** From the left of the box. */ x: number; /** The baseline, from the top of the box. */ y: number; text: string; /** Letters of the PDF's own font, when it has them all, with their places in this row's text. */ letters?: Placed[] };
 export type Layout = {
   rows: Row[];
   /** Letter height. Differs from the item's when a similar font would take more or less room than the PDF's own. */

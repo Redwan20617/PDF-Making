@@ -41,7 +41,7 @@ Three tools use the server: Word, Excel and PowerPoint to PDF.
 | Folder | Contents |
 |---|---|
 | `app/` | Pages |
-| `components/ui/` | Design system |
+| `components/ui/` | Design system: every shared part, such as buttons, cards and the drop area |
 | `components/tools/` | One component per kind of tool, plus the parts they share |
 | `lib/tools.ts` | Tool catalogue: names, addresses, categories |
 | `lib/live-tools.ts` | Page content for tools that work. Being listed here is what makes a tool live |
@@ -55,6 +55,13 @@ Three tools use the server: Word, Excel and PowerPoint to PDF.
 3. Add its page content to `lib/live-tools.ts`. That turns on its page, badge, sitemap entry and search listing.
 4. Add the component to `WORKSPACES` in `app/tools/[slug]/page.tsx`.
 5. Test it with real files, including a damaged and a locked one. Import `test` from `tests/fixtures.ts`, which fails if anything leaves the page.
+
+### Which browsers work, and what happens while a page loads
+
+- **Browsers from early 2024 or later:** Chrome 119, Safari and iOS 17.4, Firefox 122. PDF.js sets this limit. We use its `legacy` build (`resolveAlias` in `next.config.ts`, and `scripts/copy-assets.mjs`), because the usual one needs a browser from 2026 and stops without a message in others. In an older browser, tools say that it's too old (`lib/pdf/error.ts`).
+- **A press before the code has loaded** is kept and repeated when the page is ready (`components/start-up.tsx`). The drop area is a `<label>`, so choosing files needs no code at all, and files chosen early are picked up later.
+- **Code that doesn't arrive** makes the page load itself again, once. If that doesn't help, a message says that the buttons don't work and what to do. The files of an old version are gone as soon as a new one is published, so a page that stayed open can miss some too. Tools then ask for a reload instead of blaming the file.
+- **Tool cards don't fetch their page in advance,** because the homepage has 79. They show a turning circle from the press until the page is there.
 
 ### Why we don't use pdf-lib's `copyPages`
 

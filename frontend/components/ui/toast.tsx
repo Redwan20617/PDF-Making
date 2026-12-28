@@ -31,8 +31,9 @@ export function Toaster() {
     () => toasts,
     () => NONE,
   );
+  // Never over the buttons that a tool has at the bottom. An editor has them at the top as well, so there it goes just above the lowest.
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 bottom-4 z-50 max-sm:[body:has([role=application])_&]:bottom-36 grid gap-2 sm:left-auto sm:w-96">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-4 top-20 z-50 grid gap-2 sm:left-auto sm:w-96 [body:has([role=application])_&]:top-auto [body:has([role=application])_&]:bottom-42 sm:[body:has([role=application])_&]:bottom-20">
       {items.map(({ id, tone, message }) => (
         <div key={id} className="enter pointer-events-auto relative rounded-control shadow-raised [&>div]:pr-12">
           <Notice tone={tone}>{message}</Notice>

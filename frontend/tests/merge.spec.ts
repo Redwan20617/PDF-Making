@@ -71,13 +71,6 @@ test("enforces the file limit", async ({ page }) => {
   await expect(page.getByText("50 files · 50 pages")).toBeVisible({ timeout: 20_000 }); // reading 50 files is slow on a busy machine
 });
 
-test("files chosen on the homepage open in the merge tool", async ({ page }) => {
-  await page.goto("/");
-  await choose(page, [await makePdf("a.pdf", { pages: 1, width: 210 }), await makePdf("b.pdf", { pages: 1, width: 220 })]);
-  await expect(page).toHaveURL(/\/tools\/merge-pdf$/);
-  await expect(page.getByText("2 files · 2 pages")).toBeVisible();
-});
-
 test("mergePdfs reports real steps and stops when cancelled", async () => {
   const { buffer } = await makePdf("a.pdf", { pages: 1, width: 210 });
   const files = [1, 2, 3].map((n) => new File([buffer], `${n}.pdf`));
@@ -148,7 +141,7 @@ test("going back from the pages keeps the files, and asks before losing changes"
 test("pages from another PDF go after the selected page, and unreadable files are refused", async ({ page }) => {
   await page.goto("/tools/add-pages-to-pdf");
   await choose(page, await makePdf("report.pdf", { pages: 3, width: 210, vary: true }));
-  await expect(page.getByText("3 pages", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 pages · Nothing to save yet", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
 
   await page.getByRole("button", { name: "Page 1, position 1" }).click();
@@ -156,7 +149,7 @@ test("pages from another PDF go after the selected page, and unreadable files ar
   await expect(page.getByText("locked.pdf wasn't added. This PDF is password-protected.")).toBeVisible();
   await expect(page.getByText("5 pages · 2 selected")).toBeVisible();
   await act(page, "Undo");
-  await expect(page.getByText("3 pages", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 pages · Nothing to save yet", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Page 1, position 1" }).click();
   await choose(page, await makePdf("extra2.pdf", { pages: 2, width: 410, vary: true }));
   await expect(page.getByText("5 pages · 2 selected")).toBeVisible();

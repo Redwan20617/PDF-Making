@@ -2,7 +2,7 @@ import type { WorkOptions } from "./document";
 import { PdfError } from "./error";
 import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
 
-export const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png" };
+const IMAGE_TYPES = { jpg: "image/jpeg", png: "image/png" };
 export type ImageFormat = keyof typeof IMAGE_TYPES;
 
 /** Draws the given pages (counted from 0) as pictures. `reduced` counts pages too big for the chosen detail. */

@@ -63,7 +63,7 @@ function colorsIn(jpeg: Uint8Array) {
 
 const SMALL = 16; // points of a picture. Files draw lines, dots and shadows with these
 
-export type Picture = { page: number; blob: Blob; type: "jpg" | "png"; width: number; height: number };
+type Picture = { page: number; blob: Blob; type: "jpg" | "png"; width: number; height: number };
 
 /** The pictures on these pages, counted from 0, each one once. Photos come out exactly as they're stored. `reduced` were too large for this device. */
 export async function extractPictures(file: File, pages: number[], { signal, onProgress }: WorkOptions = {}) {

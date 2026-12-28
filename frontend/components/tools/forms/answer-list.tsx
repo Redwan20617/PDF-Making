@@ -5,7 +5,7 @@ import { plural } from "@/lib/format";
 import { isEmpty, shownAs, writeDate, type Answer, type Field } from "@/lib/form";
 import { Choices, DatePicker, isFixed, valueFor, type FillActions } from "./fill-page";
 
-export type Row = { field: Field; label: string; /** What each box or circle stands for. */ choices: string[]; answer: Answer };
+type Row = { field: Field; label: string; /** What each box or circle stands for. */ choices: string[]; answer: Answer };
 type Props = { rows: Row[]; active?: string; on: FillActions };
 
 /** Every field with its name, for those who'd rather not look for them on the page. Easier on a phone, and with a screen reader. */

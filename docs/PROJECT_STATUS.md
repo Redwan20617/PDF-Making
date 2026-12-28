@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 27 December 2026
+Last updated: 28 December 2026
 
 | Phase | State |
 |---|---|
@@ -14,7 +14,30 @@ Last updated: 27 December 2026
 
 69 of 79 tools work. 66 of them run in the browser. Three need our server, and the server needs hosting before the public can use them. The other ten can't be made without AI (six), accounts (one) or new server work (three), see "What's left".
 
-## Latest: Scanned PDF to Word and Scanned PDF to Excel without a server
+## Latest: buttons that always answer, and every tool on the homepage
+
+Buttons didn't work all the time. So every button on the 66 tools that work in the browser was pressed. In an up-to-date browser with a good connection they answered, so the causes were around them:
+
+| What went wrong | Now |
+|---|---|
+| **In browsers from before 2026 no tool could show a PDF,** and there was no message. PDF.js needs a very new browser unless its other build is used | Works in browsers from early 2024 on. Older ones get a message |
+| **A press while the page was still loading was lost.** On a slow phone that takes one to three seconds | It's kept and done when the page is ready. Files can be chosen at once |
+| **One lost script made every button on the page useless** (9 of the 10 scripts) | The page loads itself again, and if that doesn't help, it says what's wrong |
+| **After a new version was published, pages that were still open** said that the device had run out of memory | They ask for a reload |
+| **A press on a tool showed nothing for up to three seconds** on a slow phone | A turning circle shows at once |
+| **Short messages, such as "1 file skipped", lay on the main button** for six seconds, and on the zoom buttons of the editors | They show at the top of tool pages, and above the zoom buttons in editors |
+| **Gray buttons without a reason** in Split PDF and the page tools, and "Move earlier" on a page that was already first | The reason is next to the button, and the button is off when there's nothing to move |
+
+- **The homepage starts with all 79 tools,** by category, with the search above them. The large drop box for merging, "Popular tools" and the list of one category at a time are gone, because the full list replaces them.
+- **Deleted:** the page `/design-system`, which was public but only showed sample buttons, the homepage's drop box, and settings that nothing else used. A search for unused files, packages and code found nothing else, apart from the server's versions of seven tools that now run in the browser. They stay for the planned API and Premium.
+- **Texts put right:** the homepage said that a scan has to go through OCR PDF before PDF to Word, and Premium promised scans to Word and Excel, which are free now.
+- **Files created:** `frontend/components/start-up.tsx`, `frontend/components/ui/opening.tsx`, `frontend/tests/start-up.spec.ts`. **Files deleted:** `frontend/app/design-system/`, `frontend/components/hero-dropzone.tsx`.
+- **Files changed, mainly:** `frontend/app/page.tsx`, `frontend/components/tool-directory.tsx`, `frontend/components/ui/dropzone.tsx` and `tool-card.tsx`, `frontend/lib/pdf/error.ts`, `frontend/next.config.ts`, and the tests.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** 366 browser tests passed on phone and computer sizes, and 354 on the version for GitHub Pages, below its address. That was before the fix for short messages. The full run after it isn't finished yet. In each, two were skipped on purpose, as before. The new ones cover a press and a file before the page is ready, lost code, a missing part and older browsers. A script pressed every button that shows after choosing a file, on all 66 tools that work in the browser, and all answered. An open page also kept working when the site was replaced under it. The older browsers were imitated by taking away what they lack, so no real old browser was tried. The server's program didn't change, so its own tests weren't run again.
+- **Not on the live site yet.**
+
+## Before that: Scanned PDF to Word and Scanned PDF to Excel without a server
 
 Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the scan isn't uploaded. Only three tools are left that need a server: Word, Excel and PowerPoint to PDF.
 
@@ -40,7 +63,7 @@ Both needed our server, so the public site showed them as "Soon". Now they work 
 | A scan of 200 pages, 88 MB | Worked. 17 minutes on our cloud machine, and at most 1.1 GB of memory. That's a lot for a phone, so the page says that a computer is much faster |
 | The first download | 21 MB |
 
-## Before that: PDF to Excel and PDF to PowerPoint without a server
+## Earlier: PDF to Excel and PDF to PowerPoint without a server
 
 Both needed our server, so the public site showed them as "Soon". Now they work in the browser, and the file isn't uploaded.
 
@@ -166,7 +189,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 ## Phase 1: what was built
 
 - **Brand:** working name Potro (from পত্র, "leaf" or "document"), logo, colors, Geist type, Lucide icons. The name is set in `frontend/lib/site.ts`.
-- **Design system:** all 20 component types from the brief. See them at `/design-system`.
+- **Design system:** all 20 component types from the brief. They're in `frontend/components/ui/`.
 - **Pages:** homepage (11 sections), tool directory with search and category filter, 10 category pages, 79 tool pages, pricing, privacy, developers, log in, 404 and error pages.
 - **Merge PDF:** first real tool, and the pattern for the rest. Previews, drag or arrow-button ordering, limits, real progress, cancel, output check, download.
 - **Search basics:** per-page titles, descriptions and canonical links, sitemap, robots.txt, structured data on live tools. Unfinished tool pages are kept out of search engines.
@@ -469,7 +492,7 @@ Checked separately, on a cloud machine:
 - **Markdown to PDF** shows pictures as their description, and leaves out what HTML tags do. Formulas and diagrams stay as text.
 - **PDF to HTML, Markdown and EPUB** keep the content, not the look. Headings and tables are found by size and place, so some are missed.
 - The new Office files and e-books haven't been opened in Microsoft Office or on an e-reader.
-- Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
+- Needs a browser from early 2024 or later. Not tested in Safari or Firefox, or on a real phone. Large files may exceed a phone's memory.
 - The interface is English only. The language menu shows Bangla as "Soon".
 - Terms of Service, Help Center, Contact, cookie and retention policies aren't written. They need business details and a lawyer.
 - Only the browser tools are public. The three server tools need a rented server, which costs money each month.

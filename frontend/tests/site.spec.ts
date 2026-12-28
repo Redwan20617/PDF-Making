@@ -1,13 +1,13 @@
 import { expect, test } from "./fixtures";
 import { LIVE } from "@/lib/live-tools";
-import { CATEGORIES, POPULAR, TOOLS, toolBySlug } from "@/lib/tools";
+import { CATEGORIES, TOOLS, toolBySlug } from "@/lib/tools";
 
-const PAGES = ["/", "/tools", "/tools/merge-pdf", "/tools/organize-pdf", "/tools/ocr-pdf", "/pricing", "/privacy", "/developers", "/login", "/design-system"];
+const PAGES = ["/", "/tools", "/tools/merge-pdf", "/tools/organize-pdf", "/tools/ocr-pdf", "/pricing", "/privacy", "/developers", "/login"];
 
 test("the catalogue has unique addresses and no broken references", () => {
   const slugs = [...TOOLS, ...CATEGORIES].map(({ slug }) => slug);
   expect(new Set(slugs).size).toBe(slugs.length);
-  for (const slug of [...POPULAR, ...Object.keys(LIVE), ...TOOLS.flatMap((tool) => tool.live?.related ?? [])]) expect(toolBySlug(slug), slug).toBeTruthy();
+  for (const slug of [...Object.keys(LIVE), ...TOOLS.flatMap((tool) => tool.live?.related ?? [])]) expect(toolBySlug(slug), slug).toBeTruthy();
   for (const tool of TOOLS) expect(CATEGORIES.some(({ slug }) => slug === tool.category), tool.slug).toBe(true);
 });
 
@@ -46,11 +46,14 @@ test("search looks through every category", async ({ page }) => {
   await expect(search).toHaveValue("");
 });
 
-test("the homepage recommends only tools that work", async ({ page }) => {
+test("the homepage starts with every tool, and suggests only ones that work", async ({ page }) => {
   await page.goto("/");
-  const popular = page.locator("section", { has: page.locator("#popular") });
-  await expect(popular.getByRole("listitem")).toHaveCount(8);
-  await expect(popular.getByText("Soon")).toHaveCount(0);
+  const cards = page.locator("main section[aria-labelledby^=group-] li");
+  await expect(cards).toHaveCount(TOOLS.length);
+  await expect(cards.getByText("Soon")).toHaveCount(TOOLS.filter((tool) => !tool.live).length);
+  await expect(cards.first()).toBeInViewport({ ratio: 1 });
+  await page.getByRole("button", { name: "PDF Forms" }).click();
+  await expect(cards).toHaveCount(TOOLS.filter((tool) => tool.category === "pdf-forms").length);
   const uses = page.locator("section", { has: page.locator("#use-cases") });
   for (const tab of await uses.getByRole("tab").all()) {
     await tab.click();
@@ -63,7 +66,7 @@ test("live tools work and unfinished tools say so", async ({ page }) => {
   test.slow(); // opens every tool
   await page.goto("/sitemap.xml");
   const sitemap = await page.content();
-  for (const tool of TOOLS.filter((item) => item.live || POPULAR.includes(item.slug))) {
+  for (const tool of TOOLS.filter((item) => item.live || item.category === "ai-pdf-tools")) {
     await page.goto(`/tools/${tool.slug}`);
     await expect(page.locator("main input[type=file]")).toHaveCount(tool.live ? 1 : 0);
     await expect(page.locator("meta[name=robots]")).toHaveCount(tool.live ? 0 : 1);

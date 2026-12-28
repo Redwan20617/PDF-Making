@@ -52,6 +52,8 @@ export function PageEditor({ sources, outputName, reversed, allSelected, merging
   const change = (next: Tile[]) => setHistory((all) => [...all, next]);
   const isSelected = (tile: Tile) => selected.has(tile.id);
   const count = tiles.filter(isSelected).length;
+  const first = tiles.slice(0, count).every(isSelected); // nothing left to move past. True for no page and for all of them too
+  const last = tiles.slice(tiles.length - count).every(isSelected);
   const several = sources.length > 1;
 
   const turn = (by: number) => change(tiles.map((tile) => (isSelected(tile) && tile.page !== null ? { ...tile, turn: tile.turn + by } : tile)));
@@ -96,8 +98,8 @@ export function PageEditor({ sources, outputName, reversed, allSelected, merging
   const actions: { name: string; icon: LucideIcon; run: () => void; off: boolean }[] = [
     { name: "Rotate left", icon: RotateCcw, run: () => turn(-90), off: !count },
     { name: "Rotate right", icon: RotateCw, run: () => turn(90), off: !count },
-    { name: "Move earlier", icon: ArrowLeft, run: () => shift(-1), off: !count || count === tiles.length },
-    { name: "Move later", icon: ArrowRight, run: () => shift(1), off: !count || count === tiles.length },
+    { name: "Move earlier", icon: ArrowLeft, run: () => shift(-1), off: first },
+    { name: "Move later", icon: ArrowRight, run: () => shift(1), off: last },
     { name: "Duplicate", icon: Copy, run: duplicate, off: !count },
     { name: "Add blank", icon: FilePlus, run: () => insert([{ id: nextId.current++, page: null, turn: 0 }]), off: false },
     { name: "Delete", icon: Trash2, run: () => change(tiles.filter((tile) => !isSelected(tile))), off: !count || count === tiles.length },
@@ -121,6 +123,7 @@ export function PageEditor({ sources, outputName, reversed, allSelected, merging
         <p className="text-sm font-medium" aria-live="polite">
           {plural(tiles.length, "page")}
           {count > 0 && ` · ${count} selected`}
+          {!merging && unchanged && " · Nothing to save yet"}
         </p>
         <div className="flex flex-wrap gap-2">
           {onBack && (

@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
     PAGE_CSP: process.env.API_URL ? "" : csp.replace("; frame-ancestors 'none'", ""),
   },
   turbopack: {
+    // The usual build of PDF.js stops without a message in browsers from before 2026. This one brings what they lack.
+    resolveAlias: { "pdfjs-dist": "pdfjs-dist/legacy/build/pdf.mjs" },
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },

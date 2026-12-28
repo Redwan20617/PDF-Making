@@ -123,7 +123,7 @@ export async function addWatermark(file: File, { pages, png, place, size, angle,
   return savePdf(doc, signal);
 }
 
-export const NUMBER_STYLES = {
+const NUMBER_STYLES = {
   plain: { en: (n: string) => n, bn: (n: string) => n },
   total: { en: (n: string, all: string) => `${n} / ${all}`, bn: (n: string, all: string) => `${n} / ${all}` },
   page: { en: (n: string) => `Page ${n}`, bn: (n: string) => `পৃষ্ঠা ${n}` },

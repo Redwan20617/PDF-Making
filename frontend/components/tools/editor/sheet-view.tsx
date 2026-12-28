@@ -30,7 +30,7 @@ export type Actions = {
   open: (item: Item) => void;
   stopTyping: () => void;
 };
-export type Hit = Found & { current: boolean };
+type Hit = Found & { current: boolean };
 
 type Props = {
   sheet: Sheet;

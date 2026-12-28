@@ -9,7 +9,7 @@ const pdfjs = new URL("pdfjs-dist/", modules);
 for (const dir of ["wasm", "cmaps", "standard_fonts", "iccs"]) {
   cpSync(new URL(dir, pdfjs), new URL(`pdfjs/${dir}`, to), { recursive: true });
 }
-cpSync(new URL("build/pdf.worker.min.mjs", pdfjs), new URL("pdfjs/pdf.worker.min.mjs", to));
+cpSync(new URL("legacy/build/pdf.worker.min.mjs", pdfjs), new URL("pdfjs/pdf.worker.min.mjs", to));
 
 // The editor puts these fonts in PDFs. The names must match lib/type.ts.
 const FONTS = { arimo: "Arimo", carlito: "Carlito", tinos: "Tinos", cousine: "Cousine", "noto-sans-bengali": "NotoSansBengali", "noto-serif-bengali": "NotoSerifBengali" };

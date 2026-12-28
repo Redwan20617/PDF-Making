@@ -139,9 +139,6 @@ export const TOOLS: Tool[] = [
   ]),
 ].sort((a, b) => Number(!!b.live) - Number(!!a.live));
 
-/** The homepage shows the first eight that work. */
-export const POPULAR = ["merge-pdf", "compress-pdf", "pdf-to-word", "pdf-to-excel", "pdf-to-jpg", "pdf-editor", "sign-pdf", "ocr-pdf", "split-pdf", "organize-pdf-pages", "fill-pdf-form", "redact-pdf", "protect-pdf"];
-
 export const toolBySlug = (slug: string) => TOOLS.find((tool) => tool.slug === slug);
 export const categoryBySlug = (slug: string) => CATEGORIES.find((category) => category.slug === slug);
 export const toolsIn = (category: string) => TOOLS.filter((tool) => tool.category === category);

@@ -9,7 +9,7 @@ export type ImagePageOptions = { size: keyof typeof PAGE_SIZES; margin: number }
  * Cameras often store a photo sideways with a note saying how to turn it (EXIF orientation, 1 to 8).
  * Browsers follow the note; PDF doesn't have one, so we have to read it.
  */
-export function photoOrientation(bytes: Uint8Array) {
+function photoOrientation(bytes: Uint8Array) {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let at = 2;
   while (at + 10 < view.byteLength && view.getUint8(at) === 0xff) {
