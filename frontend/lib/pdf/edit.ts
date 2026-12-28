@@ -1,6 +1,6 @@
 import { PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage } from "@cantoo/pdf-lib";
 import { apply, arrowHead, isComment, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
-import { isSimple, layOut, loadFonts, styleOf } from "@/lib/type";
+import { isSimple, layOut, loadFonts } from "@/lib/type";
 import { arrange } from "./arrange";
 import { readContents, withoutShows, writeContents } from "./content";
 import { openPdf, savePdf, type WorkOptions } from "./document";
@@ -40,37 +40,38 @@ type Writer = Awaited<ReturnType<typeof openTypesetter>>;
 /** The commands that write a text on a page of this width and height. */
 export async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
   await loadFonts(item);
-  const { rows, size, own } = layOut(item, width);
-  const color = rgb(item.color).join(" ");
-  let result = `${color} rg\n`;
-  for (const { x: left, y: down, text, letters } of rows) {
-    const [x, y] = [item.x + left, height - item.y - down];
-    if (own && letters) {
-      let pen = 0;
+  let result = "";
+  for (const { y: down, runs } of layOut(item, width).rows) {
+    const y = height - item.y - down;
+    for (const { x: left, text, from, to, size, color: ink, style, own, letters } of runs) {
+      const [x, color] = [item.x + left, rgb(ink).join(" ")];
+      if (!own) {
+        result += `${color} rg\n${await type.write(text.trimEnd(), { ...style, color: ink }, size, x, y, (kind, ref) => nameFor(page, kind, ref))}`;
+        continue;
+      }
+      const unit = size * own.stretch;
+      let pen = 0; // in letter heights, as in the file
       let low = 0;
       // Bangla shapes can't say what they spell, so each such word is stored next to them, for readers that search or copy.
-      const words = [...text.matchAll(/\S+/g)].filter(([word]) => !isSimple(word));
+      const words = [...item.text.slice(from, to).matchAll(/\S+/g)].filter(([word]) => !isSimple(word));
       const told = new Set<RegExpExecArray>();
       let open: RegExpExecArray | undefined;
-      const codes = letters.map(({ code, x: at, width: wide, drop = 0, from }) => {
-        const word = words.find(({ 0: { length }, index }) => from >= index && from < index + length);
+      const codes = letters.map(({ code, x: at, width: wide, drop, from: start }) => {
+        const word = words.find(({ 0: { length }, index }) => start >= from + index && start < from + index + length);
         let mark = "";
         if (word !== open) {
           mark = `] TJ ${open ? "EMC " : ""}${word ? `/Span <</ActualText <feff${told.has(word) ? "" : hex(word[0])}>>> BDC ` : ""}[`;
           if (word) told.add(word);
           open = word;
         }
-        const height = n(-drop * size);
-        const shift = height === n(-low * size) ? "" : `] TJ ${height} Ts [`;
+        const shift = n(-drop) === n(-low) ? "" : `] TJ ${n(-drop)} Ts [`;
         low = drop;
-        const back = Math.round((pen - at) * 10000) / 10; // counted from where the last one really ended, so that rounding doesn't add up
-        pen += wide - back / 1000;
+        const back = Math.round((pen - (at - left) / unit) * 10000) / 10; // counted from where the last one really ended, so that rounding doesn't add up
+        pen += wide / unit - back / 1000;
         return `${mark}${shift}${back || ""}<${code.toString(16).padStart(own.bytes * 2, "0")}>`;
       });
       const bold = own.thick ? `${color} RG ${n((own.thick * size) / own.size)} w 2 Tr ` : "";
-      result += `BT ${bold}${PDFName.of(own.name)} ${n(size)} Tf ${[own.stretch, 0, own.slant, 1, x, y].map(n).join(" ")} Tm [${codes.join("")}] TJ${open ? " EMC" : ""}${low ? " 0 Ts" : ""} ET\n`;
-    } else if (text.trim()) {
-      result += await type.write(text.trimEnd(), { ...styleOf(item), color: item.color }, size, x, y, (kind, ref) => nameFor(page, kind, ref));
+      result += `${color} rg\nBT ${bold}${PDFName.of(own.name)} ${n(size)} Tf ${[own.stretch, 0, own.slant, 1, x, y].map(n).join(" ")} Tm [${codes.join("")}] TJ${open ? " EMC" : ""}${low ? " 0 Ts" : ""}${bold && " 0 Tr"} ET\n`;
     }
   }
   return result;

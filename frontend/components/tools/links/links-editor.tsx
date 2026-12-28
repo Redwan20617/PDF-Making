@@ -82,7 +82,7 @@ function Edit({ pdf, onStartOver, reader }: Props & { reader: Editing }) {
     const ask = ++asked.current;
     const lines = await reader.read(page).then(({ lines }) => lines.filter(({ text }) => /\p{L}/u.test(text)), () => []);
     if (ask !== asked.current) return;
-    const largest = lines.toSorted((a, b) => b.size - a.size)[0];
+    const largest = lines.toSorted((a, b) => b.look.size - a.look.size)[0];
     setNaming({ id: nextId.current++, title: shortName(largest?.text ?? "") || `Page ${page + 1}`, page, isNew: true });
   }
   function choose(next: Tool) {

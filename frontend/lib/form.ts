@@ -1,11 +1,11 @@
 import { digits } from "./bangla";
-import type { Base, Box, Family, TextItem } from "./editor";
+import type { Align, Base, Box, Family } from "./editor";
 import { FAMILIES, layOut, ROW } from "./type";
 
 export type FieldType = "text" | "date" | "check" | "radio" | "dropdown" | "list" | "signature";
 export type Option = { value: string; label: string };
 /** How the words in a field look. */
-export type Look = { /** Letter height, or 0 for one that fits the box. */ size: number; color: string; family: Family; bold: boolean; italic: boolean; align: TextItem["align"]; multiline: boolean; /** One box for each letter. */ cells?: number };
+export type Look = { /** Letter height, or 0 for one that fits the box. */ size: number; color: string; family: Family; bold: boolean; italic: boolean; align: Exclude<Align, "justify">; multiline: boolean; /** One box for each letter. */ cells?: number };
 /** A text, the value of an option, or the name of the box that's ticked. Lists can have several. */
 export type Answer = string | string[];
 
@@ -125,7 +125,7 @@ export function layAnswer(text: string, look: Look, w: number, h: number, edge =
   }
   let size = look.size || 12;
   while (size > LEAST && at(size, wide).rows.length * size * row > high - pad) size = Math.max(LEAST, size * 0.94);
-  return { size, row, pad, rows: at(size, wide).rows.map(({ text, x }, i) => ({ text, x: pad + x, y: edge + pad / 2 + (i * row + base) * size })) };
+  return { size, row, pad, rows: at(size, wide).rows.map(({ runs: [run] }, i) => ({ text: run?.text ?? "", x: pad + (run?.x ?? 0), y: edge + pad / 2 + (i * row + base) * size })) };
 }
 
 /** Names of date parts, the way Adobe Acrobat writes them. */

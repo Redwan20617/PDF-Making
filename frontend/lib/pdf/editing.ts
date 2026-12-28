@@ -7,6 +7,7 @@ import { openPdf } from "./document";
 import { hideFields, readForm } from "./form";
 import { readNavigation } from "./navigation";
 import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
+import { paragraphsOf } from "./paragraphs";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
 
@@ -70,7 +71,7 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
     /** The words on a page. Pictures are skipped, so that looking through a long file is quick. */
     read(page: number) {
       reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
-      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined));
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined)).then((text) => ({ ...text, lines: paragraphsOf(text) }));
       texts.set(page, known);
       return known;
     },

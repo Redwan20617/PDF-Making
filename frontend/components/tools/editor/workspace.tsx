@@ -124,7 +124,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   useEffect(() => registerFonts(() => setFonts((now) => now + 1)), []);
 
   const warning =
-    selected?.kind === "text" && selected.line && selected.text && layOut(selected, Infinity).replaced ? "The PDF's own font doesn't have all these letters, so this line uses a similar one."
+    selected?.kind === "text" && selected.line && selected.text && layOut(selected, Infinity).replaced ? "The PDF's own font doesn't have all these letters, so those words use a similar one."
     : selected?.kind === "shape" && selected.fill && !annotating ? "A shape covers what's under it, but doesn't remove it from the file."
     : selected ? undefined : unchangeable;
 

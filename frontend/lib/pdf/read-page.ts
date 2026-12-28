@@ -1,12 +1,13 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream, type PDFDocument, type PDFObject } from "@cantoo/pdf-lib";
 import type { PDFPageProxy } from "pdfjs-dist";
-import { around, type Box, type Letter, type Line, type Placed } from "@/lib/editor";
+import { around, type Box, type Letter, type Line, type Look } from "@/lib/editor";
 import { isBijoy } from "@/lib/office";
+import { ROW } from "@/lib/type";
 import { makesSense, spoken } from "./bangla";
 import { findShows, readContents, type Show } from "./content";
 
 type Matrix = number[];
-type Drawn = Letter & { text: string; /** Where its text starts and ends in the text of its piece. */ from: number; to: number };
+type Drawn = Letter & { /** In letter heights. */ x: number; text: string; /** Where its text starts and ends in the text of its piece. */ from: number; to: number };
 /** Letters written by one command. */
 type Piece = {
   /** Its place among the page's commands that write text. Missing inside an embedded form. */
@@ -157,7 +158,8 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
       for (const part of args[0]) {
         if (typeof part === "number") x -= (part * size) / 1000;
         else {
-          letters.push({ char: part.fontChar, code: 0, x: x / size, width: part.width * unit, text: part.unicode, space: part.isSpace, from: 0, to: 0 });
+          const space = /^[^\S\0-\x1f]+$/.test(part.unicode); // `isSpace` only tells that its code is 32, which can be any letter
+          letters.push({ char: space ? " " : part.fontChar, code: 0, x: x / size, width: part.width * unit, text: part.unicode, space, from: 0, to: 0 }); // a font can show its space as a box
           x += part.width * unit * size + now.letter + (part.isSpace ? now.word : 0);
         }
       }
@@ -172,7 +174,8 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
       text = times(text, [1, 0, 0, 1, x * now.wide, 0]);
     }
   });
-  return { pieces, gaps, shows, pictured, rules, pictures };
+  const faces = new Map(pieces.map(({ font }) => [font, faceOf(page.commonObjs.has(font) ? page.commonObjs.get(font) : undefined)]));
+  return { pieces, gaps, shows, pictured, rules, pictures, faces };
 }
 
 /** What comments say, who wrote them, and where links lead. Readers show these on request, not on the page. */
@@ -186,7 +189,14 @@ async function readRemarks(page: PDFPageProxy) {
   });
 }
 
-type Style = Pick<Line, "family" | "bold" | "italic"> & { usable: boolean };
+type Style = Pick<Look, "family" | "bold" | "italic"> & { usable: boolean };
+
+/** Shows a font just as PDF.js draws it. One that isn't in the file can be any font on this device, made bold or slanted. */
+const faceOf = (font?: { loadedName?: string; fallbackName?: string; systemFontInfo?: { css?: string } | null; black?: boolean; bold?: boolean; italic?: boolean }): Look["css"] => ({
+  fontFamily: font?.systemFontInfo?.css || `"${font?.loadedName}", ${font?.fallbackName ?? "sans-serif"}`,
+  fontWeight: font?.black ? 900 : font?.bold ? 700 : 400,
+  fontStyle: font?.italic ? "italic" : "normal",
+});
 
 const nameOf = (font: PDFDict) => {
   const name = font.lookup(PDFName.of("BaseFont"));
@@ -233,7 +243,7 @@ export function styleOf(font: PDFDict): Style {
 
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
 export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, also?: Also): Promise<PageText> {
-  const { pieces, gaps, shows: count, pictured, rules, pictures } = await readPieces(page, also);
+  const { pieces, gaps, shows: count, pictured, rules, pictures, faces } = await readPieces(page, also);
   const everything = also === "everything";
   // The hidden words of a scan were guessed from its picture, and stand only roughly over the words that show.
   const guessed = everything && pieces.some(({ hidden }) => hidden);
@@ -384,13 +394,14 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
       if (joins) groups.at(-1)!.push(piece);
       else groups.push([piece]);
     }
+    const looks = new Map<string, Look>();
     return groups.flatMap((group): Line[] => {
       const { size, stretch, slant, thick, color, font, name, style } = group[0];
       const x = Math.min(...group.map((piece) => piece.x));
       const heights = group.flatMap((piece) => piece.letters.map(() => piece.y)).sort((a, b) => a - b);
       const y = heights[heights.length >> 1]; // where most letters stand
       let text = "";
-      const letters: Placed[] = [];
+      const letters: (Letter & { x: number; drop: number; from: number; to: number })[] = [];
       for (const [n, piece] of group.entries()) {
         const at = (piece.x - x) / (size * stretch);
         if (n && at + piece.letters[0].x - Math.max(...letters.map((letter) => letter.x + letter.width)) > GAP && !/\s$/.test(text) && /^\S/.test(texts[piece.i])) text += " ";
@@ -413,10 +424,13 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
         if (parts.length) [letter.from, letter.to] = [parts[0].start, parts.at(-1)!.end];
       }
       if (!text.trim()) return [];
-      const width = Math.max(...letters.map((letter) => letter.x + letter.width)) * size * stretch;
+      const unit = size * stretch;
+      const key = [font, color, size.toFixed(2), stretch.toFixed(3), slant.toFixed(2), thick.toFixed(2)].join(" ");
+      const look = looks.get(key) ?? { font, css: faces.get(font)!, name, bytes: bytesPer.get(font)!, known: fonts.get(font)!, size, stretch, slant, thick, color, family: style.family, bold: style.bold || thick > 0, italic: style.italic || slant > 0.1 };
+      looks.set(key, look);
       return [{
-        shows: group.map(({ show }) => show), text, letters, x, y, size, stretch, slant, thick, width, color, font, name, bytes: bytesPer.get(font)!, known: fonts.get(font)!,
-        space: gap, family: style.family, bold: style.bold || thick > 0, italic: style.italic || slant > 0.1,
+        shows: group.map(({ show }) => show), text, x, y, width: Math.max(...letters.map((letter) => letter.x + letter.width)) * unit, space: gap * unit, look, leading: ROW, align: "left", rows: [{ from: 0, to: text.length, x: 0, step: 0 }],
+        letters: letters.map((letter) => ({ ...letter, x: letter.x * unit, width: letter.width * unit, drop: letter.drop * size, look })).sort((a, b) => a.from - b.from || a.to - b.to),
       }];
     });
   }

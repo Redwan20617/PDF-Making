@@ -96,6 +96,13 @@
   }
 }
 
+/* The cursor in a text that's being typed. */
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
 dialog::backdrop {
   background: rgb(20 22 43 / 0.45);
 }

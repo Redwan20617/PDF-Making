@@ -33,6 +33,8 @@ async function save(page: Page) {
   const { name, bytes } = await download(page, "Download PDF");
   return { name, bytes, file: { name, mimeType: "application/pdf", buffer: bytes }, doc: await PDFDocument.load(bytes) };
 }
+/** The fonts of the first page. When no more were added, its text still uses the file's own. */
+const fonts = (doc: PDFDocument) => doc.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict).keys();
 const comments = (doc: PDFDocument, page = 0) => {
   const list = doc.getPage(page).node.lookupMaybe(PDFName.of("Annots"), PDFArray);
   return Array.from({ length: list?.size() ?? 0 }, (_, i) => list!.lookup(i, PDFDict)).map((dict) => ({
@@ -91,8 +93,6 @@ test("changes words that are already in the PDF, and takes the old ones out", as
   const [texts] = await pageTexts(bytes);
   expect(texts.join("").replace(/\s/g, "")).toBe(`${LINES[1]}The brown fox jumps over quick hoops`.replace(/\s/g, ""));
   for (const gone of [LINES[0], LINES[2]]) expect(contains(doc, gone)).toBe(false);
-  // It still uses the file's own font, and nothing else was added.
-  const fonts = (one: PDFDocument) => one.getPage(0).node.Resources()!.lookup(PDFName.of("Font"), PDFDict).keys();
   expect(fonts(doc)).toEqual(fonts(await PDFDocument.load(original.buffer)));
 
   await open(page, file);
@@ -108,6 +108,72 @@ test("says when the PDF's own font lacks a letter, and uses a similar one", asyn
   await expect(page.getByText("The PDF's own font doesn't have all these letters")).toBeVisible();
   const { bytes } = await save(page);
   expect(await copied(bytes)).toContain("Second line stays, নতুন লেখা");
+});
+
+const PARAGRAPH = ["Rice prices rose again in the northern", "districts last week. Farmers say that the", "early rain washed away a third of what they", "had sown, and that seed is hard to find."];
+
+/** A paragraph with a bold word in it, and a line below it. */
+async function report() {
+  const doc = await PDFDocument.create();
+  const [font, bold] = [await doc.embedFont(StandardFonts.TimesRoman), await doc.embedFont(StandardFonts.TimesRomanBold)];
+  const page = doc.addPage([400, 500]);
+  PARAGRAPH.forEach((row, i) => {
+    let x = 50;
+    for (const part of row.split(/(Farmers)/)) {
+      const used = part === "Farmers" ? bold : font;
+      page.drawText(part, { x, y: 400 - i * 18, size: 15, font: used });
+      x += used.widthOfTextAtSize(part, 15);
+    }
+  });
+  page.drawText("Page 1", { x: 180, y: 40, size: 15, font });
+  return { name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+}
+
+test("changes a whole paragraph: the words after a change move along", async ({ page }) => {
+  const original = await report();
+  await open(page, original);
+  await wholePage(page);
+  const before = await sheet(page).screenshot();
+  await pick(page, "Edit text");
+  await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(2);
+  // The cursor goes where the text is clicked: here, right behind the first word of the second row.
+  const box = (await sheet(page).boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 400) * box.width, box.y + (y / 500) * box.height] as const;
+  await page.mouse.click(...at(97, 114));
+  await expect(field(page)).toHaveValue(PARAGRAPH.join(" "));
+  await expect(field(page)).toBeFocused();
+  // Opening it doesn't change how it looks.
+  await page.addStyleTag({ content: "[data-scroller] textarea, [data-scroller] textarea ~ *, [data-line], span.bg-ink { opacity: 0 !important }" });
+  await expect.poll(() => difference(page, before)).toBeLessThan(0.006); // letters can be a part of a pixel off
+  await expect(sheet(page).locator("text[font-weight='700']")).toHaveText("Farmers");
+  await page.keyboard.type(" and towns");
+  // Up, down, to the end of the row, and a part chosen with the mouse.
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("End");
+  await page.keyboard.type(",");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Home");
+  await page.keyboard.type("its ");
+  await page.mouse.move(...at(50, 95));
+  await page.mouse.down();
+  await page.mouse.move(...at(79, 95), { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.type("Rare");
+  const typed = await field(page).inputValue();
+  expect(typed).toMatch(/^Rare prices rose again in the northern its districts and towns last week\. Farmers say that/);
+  expect(typed.replace("Rare", "Rice").replace("its ", "").replace(" and towns", "").replace(/([a-z]),(?! and)/, "$1")).toBe(PARAGRAPH.join(" "));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.mouse.move(1, 1);
+  const seen = await sheet(page).screenshot();
+  const { bytes, file, doc } = await save(page);
+  const words = (await copied(bytes)).replace(/\s+/g, "");
+  expect(words).toContain(typed.replace(/\s+/g, ""));
+  expect(words.match(/prices/g)).toHaveLength(1); // the old rows are gone
+  expect(fonts(doc)).toEqual(fonts(await PDFDocument.load(original.buffer)));
+  await open(page, file);
+  await wholePage(page);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.006);
 });
 
 test("adds English and Bangla text that can be searched and copied", async ({ page }) => {
@@ -308,7 +374,7 @@ test("finds and changes Bangla in a PDF made by Chrome", async ({ page }) => {
   await page.goto("/robots.txt"); // has no scripts that could put the page back
   await page.evaluate(async () => {
     document.fonts.add(await new FontFace("Bangla", "url(/fonts/NotoSansBengali_400Regular.ttf)").load());
-    document.body.innerHTML = `<div style="font: 20px Bangla">গণপ্রজাতন্ত্রী বাংলাদেশ সরকার<br>কর্তৃপক্ষ বিজ্ঞপ্তি প্রকাশ করেছে</div>`;
+    document.body.innerHTML = `<div style="font: 20px Bangla"><p>গণপ্রজাতন্ত্রী বাংলাদেশ সরকার<p>কর্তৃপক্ষ বিজ্ঞপ্তি প্রকাশ করেছে</div>`;
   });
   await open(page, { name: "bangla.pdf", mimeType: "application/pdf", buffer: await page.pdf() });
   await act(page, "Search");

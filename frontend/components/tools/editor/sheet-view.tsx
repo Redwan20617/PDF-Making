@@ -5,7 +5,7 @@ import { FIELDS, ticks, type FieldItem, type NewField } from "@/lib/form";
 import { readable } from "@/lib/links";
 import type { Editing } from "@/lib/pdf/editing";
 import { boxesOf, type Cell, type PageText } from "@/lib/pdf/read-page";
-import { cssFamily, layOut, ROW, styleOf } from "@/lib/type";
+import { cssFamily, cursorAt, layOut, nearestTo, retyped, ROW, styleOf } from "@/lib/type";
 import type { Found } from "./find-bar";
 import { backTo, ItemView, placeOf } from "./item-view";
 
@@ -101,6 +101,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   const gesture = useRef<Gesture>(undefined);
   const justDragged = useRef(false);
   const wasSelected = useRef(false);
+  const opened = useRef<Point>(undefined); // where the text was clicked that's being typed
   const near = useNear(box);
   const [live, setLive] = useState<Item>();
   const [text, setText] = useState<PageText>();
@@ -242,6 +243,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     }
     if (tool !== "select" && tool !== "edit") return;
     const { item, shows } = targetOf(event.target);
+    opened.current = event.detail && item ? pointAt(event, item.turn) : undefined; // not with the keyboard
     if (item?.kind === "text" && shows) on.hold(item, true, shows);
     else if (item && (wasSelected.current || (tool === "edit" && item.kind === "text"))) on.open(item);
     else on.select(item);
@@ -309,7 +311,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
               style={{ touchAction: item.id === selected?.id ? "none" : undefined }}
             >
               {(tool === "select" || (tool === "edit" && item.kind === "text")) && <Reach item={item} sheet={sheet} zoom={zoom} />}
-              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} hideText={typing && item.id === selected?.id} clear={item.cover && item.id === selected?.id} />
+              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} clear={item.cover && item.id === selected?.id} />
             </g>
           ))}
           {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} clear={live.cover} />}
@@ -328,9 +330,9 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
                     event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
                   }}
                   x={line.x - 1}
-                  y={line.y - line.size}
+                  y={line.y - line.look.size}
                   width={line.width + 2}
-                  height={line.size * 1.25}
+                  height={line.rows.reduce((sum, { step }) => sum + step, line.look.size * 1.25)}
                   vectorEffect="non-scaling-stroke"
                   className="cursor-text fill-brand-600/5 stroke-brand-600/35 hover:fill-brand-600/15 hover:stroke-brand-600"
                 />
@@ -340,7 +342,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
           {shown && !typing && (tool === "select" || tool === "edit") && <Frame item={shown} sheet={sheet} zoom={zoom} />}
         </svg>
       )}
-      {typing && selected?.kind === "text" && <TextField key={selected.id} item={selected} sheet={sheet} zoom={zoom} on={on} />}
+      {typing && selected?.kind === "text" && <TextField key={selected.id} item={selected} sheet={sheet} zoom={zoom} pointAt={pointAt} opened={opened} on={on} />}
     </div>
   );
 }
@@ -423,37 +425,116 @@ function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }
   );
 }
 
-/** A field on top of the page, with the words exactly where they'll be. */
-function TextField({ item, sheet, zoom, on }: { item: TextItem; sheet: Sheet; zoom: number; on: Actions }) {
+type FieldProps = { item: TextItem; sheet: Sheet; zoom: number; /** Where something on the screen is on the page. */ pointAt: (event: { clientX: number; clientY: number }, turn: number) => Point; opened: RefObject<Point | undefined>; on: Actions };
+
+/**
+ * Where words are typed. The field itself can't be seen, because it can't use the PDF's own font or its rows: the page shows the words, and the cursor is drawn here.
+ * It still takes everything that's typed or pasted, on any keyboard, and tells screen readers about it.
+ */
+function TextField({ item, sheet, zoom, pointAt, opened, on }: FieldProps) {
   const field = useRef<HTMLTextAreaElement>(null);
+  const cursor = useRef<HTMLSpanElement>(null);
+  const pointer = useRef("");
+  const column = useRef<number>(undefined); // where the cursor wants to be while it goes up or down
   const { matrix, width } = placeOf(item, sheet);
-  const { w, h, similar } = layOut(item, width);
-  const grow = Math.max(1, 16 / similar); // phones zoom in on fields with letters smaller than 16 pixels
+  const layout = layOut(item, width);
+  const { w, h, similar, rows } = layout;
   const { family, bold, italic } = styleOf(item);
+  const { size, leading = ROW } = item;
+  const grow = Math.max(1, 16 / similar); // phones zoom in on fields with letters smaller than 16 pixels
+  const [range, setRange] = useState({ from: item.text.length, to: item.text.length, back: false });
+  const at = Math.min(item.text.length, range.back ? range.from : range.to);
+
+  const read = () => {
+    const { selectionStart: from, selectionEnd: to, selectionDirection } = field.current!;
+    setRange((now) => (now.from === from && now.to === to && now.back === (selectionDirection === "backward") ? now : { from, to, back: selectionDirection === "backward" }));
+  };
+  const choose = (from: number, to = from) => {
+    field.current!.setSelectionRange(Math.min(from, to), Math.max(from, to), to < from ? "backward" : "forward");
+    read();
+  };
+  /** The end of the chosen part that stays when it gets longer or shorter. */
+  const fixed = () => (field.current!.selectionDirection === "backward" ? field.current!.selectionEnd : field.current!.selectionStart);
+  const under = (event: { clientX: number; clientY: number }) => {
+    const [x, y] = pointAt(event, item.turn);
+    return nearestTo(item, layout, x - item.x, y - item.y);
+  };
+
   useLayoutEffect(() => {
     field.current?.focus({ preventScroll: true });
-    field.current?.setSelectionRange(item.text.length, item.text.length);
-    field.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    const [x, y] = opened.current ?? [];
+    choose(x === undefined ? item.text.length : nearestTo(item, layout, x - item.x, y! - item.y));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => field.current?.focus({ preventScroll: true }), [item.family]); // the list of fonts took it
-  const room = item.width ?? Math.min(Math.max(similar * 2, width - item.x), w + similar * 0.7);
+  useEffect(() => void cursor.current?.scrollIntoView({ block: "nearest", inline: "nearest" }), [at, item.text]);
+
+  function onKeyDown(event: KeyboardEvent) {
+    const up = event.key === "ArrowUp";
+    if (event.ctrlKey || event.metaKey || event.altKey || !/^(Arrow(Up|Down)|Home|End)$/.test(event.key)) return void (column.current = undefined);
+    event.preventDefault();
+    const now = cursorAt(item, layout, at);
+    const next = up ? now.row - 1 : now.row + 1;
+    let to = nearestTo(item, layout, event.key === "Home" ? -1e6 : 1e6, 0, now.row);
+    if (up || event.key === "ArrowDown") {
+      column.current ??= now.x;
+      to = next < 0 ? 0 : next === rows.length ? item.text.length : nearestTo(item, layout, column.current, 0, next);
+    }
+    choose(event.shiftKey ? fixed() : to, to);
+  }
+  function onMouseDown(event: MouseEvent) {
+    if (pointer.current === "touch" || event.button) return;
+    event.preventDefault(); // the field would put the cursor where its own letters are
+    column.current = undefined;
+    const to = under(event);
+    if (event.detail === 1) return choose(event.shiftKey ? fixed() : to, to);
+    const word = [...new Intl.Segmenter(undefined, { granularity: "word" }).segment(item.text)].findLast(({ index }) => index <= to);
+    choose(event.detail === 2 && word ? word.index : 0, event.detail === 2 && word ? word.index + word.segment.length : item.text.length);
+  }
+
+  const place = cursorAt(item, layout, at);
+  const top = (row: number) => rows[row].y - size * 0.95;
   return (
     <div className="pointer-events-none absolute top-0 left-0 size-0" style={{ transform: `scale(${zoom}) matrix(${matrix})`, transformOrigin: "0 0" }}>
+      <div className="absolute" style={{ left: item.x, top: item.y }}>
+        {range.to > range.from &&
+          rows.map(({ from, to, x, runs }, row) => {
+            const [first, last] = [Math.max(from, range.from), Math.min(to, range.to)];
+            if (first >= last && !(from === to && range.from <= from && range.to > from)) return null; // an empty row between others is chosen too
+            const left = cursorAt(item, layout, first).x;
+            const right = last < to ? cursorAt(item, layout, last).x : runs.reduce((most, run) => Math.max(most, run.x + run.width), x);
+            return <span key={row} className="absolute bg-brand-600/25" style={{ left, top: top(row), width: Math.max(size * 0.2, right - left), height: size * 1.25 }} />;
+          })}
+        <span ref={cursor} key={`${at} ${item.text.length}`} className="absolute animate-[blink_1.1s_step-end_infinite] bg-ink" style={{ left: place.x - 0.6 / zoom, top: top(place.row), width: 1.5 / zoom, height: size * 1.25 }} />
+      </div>
       <textarea
         ref={field}
         aria-label="Text"
         value={item.text}
-        onChange={(event) => on.change({ ...item, text: event.target.value }, `text ${item.id}`)}
+        onChange={(event) => {
+          on.change(retyped(item, event.target.value), `text ${item.id}`);
+          read();
+        }}
+        onSelect={read}
+        onKeyDown={onKeyDown}
+        onPointerDown={(event) => {
+          pointer.current = event.pointerType;
+          if (event.pointerType !== "touch") event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (event.buttons === 1 && event.currentTarget.hasPointerCapture(event.pointerId) && event.pointerType !== "touch" && Math.hypot(event.movementX, event.movementY)) choose(fixed(), under(event));
+        }}
+        onMouseDown={onMouseDown}
+        onClick={(event) => pointer.current === "touch" && range.from === range.to && choose(under(event))}
         onBlur={(event) => {
           const away = event.relatedTarget?.closest("[data-looks]") || document.activeElement === event.target; // to the toolbar, or to another window
           if (!away) on.stopTyping();
         }}
         spellCheck={false}
         autoCapitalize="off"
-        className="pointer-events-auto absolute resize-none overflow-hidden bg-transparent p-0 whitespace-pre-wrap outline-2 outline-offset-2 outline-brand-600"
+        className="pointer-events-auto absolute resize-none overflow-hidden bg-transparent p-0 whitespace-pre-wrap text-transparent caret-transparent outline-2 outline-offset-2 outline-brand-600 forced-color-adjust-none selection:bg-transparent"
         style={{
-          left: item.x, top: item.y, width: room * grow, height: h * grow, transform: `scale(${1 / grow})`, transformOrigin: "0 0",
-          fontSize: similar * grow, lineHeight: ROW, fontFamily: cssFamily(family), fontWeight: bold ? 700 : 400, fontStyle: italic ? "italic" : "normal", color: item.color, textAlign: item.align, overflowWrap: "anywhere",
+          left: item.x, top: item.y, width: (item.width ?? w + similar * 0.7) * grow, height: h * grow, transform: `scale(${1 / grow})`, transformOrigin: "0 0",
+          fontSize: similar * grow, lineHeight: `${leading * size * grow}px`, fontFamily: cssFamily(family), fontWeight: bold ? 700 : 400, fontStyle: italic ? "italic" : "normal", textAlign: item.align, overflowWrap: "anywhere",
         }}
       />
     </div>

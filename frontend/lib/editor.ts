@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Bookmark } from "./bookmarks";
 import { ticks, type FieldItem } from "./form";
 import type { PageRef } from "./pages";
@@ -7,42 +8,60 @@ import { FAMILIES, layOut } from "./type";
 export type Box = { x: number; y: number; w: number; h: number };
 export type Point = [x: number, y: number];
 
-/** One letter of a font in the PDF. `x`, `width` and `drop` count in letter heights. */
-export type Letter = { /** For the screen. */ char: string; /** For the file. */ code: number; x: number; width: number; /** How far it sits below the baseline, as some shapes of Bangla do. */ drop?: number; space: boolean };
-/** A letter in a line, and the part of its text that it stands for. */
-export type Placed = Letter & { from: number; to: number };
-/** Words that were already on the page, and all that's needed to write them again in their own font. */
-export type Line = {
-  /** The commands that write them, counted in the page's contents. */
-  shows: number[];
-  text: string;
-  letters: Placed[];
-  x: number;
-  /** The baseline. */
-  y: number;
+/** One letter of a font in the PDF. `width` counts in letter heights. */
+export type Letter = { /** For the screen. */ char: string; /** For the file. */ code: number; width: number; space: boolean };
+/** A font of the PDF, and how its letters look somewhere on a page. */
+export type Look = {
+  font: string;
+  /** How the screen shows the font. */
+  css: Pick<CSSProperties, "fontFamily" | "fontWeight" | "fontStyle">;
+  /** Its name in the page's own list. */
+  name: string;
+  /** Bytes for each letter. */
+  bytes: number;
+  /** Letters of this font seen anywhere in the file. */
+  known: ReadonlyMap<string, Letter>;
   size: number;
   /** Width of the letters compared to normal. */
   stretch: number;
   slant: number;
   /** An outline that makes the letters bold. */
   thick: number;
-  width: number;
-  /** Width of a space, in letter heights. */
-  space: number;
   color: string;
-  /** The font's name on the screen, and in the page's own list. */
-  font: string;
-  name: string;
-  /** Bytes for each letter. */
-  bytes: number;
-  /** Letters of this font seen anywhere in the file. */
-  known: ReadonlyMap<string, Letter>;
   /** The nearest of our fonts. */
   family: Family;
   bold: boolean;
   italic: boolean;
 };
+/** A letter in its place, and the part of the text that it stands for. `ours` is a word that the PDF's own font can't write. */
+export type Placed = Letter & { /** In points, as `width` is here. */ x: number; /** How far it sits below the baseline, as some shapes of Bangla do. */ drop: number; from: number; to: number; look: Look; ours?: true };
+/** A row of the text as it was: its letters, how far it starts from the left, and how far its baseline is below the one before. */
+export type Row = { from: number; to: number; x: number; step: number; /** How wide it can be, if that's less than the whole text, such as beside a picture. */ room?: number; /** Its words were changed, so it may end elsewhere now. */ changed?: true };
+/** Words that were already on the page, and all that's needed to write them again in their own fonts. */
+export type Line = {
+  /** The commands that write them, counted in the page's contents. */
+  shows: number[];
+  text: string;
+  /** In the order of the text, as if it all stood on one long row. */
+  letters: Placed[];
+  rows: Row[];
+  /** Of most of the letters. */
+  look: Look;
+  x: number;
+  /** The first baseline. */
+  y: number;
+  /** Of the column it fills, when it has several rows. */
+  width: number;
+  /** Width of a space. */
+  space: number;
+  /** From one row to the next, in letter heights. */
+  leading: number;
+  align: Align;
+  /** How wide it can get before it runs into something, when it has one row. */
+  most?: number;
+};
 
+export type Align = "left" | "center" | "right" | "justify";
 export type Family = "sans" | "calibri" | "serif" | "mono";
 export type Mark = "highlight" | "underline" | "strikeout";
 export type Shape = "rectangle" | "ellipse" | "line" | "arrow";
@@ -52,7 +71,9 @@ export type TextItem = Base & {
   kind: "text"; x: number; y: number;
   /** Missing until the visitor sets one: the box is then as wide as its words. */
   width?: number;
-  text: string; size: number; color: string; family: Family | "own"; bold: boolean; italic: boolean; align: "left" | "center" | "right";
+  text: string; size: number; color: string; family: Family | "own"; bold: boolean; italic: boolean; align: Align;
+  /** From one row to the next, in letter heights. */
+  leading?: number;
   line?: Line;
 };
 type ImageItem = Base & Box & { kind: "image"; file: File; url: string };
@@ -153,8 +174,8 @@ export function resized(item: Item, handle: Handle, dx: number, dy: number, edge
 
 /** Text that takes the place of words on the page, looking just like them. */
 export const fromLine = (line: Line, base: Base): TextItem => ({
-  ...base, kind: "text", line, text: line.text, x: line.x, y: line.y - FAMILIES[line.family].baseline * line.size,
-  size: line.size, color: line.color, family: "own", bold: line.bold, italic: line.italic, align: "left",
+  ...base, kind: "text", line, text: line.text, x: line.x, y: line.y - FAMILIES[line.look.family].baseline * line.look.size, width: line.rows.length > 1 ? line.width : undefined,
+  size: line.look.size, color: line.look.color, family: "own", bold: line.look.bold, italic: line.look.italic, align: line.align, leading: line.leading,
 });
 
 /** A smooth line through the points of a drawing: a start, then curves of two control points and an end. */

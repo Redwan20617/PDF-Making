@@ -1,11 +1,11 @@
 "use client";
 import {
-  AlignCenter, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
   Pencil, SendToBack, Shapes, Signature, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ComponentProps } from "react";
 import { isComment, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
-import { FAMILIES } from "@/lib/type";
+import { FAMILIES, ROW } from "@/lib/type";
 import type { Looks, Tool } from "./sheet-view";
 
 export type ToolButton<T> = { tool: T; name: string; icon: LucideIcon; hint?: string };
@@ -80,7 +80,7 @@ export function Colors({ label, value, onChange, colors = COLORS, none }: { labe
 export const select = "h-10 shrink-0 rounded-control border border-line-strong bg-surface px-2 text-base text-ink sm:h-9 sm:text-sm";
 export const Divider = () => <span aria-hidden className="mx-1 h-6 w-px shrink-0 bg-line" />;
 
-function Numbers({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+function Numbers({ label, value, min, max, step, onChange }: { label: string; value: number; min: number; max: number; step?: number; onChange: (value: number) => void }) {
   const field = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (field.current!.valueAsNumber !== value) field.current!.value = String(value); // it changed elsewhere, such as by pulling a corner
@@ -95,6 +95,7 @@ function Numbers({ label, value, min, max, onChange }: { label: string; value: n
       defaultValue={value}
       min={min}
       max={max}
+      step={step}
       onChange={(event) => {
         const next = event.target.valueAsNumber;
         if (next >= min && next <= max) onChange(next);
@@ -108,7 +109,7 @@ function Numbers({ label, value, min, max, onChange }: { label: string; value: n
 
 const MARKS: [Mark, string, LucideIcon][] = [["highlight", "Highlight", Highlighter], ["underline", "Underline", Underline], ["strikeout", "Strike out", Strikethrough]];
 const SHAPES: [Shape, string, LucideIcon][] = [["rectangle", "Rectangle", Square], ["ellipse", "Ellipse", Circle], ["line", "Line", Minus], ["arrow", "Arrow", ArrowUpRight]];
-const ALIGN = [["left", "Align left", AlignLeft], ["center", "Center", AlignCenter], ["right", "Align right", AlignRight]] as const;
+const ALIGN = [["left", "Align left", AlignLeft], ["center", "Center", AlignCenter], ["right", "Align right", AlignRight], ["justify", "Justify", AlignJustify]] as const;
 
 type Props = {
   tool: Tool;
@@ -140,8 +141,9 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
     if (kind === "text") {
       const now = item?.kind === "text" ? item : looks.text;
       const line = item?.kind === "text" ? item.line : undefined;
+      const { leading = ROW } = item?.kind === "text" ? item : {};
       const change = set("text");
-      const plain = now.family === "own" && line ? { family: line.family } : {}; // the PDF's own font has no bold or italic of its own
+      const plain = now.family === "own" && line ? { family: line.look.family } : {}; // the PDF's own font has no bold or italic of its own
       return (
         <>
           <select aria-label="Font" title="Font" value={now.family} onChange={(event) => change({ family: event.target.value })} className={select}>
@@ -159,6 +161,8 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
           {ALIGN.map(([align, name, icon]) => (
             <IconButton key={align} name={name} icon={icon} aria-pressed={now.align === align} onClick={() => change({ align })} />
           ))}
+          {item && <span className="shrink-0 pl-1 text-xs text-muted">Line spacing</span>}
+          {item && <Numbers label="Line spacing" value={Math.round(leading * 100) / 100} min={0.7} max={5} step={0.05} onChange={(leading) => onItem({ ...item, leading } as Item, `leading ${item.id}`)} />}
           <Divider />
           <Colors label="Color" value={now.color} onChange={(color) => change({ color })} />
         </>
