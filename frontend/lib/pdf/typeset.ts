@@ -86,8 +86,8 @@ export async function openTypesetter(doc: PDFDocument) {
   }
 
   return {
-    /** The commands that write one row, starting at x,y. The color must be set already. */
-    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor) {
+    /** The commands that write one row, starting at x,y. The color must be set already. `spacing` is extra room after each letter. */
+    async write(text: string, style: Style & { color: string }, size: number, x: number, y: number, nameFor: NameFor, spacing = 0) {
       const faces = await Promise.all(fontFiles(style).map(open));
       // Scripts that run from right to left change the order of the whole row.
       const runs = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefe]/.test(text) ? [{ face: undefined, text }] : runsOf(text, faces);
@@ -128,6 +128,7 @@ export async function openTypesetter(doc: PDFDocument) {
             pen += xAdvance * face.scale;
           }
           result += noted ? "] TJ EMC " : "] TJ ";
+          pen += (spacing * 1000) / size;
         }
         result += `${rise ? "0 Ts " : ""}ET\n`;
         x += (pen * size) / 1000;

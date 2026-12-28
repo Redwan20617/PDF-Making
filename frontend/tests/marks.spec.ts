@@ -82,7 +82,9 @@ test("page numbers skip the cover and keep bookmarks and form fields", async ({ 
   await act(page, "Change the numbers");
   await page.getByLabel("Language", { exact: true }).selectOption("bn");
   await act(page, "Add page numbers");
-  expect((await pageTexts((await download(page, "Download PDF")).bytes))[1]).toEqual(["report.pdf page 2"]); // Bangla numbers are pictures
+  await expect(page.getByRole("link", { name: "Download PDF" })).toBeVisible();
+  const texts = await pageTexts((await download(page, "Download PDF")).bytes);
+  expect(texts.map((parts) => parts.slice(1).join(""))).toEqual(["", "পৃষ্ঠা৫/৭", "পৃষ্ঠা৬/৭", "পৃষ্ঠা৭/৭"]); // pageTexts leaves out the spaces
 });
 
 test("pages that share their contents still get their own number", async () => {

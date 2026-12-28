@@ -16,6 +16,7 @@ import { FlattenTool } from "@/components/tools/flatten-tool";
 import { CreateFormTool, FillFormTool } from "@/components/tools/form-tools";
 import { GrayscaleTool } from "@/components/tools/grayscale-tool";
 import { HeaderFooterTool } from "@/components/tools/header-footer-tool";
+import { HtmlTool } from "@/components/tools/html-tool";
 import { ImagesToPdfTool } from "@/components/tools/images-to-pdf-tool";
 import { RepairTool, WebTool } from "@/components/tools/repair-tools";
 import { RedactTool } from "@/components/tools/redact-tool";
@@ -49,6 +50,7 @@ import { CATEGORIES, categoryBySlug, toolBySlug, TOOLS, toolsIn, type Category, 
 const WORKSPACES: Record<string, ReactNode> = {
   "merge-pdf": <MergeTool />,
   "repair-pdf": <RepairTool />,
+  "html-to-pdf": <HtmlTool />,
   "text-to-pdf": <ComposeTool kind="text" />,
   "markdown-to-pdf": <ComposeTool kind="markdown" />,
   "compare-pdf": <CompareTool />,

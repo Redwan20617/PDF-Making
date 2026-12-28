@@ -65,5 +65,17 @@
  "lib/pdf/stamp.ts": {
   "Page {0}": "Page {0}",
   "Page {0} of {1}": "Page {0} of {1}"
+ },
+ "components/tools/html-tool.tsx": {
+  "Sideways": "আড়াআড়ি"
+ },
+ "lib/page-reader.ts": {
+  "Top": "Top",
+  "Right": "Right",
+  "Bottom": "Bottom",
+  "Left": "Left"
+ },
+ "lib/type.ts": {
+  "Page {0}": "Page {0}"
  }
 }

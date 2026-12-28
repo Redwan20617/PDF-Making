@@ -473,5 +473,10 @@
  "Change the files": "ফাইল বদলান",
  "DOCX and DOC": "DOCX ও DOC",
  "XLSX and XLS": "XLSX ও XLS",
- "PPTX and PPT": "PPTX ও PPT"
+ "PPTX and PPT": "PPTX ও PPT",
+ "Opening the page": "পাতাটি খোলা হচ্ছে",
+ "There's nothing to see in this file. Pages that are built by a program while they load are often stored empty. In your browser, save the page as “Webpage, Single File” and use that file.": "এই ফাইলে দেখার মতো কিছু নেই। যেসব পাতা খোলার সময় প্রোগ্রাম দিয়ে তৈরি হয়, সেগুলো প্রায়ই খালি অবস্থায় সেভ হয়। ব্রাউজারে পাতাটি “Webpage, Single File” হিসেবে সেভ করে সেই ফাইলটি দিন।",
+ "Writing page {0} of {1}": "{1}টির মধ্যে পৃষ্ঠা {0} লেখা হচ্ছে",
+ "This isn't a web page.": "এটি ওয়েব পাতা নয়।",
+ "There's no web page in this file.": "এই ফাইলে কোনো ওয়েব পাতা নেই।"
 }

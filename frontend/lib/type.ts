@@ -22,7 +22,7 @@ export function fontFiles({ family, bold, italic }: Style) {
 
 const cssName = (font: string) => `Page ${font}`;
 export const cssFamily = (family: Family) => `"${cssName(FAMILIES[family].font)}", "${cssName(FAMILIES[family].bangla)}", sans-serif`;
-const cssFont = ({ family, bold, italic }: Style, size: number) => `${italic ? "italic " : ""}${bold ? 700 : 400} ${size}px ${cssFamily(family)}`;
+export const cssFont = ({ family, bold, italic }: Style, size: number) => `${italic ? "italic " : ""}${bold ? 700 : 400} ${size}px ${cssFamily(family)}`;
 
 let registered = false;
 /** Lets the page use the same fonts as the file. The browser fetches each one when it's first needed, and `onLoad` runs after that, because text then takes different room. */
@@ -32,12 +32,15 @@ export function registerFonts(onLoad: () => void) {
     onLoad();
   };
   document.fonts.addEventListener("loadingdone", loaded);
-  addFonts();
+  addOurs();
   return () => document.fonts.removeEventListener("loadingdone", loaded);
 }
-function addFonts() {
-  if (registered) return;
+function addOurs() {
+  if (!registered) addFonts(document.fonts, FontFace);
   registered = true;
+}
+/** Gives a document our fonts. It loads each when it's first needed. */
+export function addFonts(fonts: FontFaceSet, Face: typeof FontFace) {
   const added = new Set<string>();
   for (const family of Object.keys(FAMILIES) as Family[]) {
     for (const bold of [false, true]) {
@@ -45,7 +48,7 @@ function addFonts() {
         const files = fontFiles({ family, bold, italic });
         [FAMILIES[family].font, FAMILIES[family].bangla].forEach((font, i) => {
           const key = `${font} ${bold} ${italic}`;
-          if (!added.has(key)) document.fonts.add(new FontFace(cssName(font), `url(${files[i]})`, { weight: bold ? "700" : "400", style: italic ? "italic" : "normal" }));
+          if (!added.has(key)) fonts.add(new Face(cssName(font), `url(${files[i]})`, { weight: bold ? "700" : "400", style: italic ? "italic" : "normal" }));
           added.add(key);
         });
       }
@@ -56,7 +59,7 @@ function addFonts() {
 /** Waits for the fonts a text needs, so that measuring it is right. */
 export const loadFonts = (item: TextItem) => loadStyle(styleOf(item), item.text).then(() => (known = new WeakMap()));
 export function loadStyle(style: Style, text = "") {
-  addFonts();
+  addOurs();
   return document.fonts.load(cssFont(style, 16), text || "a");
 }
 
@@ -84,6 +87,18 @@ export function widthOf(text: string, style: Style) {
   pen ??= document.createElement("canvas").getContext("2d")!;
   pen.font = cssFont(style, 100);
   return pen.measureText(text).width / 100;
+}
+
+const ascents = new Map<string, number>();
+/** How far the top of a row of letters is above its baseline, rounded the way this browser does. */
+export function ascentOf(style: Style, size: number) {
+  const font = cssFont(style, size);
+  pen ??= document.createElement("canvas").getContext("2d")!;
+  if (!ascents.has(font)) {
+    pen.font = font;
+    ascents.set(font, pen.measureText("a").fontBoundingBoxAscent);
+  }
+  return ascents.get(font)!;
 }
 
 // Scripts whose letters don't change with their neighbors, so that single letters can be put together.

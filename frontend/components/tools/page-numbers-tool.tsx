@@ -1,5 +1,4 @@
 "use client";
-import "@fontsource/noto-sans-bengali/bengali-600.css";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/field";

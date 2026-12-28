@@ -487,5 +487,19 @@
  "Type some text to see a preview.": "নমুনা দেখতে কিছু লিখুন।",
  "Choose an image to see a preview.": "নমুনা দেখতে একটি ছবি বাছুন।",
  "The watermark goes on {0}.": "জলছাপ বসবে: {0}।",
- "Add watermark": "জলছাপ দিন"
+ "Add watermark": "জলছাপ দিন",
+ "{0} is {1}. The limit is {2}.": "{0} ফাইলটি {1}। সর্বোচ্চ সীমা {2}।",
+ "{0} of the page {1} in your file, only the address, so the PDF doesn't have {2}.": "পাতার {0} আপনার ফাইলে নেই, শুধু ঠিকানা আছে। তাই PDF-এও ছবি আসেনি।",
+ "Some of the page's styles aren't in your file, so the PDF can look plainer than the page.": "পাতার সাজসজ্জার কিছু অংশ আপনার ফাইলে নেই, তাই PDF দেখতে আসল পাতার চেয়ে সাদামাটা হতে পারে।",
+ "To get everything, save the page in Chrome or Edge as “Webpage, Single File” and use that file.": "সবকিছু পেতে Chrome বা Edge-এ পাতাটি “Webpage, Single File” হিসেবে সেভ করে সেই ফাইলটি দিন।",
+ "Change the layout": "সাজানো বদলান",
+ "Drop your saved web page here": "সেভ করা ওয়েব পাতাটি এখানে ছাড়ুন",
+ "An HTML or MHTML file, up to {0}. It stays on your device.": "HTML বা MHTML ফাইল, সর্বোচ্চ {0}। ফাইল আপনার ডিভাইসেই থাকে।",
+ "Paste HTML instead": "অথবা HTML পেস্ট করুন",
+ "Your HTML": "আপনার HTML",
+ "This is more than {0}. Save it as an HTML file and open that.": "এটি {0}-এর বেশি। HTML ফাইল হিসেবে সেভ করে সেটি খুলুন।",
+ "Sideways gives wide tables more room.": "আড়াআড়ি পৃষ্ঠায় চওড়া টেবিল বেশি জায়গা পায়।",
+ "Margins": "চারপাশের ফাঁকা জায়গা",
+ "Upright": "লম্বালম্বি",
+ "Normal": "স্বাভাবিক"
 }

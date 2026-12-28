@@ -101,7 +101,7 @@ export const addStamp = (file: File, { pages, text, below, color, size, angle, p
   }, options);
 
 /** A box with round corners. */
-function frame(x: number, y: number, w: number, h: number, r: number) {
+export function frame(x: number, y: number, w: number, h: number, r: number) {
   const k = r * 0.4477; // makes a curve look like part of a circle
   const at = (...points: number[]) => points.map(n).join(" ");
   const [right, top] = [x + w, y + h];

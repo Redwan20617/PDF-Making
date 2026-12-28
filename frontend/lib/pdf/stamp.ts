@@ -1,10 +1,11 @@
 import {
   beginText, concatTransformationMatrix, drawObject, endText, moveText, PDFArray, PDFDict, PDFName, popGraphicsState, pushGraphicsState,
-  setFontAndSize, setGraphicsState, showText, StandardFonts, type PDFOperator, type PDFPage, type PDFRef,
+  PDFOperator, setFontAndSize, setGraphicsState, showText, StandardFonts, type PDFOperatorNames, type PDFPage, type PDFRef,
 } from "@cantoo/pdf-lib";
 import type { Matrix } from "@/lib/editor";
-import { textPicture } from "@/lib/picture";
+import { loadStyle, widthOf } from "@/lib/type";
 import { openPdf, savePdf, type WorkOptions } from "./document";
+import { openTypesetter } from "./typeset";
 
 export type Place = "top-left" | "top-center" | "top-right" | "bottom-left" | "bottom-center" | "bottom-right" | "center";
 export const MARGIN = 28; // points, about 1 cm
@@ -145,6 +146,9 @@ export type NumberOptions = {
 export async function addPageNumbers(file: File, { pages, start, total = start + pages.length - 1, style, language, place, size }: NumberOptions, { signal, onProgress }: WorkOptions = {}) {
   const doc = await openPdf(file);
   const font = await doc.embedFont(StandardFonts.Helvetica);
+  const look = { family: "sans", bold: false, italic: false, color: "#000000" } as const;
+  const type = language === "bn" ? await openTypesetter(doc) : undefined; // Helvetica has no Bangla
+  if (type) await loadStyle(look, "পৃষ্ঠা ১");
   const digits = (n: number) => n.toLocaleString(language === "bn" ? "bn-BD" : "en-US", { useGrouping: false });
 
   for (const [order, index] of pages.entries()) {
@@ -152,23 +156,15 @@ export async function addPageNumbers(file: File, { pages, start, total = start +
     onProgress?.({ step: order, steps: pages.length, label: `Numbering page ${order + 1} of ${pages.length}` });
     const label = NUMBER_STYLES[style][language](digits(start + order), digits(total));
     const page = doc.getPage(index);
-    if (language === "en") {
-      const wide = font.widthOfTextAtSize(label, size);
-      drawOver(page, (width, height) => {
-        const [x, y] = middleOf(place, width, height, wide, size);
-        return [beginText(), setFontAndSize(nameFor(page, "Font", font.ref), size), moveText(x - wide / 2, y - size * 0.35), showText(font.encodeText(label)), endText()];
-      });
-    } else {
-      const scale = 8; // 576 dots per inch, as sharp as text on paper
-      const picture = await textPicture(label, size * scale);
-      const image = await doc.embedPng(picture.png);
-      drawOver(page, (width, height) => {
-        const [w, h] = [picture.width / scale, picture.height / scale];
-        const [x, y] = middleOf(place, width, height, w, size);
-        return drawPicture(nameFor(page, "XObject", image.ref), [w, 0, 0, h, x - w / 2, y - size * 0.35 - picture.descent / scale]);
-      });
-      await image.embed(); // now rather than all at once when saving, which would freeze the page
-    }
+    const { width, height } = viewOf(page);
+    const wide = type ? widthOf(label, look) * size : font.widthOfTextAtSize(label, size);
+    const middle = middleOf(place, width, height, wide, size);
+    const [x, y] = [middle[0] - wide / 2, middle[1] - size * 0.35];
+    const marks = type
+      ? [PDFOperator.of((await type.write(label, look, size, x, y, (kind, ref) => nameFor(page, kind, ref))).trimEnd() as PDFOperatorNames)]
+      : [beginText(), setFontAndSize(nameFor(page, "Font", font.ref), size), moveText(x, y), showText(font.encodeText(label)), endText()];
+    drawOver(page, () => marks);
   }
+  await type?.finish();
   return savePdf(doc, signal);
 }

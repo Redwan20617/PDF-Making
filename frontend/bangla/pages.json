@@ -378,7 +378,7 @@
  "How do I leave the cover without a number?": "প্রচ্ছদে নম্বর না দিতে কী করব?",
  "In Pages to number, start at page 2, for example 2-20. The first number stays 1 unless you change it.": "যেখানে পৃষ্ঠা লেখেন সেখানে ২ থেকে শুরু করুন, যেমন ২-২০। না বদলালে প্রথম নম্বর ১-ই থাকে।",
  "Can I search for the numbers in the new PDF?": "নতুন PDF-এ নম্বরগুলো খোঁজা যাবে?",
- "English numbers are ordinary text. Bangla numbers are placed as sharp pictures so that they look right everywhere, which means they can't be searched or copied.": "ইংরেজি নম্বর সাধারণ লেখা। বাংলা নম্বর স্পষ্ট ছবি হিসেবে বসে, যেন সবখানে ঠিক দেখায়। তাই সেগুলো খোঁজা বা কপি করা যায় না।",
+ "Yes. They are real text in both languages, so they can be searched and copied.": "হ্যাঁ। দুই ভাষাতেই নম্বরগুলো আসল লেখা, তাই খোঁজা ও কপি করা যায়।",
  "Protect a PDF with a password, without uploading it": "আপলোড না করেই PDF-এ পাসওয়ার্ড দিন",
  "Type a password twice. Nobody can recover it, so keep it somewhere safe.": "পাসওয়ার্ড দুবার লিখুন। হারালে কেউ তা ফেরাতে পারে না, তাই নিরাপদ জায়গায় রাখুন।",
  "Select Protect PDF, then download the locked file.": "“PDF-এ পাসওয়ার্ড দিন” চাপুন, তারপর তালা দেওয়া ফাইল ডাউনলোড করুন।",
@@ -637,5 +637,17 @@
  "Which tables does it find?": "কোন কোন টেবিল খুঁজে পায়?",
  "Tables with lines, and text that stands in clear columns without lines. A table that's a picture isn't found.": "দাগ দেওয়া টেবিল, আর দাগ ছাড়া স্পষ্ট কলামে সাজানো লেখা। ছবি হিসেবে থাকা টেবিল পাওয়া যায় না।",
  "A table came out wrong. What can I do?": "একটি টেবিল ভুল এসেছে। কী করব?",
- "Tables without lines and with uneven columns are hard to read. Compare the result with the page before you use the numbers, and correct it in Excel.": "দাগ ছাড়া ও এলোমেলো কলামের টেবিল পড়া কঠিন। সংখ্যা ব্যবহার করার আগে ফলাফল পৃষ্ঠার সঙ্গে মিলিয়ে নিন, আর Excel-এ ঠিক করে নিন।"
+ "Tables without lines and with uneven columns are hard to read. Compare the result with the page before you use the numbers, and correct it in Excel.": "দাগ ছাড়া ও এলোমেলো কলামের টেবিল পড়া কঠিন। সংখ্যা ব্যবহার করার আগে ফলাফল পৃষ্ঠার সঙ্গে মিলিয়ে নিন, আর Excel-এ ঠিক করে নিন।",
+ "Turn a saved web page into a PDF": "সেভ করা ওয়েব পাতা থেকে PDF বানান",
+ "In Chrome or Edge, open the web page, select “Save page as” and choose “Webpage, Single File”.": "Chrome বা Edge-এ ওয়েব পাতাটি খুলে “Save page as” চাপুন, তারপর “Webpage, Single File” বাছুন।",
+ "Drop that file here, or any HTML file. You can also paste HTML.": "সেই ফাইলটি, অথবা যেকোনো HTML ফাইল এখানে ছাড়ুন। চাইলে HTML পেস্টও করতে পারেন।",
+ "Choose the page size, select Make PDF, look at the pages and download it.": "পৃষ্ঠার মাপ বেছে “PDF বানান” চাপুন, পৃষ্ঠাগুলো দেখে নিয়ে ডাউনলোড করুন।",
+ "Why can't I type a web address?": "ওয়েব ঠিকানা লেখা যায় না কেন?",
+ "Browsers don't let one website read another, so a server would have to open the page for you. Save the page first, and everything stays on your device.": "ব্রাউজার এক ওয়েবসাইটকে অন্য ওয়েবসাইট পড়তে দেয় না, তাই আপনার হয়ে কোনো সার্ভারকে পাতাটি খুলতে হতো। আগে পাতাটি সেভ করে নিলে সবকিছু আপনার ডিভাইসেই থাকে।",
+ "Why are pictures or colors missing?": "ছবি বা রং নেই কেন?",
+ "Many HTML files only contain the addresses of their pictures and styles, and this tool never loads anything from other websites. A page saved as “Webpage, Single File” has everything inside. Scroll to the end of the page before you save it, so that all pictures load.": "অনেক HTML ফাইলে ছবি ও সাজসজ্জার শুধু ঠিকানা থাকে, আর এই টুল অন্য ওয়েবসাইট থেকে কখনো কিছু আনে না। “Webpage, Single File” হিসেবে সেভ করা পাতায় সবকিছু ভেতরেই থাকে। সেভ করার আগে পাতার শেষ পর্যন্ত নামুন, যাতে সব ছবি চলে আসে।",
+ "Will the PDF look the same as the page?": "PDF কি পাতাটির মতোই দেখাবে?",
+ "Close, but not exactly. Text, tables, lists, boxes and pictures keep their place. The letters use similar fonts of our own. Shadows, turned text, moving parts and banners at the bottom of the window are left out, and a gradient becomes one color.": "কাছাকাছি, তবে হুবহু নয়। লেখা, টেবিল, তালিকা, বাক্স ও ছবি নিজের জায়গায় থাকে। অক্ষরে আমাদের কাছাকাছি ফন্ট ব্যবহার হয়। ছায়া, ঘোরানো লেখা, নড়াচড়া করা অংশ ও জানালার নিচে আটকে থাকা ব্যানার বাদ যায়, আর কয়েক রঙের মিশ্রণ এক রং হয়ে যায়।",
+ "Can the text be searched?": "লেখা কি খোঁজা যায়?",
+ "Yes, in English and in Bangla. Links work, and headings become bookmarks.": "হ্যাঁ, ইংরেজি ও বাংলা দুটোতেই। লিংক কাজ করে, আর শিরোনামগুলো বুকমার্ক হয়ে যায়।"
 }

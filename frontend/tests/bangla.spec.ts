@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { decodePDFRawStream, PDFDocument, PDFRawStream } from "@cantoo/pdf-lib";
 import { act, choose, download, expect, makePdf, outline, pageWidths, test } from "./fixtures";
 
 test("every text has its Bangla", ({}, { project }) => {
@@ -69,4 +70,19 @@ test("the long Bangla names of the editor's buttons don't run into each other", 
   const buttons = page.getByRole("toolbar", { name: "টুল" }).getByRole("button");
   await expect(buttons.first()).toBeVisible();
   expect(await buttons.evaluateAll((all) => all.filter((one) => one.scrollWidth > one.clientWidth).map((one) => one.textContent))).toEqual([]);
+});
+
+test("a web page gives the same PDF on both sites", async ({ page }) => {
+  const html = `<style>table { border-collapse: collapse } td { border: 1px solid #123456; padding: 4px } h1 { border-left: 5px solid red; background: #eee } p { text-decoration: underline }</style>
+    <h1>বাংলা and English</h1><p>Text</p><ul><li>One</ul><table><tr><td>Top<td>Left</table>`;
+  const contents: string[] = [];
+  for (const [site, make, get] of [["", "Make PDF", "Download PDF"], ["/bn", "PDF বানান", "PDF ডাউনলোড করুন"]]) {
+    await page.goto(`${site}/tools/html-to-pdf`);
+    await choose(page, { name: "page.html", mimeType: "text/html", buffer: Buffer.from(html) });
+    await act(page, make);
+    const [sheet] = (await PDFDocument.load((await download(page, get)).bytes)).getPages();
+    contents.push(new TextDecoder("latin1").decode(decodePDFRawStream(sheet.node.Contents() as PDFRawStream).decode()));
+  }
+  expect(contents[0]).toContain("0.071 0.204 0.337 rg");
+  expect(contents[1]).toBe(contents[0]);
 });

@@ -134,7 +134,7 @@ module.exports.texts = function (pattern) {
 
 if (require.main === module) {
   const { words, onlyIn, same, running } = load();
-  const missing = module.exports.texts().filter(({ file, text, code }) => !code && !same.has(text) && !Object.hasOwn(words, text) && !Object.hasOwn(onlyIn[file] ?? {}, text));
+  const missing = module.exports.texts().filter(({ file, text, code }) => !code && /[a-z]/i.test(text) && !same.has(text) && !Object.hasOwn(words, text) && !Object.hasOwn(onlyIn[file] ?? {}, text));
   // Words that plural() counts are looked up while the site runs.
   const counted = module.exports.texts(/plural\([^\n]*?, "([a-z ]+)"\)/g).filter(({ text }) => !Object.hasOwn(running, text));
   const once = [...new Map([...missing, ...counted].map((one) => [one.text, one])).values()];

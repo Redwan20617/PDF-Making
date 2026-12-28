@@ -8,6 +8,7 @@ export const LIMITS = {
   imagePages: 200,
   scanPages: 200,
   textBytes: 2 * 1024 ** 2,
+  webBytes: 50 * 1024 ** 2,
 };
 
 // Tools that run on our server. The server decides; these only save a visitor a wasted upload. Keep them the same as

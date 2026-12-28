@@ -705,7 +705,7 @@ export const LIVE: Record<string, LiveContent> = {
     faqs: [
       UPLOADED,
       { q: "How do I leave the cover without a number?", a: "In Pages to number, start at page 2, for example 2-20. The first number stays 1 unless you change it." },
-      { q: "Can I search for the numbers in the new PDF?", a: "English numbers are ordinary text. Bangla numbers are placed as sharp pictures so that they look right everywhere, which means they can't be searched or copied." },
+      { q: "Can I search for the numbers in the new PDF?", a: "Yes. They are real text in both languages, so they can be searched and copied." },
       SAME,
       LOCKED,
     ],
@@ -959,6 +959,22 @@ export const LIVE: Record<string, LiveContent> = {
       LOCKED,
     ],
     related: ["pdf-editor", "annotate-pdf", "validate-pdf-signatures"],
+  },
+  "html-to-pdf": {
+    formats: "HTML, MHTML",
+    limit: formatBytes(LIMITS.webBytes),
+    title: "Turn a saved web page into a PDF",
+    privacy,
+    steps: ["In Chrome or Edge, open the web page, select “Save page as” and choose “Webpage, Single File”.", "Drop that file here, or any HTML file. You can also paste HTML.", "Choose the page size, select Make PDF, look at the pages and download it."],
+    faqs: [
+      UPLOADED,
+      { q: "Why can't I type a web address?", a: "Browsers don't let one website read another, so a server would have to open the page for you. Save the page first, and everything stays on your device." },
+      { q: "Why are pictures or colors missing?", a: "Many HTML files only contain the addresses of their pictures and styles, and this tool never loads anything from other websites. A page saved as “Webpage, Single File” has everything inside. Scroll to the end of the page before you save it, so that all pictures load." },
+      { q: "Will the PDF look the same as the page?", a: "Close, but not exactly. Text, tables, lists, boxes and pictures keep their place. The letters use similar fonts of our own. Shadows, turned text, moving parts and banners at the bottom of the window are left out, and a gradient becomes one color." },
+      { q: "Can the text be searched?", a: "Yes, in English and in Bangla. Links work, and headings become bookmarks." },
+      FREE,
+    ],
+    related: ["pdf-to-html", "markdown-to-pdf", "word-to-pdf"],
   },
   "text-to-pdf": {
     formats: "TXT",
