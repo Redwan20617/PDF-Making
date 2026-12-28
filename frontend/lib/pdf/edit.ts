@@ -1,10 +1,10 @@
 import { PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage } from "@cantoo/pdf-lib";
-import { apply, arrowHead, isComment, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
+import { apply, arrowHead, isComment, isOwn, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, picturesIn, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
 import { isSimple, layOut, loadFonts } from "@/lib/type";
 import { arrange } from "./arrange";
-import { readContents, withoutShows, writeContents } from "./content";
-import { openPdf, savePdf, type WorkOptions } from "./document";
+import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
 import { embedPhoto } from "./from-images";
+import { changeContents } from "./page-pictures";
 import { drawOver, nameFor, viewOf } from "./stamp";
 import { hex, openTypesetter } from "./typeset";
 
@@ -144,7 +144,7 @@ async function decorate(doc: PDFDocument, jobs: Job[], annotating: boolean, onPa
       const { width, height } = viewOf(page, by(item));
       let look = "";
       if (item.kind === "text") look = await writeText(page, item, width, height, type);
-      else if (item.kind === "image") {
+      else if (item.kind === "image" && item.file && !isOwn(item)) {
         if (!photos.has(item.file)) photos.set(item.file, embedPhoto(doc, item.file));
         const { ref, place } = await photos.get(item.file)!;
         const [a, b, c, d, e, f] = place(item.w, item.h);
@@ -158,8 +158,8 @@ async function decorate(doc: PDFDocument, jobs: Job[], annotating: boolean, onPa
 }
 
 /** Saves everything done in the editor. `annotating` makes every addition a comment that can be removed again. */
-export async function editPdf(file: File, { sheets, items, removed }: Draft, annotating: boolean, { signal, onProgress }: WorkOptions = {}) {
-  const used = sheets.filter(({ id, page }) => items.some((item) => item.sheet === id) || (page !== null && removed[page]?.length));
+export async function editPdf(file: File, { sheets, items, removed, pictures = {} }: Draft, annotating: boolean, { signal, onProgress }: WorkOptions = {}) {
+  const used = sheets.filter(({ id, page }) => items.some((item) => item.sheet === id) || (page !== null && (removed[page]?.length || pictures[page]?.length)));
   const steps = used.length + 2;
   let step = 0;
   const report = (label: string) => {
@@ -168,13 +168,11 @@ export async function editPdf(file: File, { sheets, items, removed }: Draft, ann
   };
   report(`Reading ${file.name}`);
   const source = await openPdf(file);
-  for (const { page } of used) {
-    if (page === null || !removed[page]?.length) continue;
-    const sheet = source.getPage(page);
-    writeContents(sheet, withoutShows(readContents(sheet), source.context, new Map(removed[page])));
+  const itemsOn = (id: number) => items.filter((item) => item.sheet === id);
+  for (const { id, page } of used) {
+    if (page !== null && (removed[page]?.length || pictures[page]?.length)) await changeContents(source.getPage(page), { removed: removed[page], pictures: picturesIn(pictures[page], itemsOn(id)) });
   }
   const onPage = () => report(`Writing changes ${Math.min(step, used.length)} of ${used.length}`);
-  const itemsOn = (id: number) => items.filter((item) => item.sheet === id);
   const written = used.filter(({ page }) => page !== null);
   await decorate(source, written.map(({ id, page }) => ({ page: source.getPage(page!), items: itemsOn(id), by: (item) => item.turn })), annotating, onPage);
 
@@ -182,5 +180,6 @@ export async function editPdf(file: File, { sheets, items, removed }: Draft, ann
   const blank = sheets.flatMap(({ id, page, turn }, index) => (page === null && itemsOn(id).length ? [{ page: doc.getPage(index), items: itemsOn(id), by: (item: Item) => item.turn - turn }] : []));
   if (blank.length) await decorate(doc, blank, annotating, onPage);
   report("Writing and checking the new PDF");
+  if (Object.values(pictures).some((list) => list.length)) await dropUnused(doc); // deleted pictures leave the file
   return { ...(await savePdf(doc, signal)), leftovers };
 }

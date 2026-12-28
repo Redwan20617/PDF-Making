@@ -1,12 +1,11 @@
 import { PDFArray, PDFDict, PDFName, PDFNumber, PDFStream, type PDFDocument, type PDFObject } from "@cantoo/pdf-lib";
 import type { PDFPageProxy } from "pdfjs-dist";
-import { around, type Box, type Letter, type Line, type Look } from "@/lib/editor";
+import { around, times, type Box, type Letter, type Line, type Look, type Matrix } from "@/lib/editor";
 import { isBijoy } from "@/lib/office";
 import { ROW } from "@/lib/type";
 import { makesSense, spoken } from "./bangla";
 import { findShows, readContents, type Show } from "./content";
 
-type Matrix = number[];
 type Drawn = Letter & { /** In letter heights. */ x: number; text: string; /** Where its text starts and ends in the text of its piece. */ from: number; to: number };
 /** Letters written by one command. */
 type Piece = {
@@ -34,7 +33,6 @@ export type Also = "fields" | "everything";
 /** The letters each font has shown so far, on any page. */
 export type Fonts = Map<string, Map<string, Letter>>;
 
-const times = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix) => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
 const [ASCENT, DESCENT] = [0.9, -0.24]; // of the letter height, enough for most fonts
 const GAP = 0.15; // a distance between letters that reads as a space
 const NOTHING = /[\0-\x1f\x7f-\x9f\xad\ufeff\ufffe\uffff]/g; // stand-ins that some apps store for letters without a meaning of their own
@@ -89,7 +87,7 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
   let now = { matrix: view.transform as Matrix, font: "", size: 0, letter: 0, word: 0, wide: 1, leading: 0, rise: 0, mode: 0, color: "#000000" as string | undefined, edge: "#000000" as string | undefined, line: 1, clear: false };
   const saved: (typeof now)[] = [];
   const fresh = now;
-  let [text, line]: Matrix[] = [[], []];
+  let [text, line]: Matrix[] = [[1, 0, 0, 1, 0, 0], [1, 0, 0, 1, 0, 0]];
   let [forms, shows, fields, pictured] = [0, 0, 0, 0];
   let field: number | undefined;
   const pieces: Piece[] = [];
@@ -106,20 +104,20 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
     else if (command === OPS.beginAnnotation) {
       forms++;
       field = fields++;
-      now = { ...fresh, matrix: times(times(view.transform, args[2]), args[3]) };
+      now = { ...fresh, matrix: times(times(view.transform as Matrix, args[2]), args[3]) };
     } else if (command === OPS.endAnnotation) {
       forms--;
       field = undefined;
     } else if (command === OPS.paintFormXObjectBegin) {
       forms++;
       saved.push({ ...now });
-      if (args[0]) now.matrix = times(now.matrix, [...args[0]]);
+      if (args[0]) now.matrix = times(now.matrix, [...args[0]] as Matrix);
     } else if (command === OPS.paintFormXObjectEnd) {
       forms--;
       restore();
     } else if (command === OPS.beginText) text = line = [1, 0, 0, 1, 0, 0];
     else if (command === OPS.setFont) [now.font, now.size] = args;
-    else if (command === OPS.setTextMatrix) text = line = [...args[0]];
+    else if (command === OPS.setTextMatrix) text = line = [...args[0]] as Matrix;
     else if (command === OPS.moveText) move(args[0], args[1]);
     else if (command === OPS.setLeadingMoveText) {
       now.leading = -args[1];

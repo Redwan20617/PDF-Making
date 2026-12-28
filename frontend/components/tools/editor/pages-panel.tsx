@@ -2,7 +2,7 @@
 import { ArrowDown, ArrowUp, FilePlus, RotateCw, Trash2 } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { SortableArea, useSortableItem } from "@/components/ui/sortable";
-import { turned, type Item, type Sheet } from "@/lib/editor";
+import { isOwn, picturesIn, turned, type Item, type Sheet } from "@/lib/editor";
 import type { Editing } from "@/lib/pdf/editing";
 import { ItemView } from "./item-view";
 import { Picture } from "./sheet-view";
@@ -15,6 +15,7 @@ type Props = {
   reader: Editing;
   itemsOn: (sheet: Sheet) => Item[];
   removedOn: (sheet: Sheet) => Removed | undefined;
+  picturesOn: (sheet: Sheet) => number[] | undefined;
   onGo: (id: number) => void;
   onMove: (from: number, to: number) => void;
   onTurn: () => void;
@@ -26,7 +27,7 @@ type Props = {
 };
 
 /** The pages in small, with everything on them. The buttons work on the page that's open. */
-export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, onMove, onTurn, onAdd, onDelete, fixed, children }: Props) {
+export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, picturesOn, onGo, onMove, onTurn, onAdd, onDelete, fixed, children }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const at = sheets.findIndex(({ id }) => id === current);
   useEffect(() => void list.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" }), [current]);
@@ -44,7 +45,7 @@ export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, 
         <SortableArea ids={sheets.map(({ id }) => id)} layout="grid" onMove={onMove}>
           <ol ref={list} aria-label="Pages" className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-1">
             {sheets.map((sheet, index) => (
-              <Thumb key={sheet.id} sheet={sheet} place={index + 1} current={sheet.id === current} reader={reader} items={itemsOn(sheet)} removed={removedOn(sheet)} fixed={fixed} onGo={onGo} />
+              <Thumb key={sheet.id} sheet={sheet} place={index + 1} current={sheet.id === current} reader={reader} items={itemsOn(sheet)} removed={removedOn(sheet)} pictures={picturesOn(sheet)} fixed={fixed} onGo={onGo} />
             ))}
           </ol>
         </SortableArea>
@@ -54,10 +55,10 @@ export function PagesPanel({ sheets, current, reader, itemsOn, removedOn, onGo, 
 }
 
 const WIDE = 104;
-type ThumbProps = { sheet: Sheet; place: number; current: boolean; reader: Editing; items: Item[]; removed?: Removed; fixed?: boolean; onGo: (id: number) => void };
+type ThumbProps = { sheet: Sheet; place: number; current: boolean; reader: Editing; items: Item[]; removed?: Removed; pictures?: number[]; fixed?: boolean; onGo: (id: number) => void };
 
 const Thumb = memo(
-  function Thumb({ sheet, place, current, reader, items, removed, fixed, onGo }: ThumbProps) {
+  function Thumb({ sheet, place, current, reader, items, removed, pictures, fixed, onGo }: ThumbProps) {
     const { handle, ref, style } = useSortableItem(sheet.id, fixed);
     const box = useRef<HTMLSpanElement>(null);
     const [near, setNear] = useState(false);
@@ -80,10 +81,10 @@ const Thumb = memo(
         >
           <span ref={box} className="grid size-26 place-items-center">
             <span className="pointer-events-none relative block bg-white ring-1 ring-line" style={{ width: width * zoom, height: height * zoom }}>
-              {near && sheet.page !== null && <Picture reader={reader} page={sheet.page} removed={removed} zoom={zoom} turn={sheet.turn} width={width} />}
+              {near && sheet.page !== null && <Picture reader={reader} page={sheet.page} removed={removed} pictures={picturesIn(pictures, items)} zoom={zoom} turn={sheet.turn} width={width} />}
               {near && (
                 <svg viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 size-full" aria-hidden>
-                  {items.map((item) => (
+                  {items.filter((item) => !isOwn(item)).map((item) => (
                     <ItemView key={item.id} item={item} sheet={sheet} />
                   ))}
                 </svg>
@@ -95,5 +96,5 @@ const Thumb = memo(
       </li>
     );
   },
-  (a, b) => a.sheet === b.sheet && a.place === b.place && a.current === b.current && a.removed === b.removed && a.onGo === b.onGo && a.items.length === b.items.length && a.items.every((item, i) => item === b.items[i]),
+  (a, b) => a.sheet === b.sheet && a.place === b.place && a.current === b.current && a.removed === b.removed && a.pictures === b.pictures && a.onGo === b.onGo && a.items.length === b.items.length && a.items.every((item, i) => item === b.items[i]),
 );

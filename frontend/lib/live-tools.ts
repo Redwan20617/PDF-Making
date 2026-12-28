@@ -491,10 +491,11 @@ export const LIVE: Record<string, LiveContent> = {
     ...onePdf,
     title: "Edit a PDF in your browser: change words, add text, images and shapes",
     privacy,
-    steps: [CHOOSE, "Select Edit text to change words that are already there, or add your own text, images, shapes, drawings and highlights. Everything can be undone.", "Select Save PDF, then download the new file."],
+    steps: [CHOOSE, "Select Edit PDF to change words and pictures that are already there, or add your own text, images, shapes, drawings and highlights. Everything can be undone.", "Select Save PDF, then download the new file."],
     faqs: [
       UPLOADED,
-      { q: "Can I change the words that are already in my PDF?", a: "Often, yes. Select Edit text: everything you can change gets an outline, whole paragraphs included. The text keeps its font, size and color, and the words after a change move along. If the font in the file lacks a letter you type, that word uses a similar font and the editor tells you. When a paragraph gets longer, it can reach the text below it. You can drag that text down." },
+      { q: "Can I change the words that are already in my PDF?", a: "Often, yes. Select Edit PDF: everything you can change gets an outline, whole paragraphs included. The text keeps its font, size and color, and the words after a change move along. If the font in the file lacks a letter you type, that word uses a similar font and the editor tells you. When a paragraph gets longer, it can reach the text below it. You can drag that text down." },
+      { q: "Can I change pictures that are already in my PDF?", a: "Yes. Select Edit PDF and choose the picture. Drag it to move it, pull a corner to change its size, or select Replace or Delete. Words on top of it stay on top. A drawing made of lines, such as a table border or some logos, isn't one picture and can't be chosen. A deleted picture leaves the file, unless another page shows it too." },
       { q: "Why can't I change some words?", a: "Scans and photos hold a picture of words, not words. Some files also store text in a way that can't be changed safely, including old Bangla fonts such as SutonnyMJ. You can still add new text and images on those pages." },
       { q: "Can I write in Bangla?", a: "Yes. Conjuncts and vowel signs come out right, the reader doesn't need a Bangla font, and the words can be searched and copied." },
       { q: "Is the old text really gone when I change or delete it?", a: "It's taken out of the page, not covered up. The same words can still exist elsewhere in the file, such as in bookmarks, comments or a second copy of the page's text, so don't use this to hide private information. A shape drawn over words covers them but doesn't remove them." },

@@ -1,9 +1,10 @@
-import { PDFDocument } from "@cantoo/pdf-lib";
+import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { changeItem, commit, redo, removedIn, removeSelected, settle, start, undo, type State } from "@/lib/editing-state";
 import type { Letter, Line, Look, TextItem } from "@/lib/editor";
 import { find } from "@/lib/find";
 import { makesSense, spoken } from "@/lib/pdf/bangla";
-import { findShows, withoutShows } from "@/lib/pdf/content";
+import { findShows, readContents, withoutShows, writeContents } from "@/lib/pdf/content";
+import { changeContents, picturesOf } from "@/lib/pdf/page-pictures";
 import { cursorAt, layOut, nearestTo, retyped } from "@/lib/type";
 import { expect, test } from "./fixtures";
 
@@ -12,6 +13,49 @@ Object.assign(globalThis, { document: { createElement: () => ({ getContext: () =
 
 const letters = (text: string) => [...text].map((char) => ({ text: char }));
 const ascii = (text: string) => new TextEncoder().encode(text);
+
+test("finds the pictures of a page, and changes them where they're drawn", async () => {
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const image = () => context.register(context.stream("", { Type: "XObject", Subtype: "Image", Width: 1, Height: 1 }));
+  const drawing = context.register(context.stream("0 0 9 9 re f", { Type: "XObject", Subtype: "Form", BBox: [0, 0, 50, 20], Matrix: [2, 0, 0, 2, 0, 0], Resources: {} }));
+  const list = context.register(context.obj({ XObject: { Back: image(), Logo: image(), Art: drawing } }));
+  const commands = [
+    "q 600 0 0 800 0 0 cm /Back Do Q", // under everything
+    "/Figure <</MCID 1>> BDC q 1 0 0 -1 0 800 cm 100 100 80 60 re W n q 120 0 0 -60 90 160 cm /Logo Do Q EMC Q", // upside down and cut off, with its mark across the block
+    "q 1 0 0 1 300 400 cm /Art Do 10 0 0 10 200 0 cm BI /W 1 /H 1 /BPC 8 /CS /G ID x EI Q",
+    "q 5 0 0 5 9 9 cm /Logo Do Q", // too small to choose
+  ].join("\n");
+  const make = () => {
+    const page = doc.addPage([600, 800]);
+    page.node.set(PDFName.of("Resources"), list);
+    writeContents(page, ascii(commands));
+    return page;
+  };
+  const page = make();
+  const found = picturesOf(page);
+  expect(found).toEqual([
+    { n: 0, box: { x: 0, y: 0, w: 600, h: 800 } },
+    { n: 1, box: { x: 100, y: 100, w: 80, h: 60 } },
+    { n: 2, box: { x: 300, y: 360, w: 100, h: 40 } },
+    { n: 3, box: { x: 500, y: 390, w: 10, h: 10 } },
+  ]);
+
+  // Moved and made half as large. The rest stays as it was, and in its order.
+  const base = { id: 1, sheet: 1, turn: 0, kind: "image" as const };
+  await changeContents(page, { pictures: [{ n: 1, items: [{ ...base, x: 20, y: 30, w: 40, h: 30, was: found[1] }] }] });
+  expect(picturesOf(page)).toEqual(found.with(1, { n: 1, box: { x: 20, y: 30, w: 40, h: 30 } }));
+  const said = new TextDecoder().decode(readContents(page));
+  for (const part of commands.split("\n").with(1, "q 1 0 0 -1 0 800 cm 100 100 80 60 re W n q 120 0 0 -60 90 160 cm /Logo Do Q EMC Q")) expect(said).toContain(part);
+
+  // Deleted: what says where the figure ends stays, and the picture leaves this page's list, but not that of others.
+  const [other, names] = [make(), (one: typeof page) => one.node.Resources()!.lookup(PDFName.of("XObject"), PDFDict).keys().map(String)];
+  await changeContents(page, { pictures: [{ n: 1, items: [] }, { n: 4, items: [] }, { n: 2, items: [] }] });
+  expect(picturesOf(page).map(({ box }) => box)).toEqual([found[0].box, found[3].box]);
+  expect(new TextDecoder().decode(readContents(page))).toMatch(/BDC\s+EMC/);
+  expect(names(page)).toEqual(["/Back"]);
+  expect(names(other)).toEqual(["/Back", "/Logo", "/Art"]);
+});
 
 test("search ignores case, accents' storage, hidden marks and line breaks", () => {
   expect(find(letters("Total amount total"), "TOTAL")).toEqual([[0, 4], [13, 17]]);

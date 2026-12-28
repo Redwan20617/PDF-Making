@@ -1,4 +1,4 @@
-import type { Draft, Item, TextItem } from "./editor";
+import { isOwn, type Draft, type ImageItem, type Item, type TextItem } from "./editor";
 
 type Shows = Draft["removed"][number];
 
@@ -9,8 +9,8 @@ export type State = {
   future: Draft[];
   /** Names the last change. The next one with the same name joins it, so that typing a word is one step. */
   key?: string;
-  /** Selected, but not part of the document until it's changed: an empty text, or a line of the PDF. */
-  pending?: { item: TextItem; shows?: Shows };
+  /** Selected, but not part of the document until it's changed: an empty text, or something of the PDF. `shows` are the words it takes out of the page, none for a picture. */
+  pending?: { item: TextItem | ImageItem; shows?: Shows };
   selected?: number;
   typing: boolean;
 };
@@ -26,6 +26,13 @@ export function removedIn({ present, pending }: State): Draft["removed"] {
   return { ...present.removed, [page]: [...(present.removed[page] ?? []), ...pending.shows] };
 }
 
+/** The same, and the pictures. One that's only been opened still is where it was. */
+function takenIn(state: State): Pick<Draft, "removed" | "pictures"> {
+  const { present: { sheets, pictures = {} }, pending } = state;
+  const page = sheets.find(({ id }) => id === pending?.item.sheet)?.page;
+  return { removed: removedIn(state), pictures: isOwn(pending?.item) && typeof page === "number" ? { ...pictures, [page]: [...(pictures[page] ?? []), pending.item.was.n] } : pictures };
+}
+
 export function commit(state: State, change: Partial<Draft>, key?: string): State {
   const joins = key !== undefined && key === state.key;
   return { ...state, past: joins ? state.past : [...state.past, state.present], present: { ...state.present, ...change }, future: [], key };
@@ -34,7 +41,7 @@ export function commit(state: State, change: Partial<Draft>, key?: string): Stat
 export function changeItem(state: State, item: Item, key?: string): State {
   const { items } = state.present;
   if (state.pending?.item.id !== item.id) return commit(state, { items: items.map((other) => (other.id === item.id ? item : other)) }, key);
-  return { ...commit(state, { items: [...items, item], removed: removedIn(state) }, key), pending: undefined };
+  return { ...commit(state, { items: [...items, item], ...takenIn(state) }, key), pending: undefined };
 }
 
 /** Selects nothing, and drops what was opened but not used. */
@@ -53,7 +60,7 @@ export function settle(state: State): State {
 export function removeSelected(state: State): State {
   const item = selectedIn(state);
   if (!item || (state.pending && !state.pending.shows)) return settle(state);
-  return { ...commit(state, { items: state.present.items.filter(({ id }) => id !== item.id), removed: removedIn(state) }), pending: undefined, selected: undefined, typing: false, key: undefined };
+  return { ...commit(state, { items: state.present.items.filter(({ id }) => id !== item.id), ...takenIn(state) }), pending: undefined, selected: undefined, typing: false, key: undefined };
 }
 
 export function undo(state: State): State {

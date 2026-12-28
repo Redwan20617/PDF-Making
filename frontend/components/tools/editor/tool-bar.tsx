@@ -1,10 +1,10 @@
 "use client";
 import {
-  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
+  AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowUpRight, Bold, BringToFront, CalendarDays, CaseUpper, Circle, Copy, CopyPlus, Highlighter, ImagePlus, ImageUp, Italic, MessageSquare, MessageSquarePlus, Minus, MousePointer2,
   Pencil, SendToBack, Shapes, Signature, Square, Strikethrough, TextCursorInput, Trash2, Type, Underline, type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ComponentProps } from "react";
-import { isComment, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
+import { isComment, isOwn, type Family, type Item, type Mark, type Shape } from "@/lib/editor";
 import { FAMILIES, ROW } from "@/lib/type";
 import type { Looks, Tool } from "./sheet-view";
 
@@ -13,7 +13,7 @@ export type ToolButton<T> = { tool: T; name: string; icon: LucideIcon; hint?: st
 type Choice = Tool | "image" | "signature" | "initials" | "date";
 const TOOLS: ToolButton<Choice>[] = [
   { tool: "select", name: "Select", icon: MousePointer2, hint: "Select something you added to move, change or delete it." },
-  { tool: "edit", name: "Edit text", icon: TextCursorInput, hint: "Choose a line of the PDF to change its words." },
+  { tool: "edit", name: "Edit PDF", icon: TextCursorInput, hint: "Choose words or a picture of the PDF to change them." },
   { tool: "text", name: "Add text", icon: Type, hint: "Choose where the new text starts." },
   { tool: "image", name: "Image", icon: ImagePlus },
   { tool: "shape", name: "Shape", icon: Shapes, hint: "Drag on the page to draw it." },
@@ -125,12 +125,14 @@ type Props = {
   onComment: () => void;
   /** Puts a copy of it on every other page. */
   onEveryPage?: () => void;
+  /** Lets another picture take the place of this one. */
+  onReplace?: () => void;
   /** Said instead of the tool's own hint. */
   hint?: string;
 };
 
 /** What can be changed right now: the selected thing, or how the next one will look. */
-export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, onEveryPage, hint }: Props) {
+export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDuplicate, onDelete, onOrder, onComment, onEveryPage, onReplace, hint }: Props) {
   /** Changes the selected item, or the look of the next one. */
   function controls() {
     const kind = item?.kind ?? { select: undefined, edit: undefined, text: "text", shape: "shape", draw: "ink", mark: "mark", note: "note", field: undefined, link: undefined }[tool];
@@ -206,6 +208,7 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
   }
 
   const comment = item && isComment(item, annotating);
+  const fixed = isOwn(item); // it keeps its place between the other things of the page
   return (
     // Buttons here leave the cursor in the text that's being typed.
     <div data-looks onMouseDown={(event) => !(event.target as Element).closest("input, select") && event.preventDefault()} className="flex min-h-12 min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
@@ -225,9 +228,15 @@ export function LookBar({ tool, looks, onLooks, item, annotating, onItem, onDupl
               On every page
             </button>
           )}
+          {item.kind === "image" && onReplace && (
+            <button type="button" onClick={onReplace} className={`${toggle} w-auto gap-1.5 px-2.5 text-sm font-medium`}>
+              <ImageUp className="size-4.5" aria-hidden />
+              Replace
+            </button>
+          )}
           {item.kind !== "mark" && <IconButton name="Duplicate" icon={Copy} onClick={onDuplicate} />}
-          {!comment && <IconButton name="Bring to front" icon={BringToFront} onClick={() => onOrder(true)} />}
-          {!comment && <IconButton name="Send to back" icon={SendToBack} onClick={() => onOrder(false)} />}
+          {!comment && !fixed && <IconButton name="Bring to front" icon={BringToFront} onClick={() => onOrder(true)} />}
+          {!comment && !fixed && <IconButton name="Send to back" icon={SendToBack} onClick={() => onOrder(false)} />}
           <IconButton name="Delete" icon={Trash2} onClick={onDelete} />
         </>
       )}

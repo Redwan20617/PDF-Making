@@ -45,7 +45,7 @@ function draw(item: Item, edge: number) {
       ),
     );
   }
-  if (item.kind === "image") return <image href={item.url} x={item.x} y={item.y} width={item.w} height={item.h} preserveAspectRatio="none" />;
+  if (item.kind === "image") return item.url && <image href={item.url} x={item.x} y={item.y} width={item.w} height={item.h} preserveAspectRatio="none" />;
   if (item.kind === "note") {
     return (
       <g transform={`translate(${item.x} ${item.y})`} stroke="#333" strokeLinejoin="round">

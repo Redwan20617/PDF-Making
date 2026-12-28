@@ -76,7 +76,8 @@ export type TextItem = Base & {
   leading?: number;
   line?: Line;
 };
-type ImageItem = Base & Box & { kind: "image"; file: File; url: string };
+/** A new picture, or one of the PDF, which has no file until another one takes its place. */
+export type ImageItem = Base & Box & { kind: "image"; file?: File; /** How it looks. For one of the PDF, only until the page has been drawn again. */ url?: string; /** Its number on the page, and where it was. */ was?: { n: number; box: Box } };
 /** A line or arrow goes from x,y to x+w,y+h, so its w and h can be negative. */
 export type ShapeItem = Base & Box & { kind: "shape"; shape: Shape; color: string; fill?: string; thick: number };
 export type InkItem = Base & { kind: "ink"; points: Point[]; color: string; thick: number };
@@ -87,11 +88,17 @@ export type Goal = { url: string } | { page: number };
 /** `from` is its place in the page's own list. A link of the PDF that does something else, such as opening a file, has no goal. */
 export type LinkItem = Base & Box & { kind: "link"; goal?: Goal; from?: number };
 export type Item = TextItem | ImageItem | ShapeItem | InkItem | MarkItem | NoteItem | FieldItem | LinkItem;
-type Kind = Item["kind"];
+
+/** A picture that was already in the PDF. The page itself shows it. */
+export const isOwn = (item?: Item): item is ImageItem & { was: NonNullable<ImageItem["was"]> } => item?.kind === "image" && !!item.was;
+/** What takes the place of a picture of the PDF: nothing, itself somewhere else, or another one. */
+export type PictureChange = { n: number; items: ImageItem[] };
+/** What happened to these pictures of a page, which `items` can be on. */
+export const picturesIn = (changed: number[] = [], items: Item[]): PictureChange[] => changed.map((n) => ({ n, items: items.filter(isOwn).filter(({ was }) => was.n === n) }));
 
 /** A page of the new file. Pages of the PDF appear at most once. */
 export type Sheet = PageRef & { id: number; turn: number; /** Of the page before it's turned here. */ size: [number, number] };
-export type Draft = { sheets: Sheet[]; items: Item[]; /** Commands that write text, taken out of each page of the PDF: their number, and how far each moves the next. */ removed: Record<number, [show: number, gap: number][]>; bookmarks?: Bookmark[] };
+export type Draft = { sheets: Sheet[]; items: Item[]; /** Commands that write text, taken out of each page of the PDF: their number, and how far each moves the next. */ removed: Record<number, [show: number, gap: number][]>; /** The PDF's pictures that were changed or deleted, by their number on each page. Items say where they are now. */ pictures?: Record<number, number[]>; bookmarks?: Bookmark[] };
 
 /** A speech bubble with two lines of writing, 20 points wide and high. */
 export const NOTE_SHAPE: Point[] = [[0, 0], [20, 0], [20, 15], [10, 15], [5, 20], [5, 15], [0, 15]];
@@ -116,6 +123,8 @@ export function turning(turn: number, w: number, h: number): Matrix {
   return by === 90 ? [0, 1, -1, 0, h, 0] : by === 180 ? [-1, 0, 0, -1, w, h] : by === 270 ? [0, -1, 1, 0, 0, w] : [1, 0, 0, 1, 0, 0];
 }
 export const apply = ([a, b, c, d, e, f]: Matrix, [x, y]: Point): Point => [a * x + c * y + e, b * x + d * y + f];
+/** Does what the second one says, then the first. */
+export const times = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
 
 export const isStraight = (item: Item) => item.kind === "shape" && (item.shape === "line" || item.shape === "arrow");
 

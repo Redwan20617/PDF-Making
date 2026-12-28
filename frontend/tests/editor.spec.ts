@@ -1,4 +1,4 @@
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, StandardFonts } from "@cantoo/pdf-lib";
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, StandardFonts } from "@cantoo/pdf-lib";
 import type { Page } from "@playwright/test";
 import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, settle, sheet, test, wholePage, withOrientation } from "./fixtures";
 
@@ -75,7 +75,7 @@ test("changes words that are already in the PDF, and takes the old ones out", as
   const original = await letter();
   await open(page, original);
   await wholePage(page);
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
   await field(page).fill("The brown fox jumps over quick hoops");
   await page.keyboard.press("Escape");
@@ -102,7 +102,7 @@ test("changes words that are already in the PDF, and takes the old ones out", as
 
 test("says when the PDF's own font lacks a letter, and uses a similar one", async ({ page }) => {
   await open(page, await letter());
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await page.getByRole("button", { name: `Change: ${LINES[1]}` }).click();
   await field(page).fill("Second line stays, নতুন লেখা");
   await expect(page.getByText("The PDF's own font doesn't have all these letters")).toBeVisible();
@@ -134,7 +134,7 @@ test("changes a whole paragraph: the words after a change move along", async ({ 
   await open(page, original);
   await wholePage(page);
   const before = await sheet(page).screenshot();
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(2);
   // The cursor goes where the text is clicked: here, right behind the first word of the second row.
   const box = (await sheet(page).boundingBox())!;
@@ -174,6 +174,83 @@ test("changes a whole paragraph: the words after a change move along", async ({ 
   await open(page, file);
   await wholePage(page);
   await expect.poll(() => difference(page, seen)).toBeLessThan(0.006);
+});
+
+test("moves, resizes, replaces and deletes pictures that are already in the PDF", async ({ page }) => {
+  const doc = await PDFDocument.create();
+  const one = doc.addPage([400, 500]);
+  one.drawImage(await doc.embedPng(await makeImage(page, "image/png")), { x: 40, y: 380, width: 100, height: 60 });
+  one.drawText("Words over the picture", { x: 50, y: 400, size: 16, font: await doc.embedFont(StandardFonts.TimesRoman) });
+  const original = { name: "logo.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+  const pictures = (saved: PDFDocument) => saved.context.enumerateIndirectObjects().filter(([, object]) => object instanceof PDFRawStream && object.dict.get(PDFName.of("Subtype")) === PDFName.of("Image")).length;
+
+  await open(page, original);
+  await wholePage(page);
+  const start = await sheet(page).screenshot();
+  await pick(page, "Edit PDF");
+  const picture = page.getByRole("button", { name: /Picture$/ });
+  const box = async () => {
+    const [{ x, y, width, height }, area] = [(await picture.boundingBox())!, (await sheet(page).boundingBox())!];
+    return [(x - area.x) / area.width, (y - area.y) / area.height, width / area.width, height / area.height].map((part) => Math.round(part * 100) / 100);
+  };
+  expect(await box()).toEqual([0.1, 0.12, 0.25, 0.12]);
+  // Choosing it, and leaving it as it is, changes nothing.
+  await on(page, [[0.2, 0.14]]);
+  await expect(picture).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+
+  await on(page, [[0.2, 0.14], [0.6, 0.54]]);
+  expect(await box()).toEqual([0.5, 0.52, 0.25, 0.12]);
+  await on(page, [[0.75, 0.64], [0.9, 0.712]]); // its corner
+  expect(await box()).toEqual([0.5, 0.52, 0.4, 0.19]);
+  await expect(sheet(page).locator("image")).toHaveCount(0); // the page itself shows it again
+  await page.keyboard.press("Escape");
+  await pick(page, "Select");
+  await page.mouse.move(1, 1);
+  const seen = await sheet(page).screenshot();
+  const { file, doc: moved } = await save(page);
+  expect(await pageTexts(file.buffer)).toEqual([["Words over the picture"]]);
+  expect(pictures(moved)).toBe(1);
+  await open(page, file);
+  await wholePage(page);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.004);
+
+  // Another one takes its place, keeps its own proportions, and the old one leaves the file.
+  await pick(page, "Edit PDF");
+  await picture.focus();
+  await page.keyboard.press("Enter");
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), act(page, "Replace")]);
+  await chooser.setFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: withOrientation(await makeImage(page, "image/jpeg"), 6) });
+  await expect.poll(box).toEqual([0.61, 0.52, 0.18, 0.24].map((part) => expect.closeTo(part, 1)));
+  const replaced = await save(page);
+  expect(pictures(replaced.doc)).toBe(1);
+  expect(replaced.doc.context.enumerateIndirectObjects().some(([, object]) => object instanceof PDFRawStream && String(object.dict.get(PDFName.of("Filter"))) === "/DCTDecode")).toBe(true);
+
+  // Deleting can be undone.
+  await open(page, original);
+  await wholePage(page);
+  await pick(page, "Edit PDF");
+  await ready(page);
+  await on(page, [[0.2, 0.14]]);
+  await act(page, "Duplicate");
+  await expect(picture).toHaveCount(2);
+  await act(page, "Delete");
+  await expect(picture).toHaveCount(1);
+  await on(page, [[0.2, 0.14]]);
+  await page.keyboard.press("Delete");
+  await expect(picture).toHaveCount(0);
+  for (let i = 0; i < 3; i++) await act(page, "Undo");
+  await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
+  await pick(page, "Select");
+  await page.mouse.move(1, 1);
+  await expect.poll(() => difference(page, start)).toBeLessThan(0.004);
+  await pick(page, "Edit PDF");
+  await ready(page);
+  await on(page, [[0.2, 0.14]]);
+  await act(page, "Delete");
+  const without = await save(page);
+  expect(pictures(without.doc)).toBe(0);
+  expect(await pageTexts(without.bytes)).toEqual([["Words over the picture"]]);
 });
 
 test("adds English and Bangla text that can be searched and copied", async ({ page }) => {
@@ -286,7 +363,7 @@ test("undoes, redoes, moves and deletes with the keyboard", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Save PDF" })).toBeDisabled();
 
   // Opening a line with the keyboard, and leaving it as it was, changes nothing.
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await page.getByRole("button", { name: `Change: ${LINES[0]}` }).focus();
   await page.keyboard.press("Enter");
   await expect(field(page)).toHaveValue(LINES[0]);
@@ -384,20 +461,20 @@ test("finds and changes Bangla in a PDF made by Chrome", async ({ page }) => {
     await expect(search.getByRole("status")).toHaveText("1 of 1");
   }
   await act(page, "Close search");
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await page.getByRole("button", { name: "Change: গণপ্রজাতন্ত্রী বাংলাদেশ সরকার" }).click();
   await field(page).fill("গণপ্রজাতন্ত্রী বাংলাদেশ");
   // The new file still says what its shapes spell.
   const { file } = await save(page);
   await open(page, file);
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await expect(page.getByRole("button", { name: /^Change: / })).toHaveCount(2);
   await expect(page.getByRole("button", { name: "Change: গণপ্রজাতন্ত্রী বাংলাদেশ", exact: true })).toBeVisible();
 });
 
 test("explains pages whose words can't be changed", async ({ page }) => {
   await open(page, { name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.from(await (async () => { const doc = await PDFDocument.create(); doc.addPage(); return doc.save(); })()) });
-  await pick(page, "Edit text");
+  await pick(page, "Edit PDF");
   await expect(page.getByText("This page has no words to change.")).toBeVisible();
 });
 

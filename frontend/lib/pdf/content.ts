@@ -147,7 +147,7 @@ export function swap(bytes: Uint8Array, swaps: Map<number, { end: number; by: Ui
   return join([...parts, bytes.subarray(at)]);
 }
 
-function join(parts: Uint8Array[]) {
+export function join(parts: Uint8Array[]) {
   const result = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
   parts.reduce((at, part) => (result.set(part, at), at + part.length), 0);
   return result;

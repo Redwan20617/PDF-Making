@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { apply, moved, turning, type Draft, type Item } from "@/lib/editor";
+import { apply, isOwn, moved, turning, type Draft, type Item } from "@/lib/editor";
 import { changeItem, commit, redo, removeSelected, selectedIn, settle, start, undo } from "@/lib/editing-state";
 import type { Actions } from "./sheet-view";
 
@@ -64,9 +64,9 @@ export function useDraft(options: Options) {
     if (!selected) return;
     const id = nextId.current++;
     setState((now) => {
-      const { items } = now.present;
-      const copy = { ...(options.copy?.(selected, items) ?? moved(selected, 12, 12)), id };
-      return { ...commit(now, { items: [...items, copy] }), pending: undefined, selected: id, typing: false };
+      const draft = isOwn(now.pending?.item) ? changeItem(now, selected).present : now.present; // a picture of the PDF, of which there are now two
+      const copy = { ...(options.copy?.(selected, draft.items) ?? moved(selected, 12, 12)), id };
+      return { ...commit(now, { ...draft, items: [...draft.items, copy] }), pending: undefined, selected: id, typing: false };
     });
   }
   const remove = () => setState(removeSelected);

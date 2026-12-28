@@ -1,18 +1,21 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import type { Draft } from "@/lib/editor";
-import { readContents, withoutShows, writeContents } from "./content";
 import { copyPages } from "./copy-pages";
 import { openPdf } from "./document";
 import { hideFields, readForm } from "./form";
 import { readNavigation } from "./navigation";
 import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
+import { changeContents, picturesOf, type Changes, type PagePicture } from "./page-pictures";
 import { paragraphsOf } from "./paragraphs";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
 
 type Open = Awaited<ReturnType<typeof openForDrawing>>;
-type Removed = Draft["removed"][number] | undefined;
+/** What a page says and shows, and which of its pictures can be changed. */
+export type PageParts = PageText & { own: PagePicture[] };
+/** Two pages with the same key look the same. */
+export const keyOf = ({ removed, pictures }: Changes) => JSON.stringify([removed?.map(([show]) => show) ?? [], pictures?.map(({ n, items }) => [n, items.map(({ x, y, w, h, turn, file, url }) => [x, y, w, h, turn, file && url])]) ?? []]);
+const NOTHING = keyOf({});
 export type Editing = Awaited<ReturnType<typeof openForEditing>>;
 
 const shut = (open?: Promise<Open>) => void open?.then(({ close }) => close(), () => undefined);
@@ -30,18 +33,17 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
     bare = doc.save().then((bytes) => openForDrawing(new Blob([bytes as Uint8Array<ArrayBuffer>])));
     shown = (await bare).doc;
   }
-  const texts = new Map<number, Promise<PageText>>();
+  const texts = new Map<number, Promise<PageParts>>();
   const fonts: Fonts = new Map();
-  /** The latest look of each page that lost words. `drawn` is when nothing draws from it anymore. */
+  /** The latest look of each page that was changed. `drawn` is when nothing draws from it anymore. */
   const changed = new Map<number, { key: string; open: Promise<Open>; drawn: Promise<unknown> }>();
   let reading: Promise<Open> | undefined;
 
   /** The page as it will be saved: made by the same code, then drawn like any other. */
-  async function without(page: number, removed: NonNullable<Removed>) {
+  async function remade(page: number, changes: Changes) {
     const one = await PDFDocument.create({ updateMetadata: false });
     copyPages(one, doc, [{ page }]);
-    const sheet = one.getPage(0);
-    writeContents(sheet, withoutShows(readContents(sheet), one.context, new Map(removed)));
+    await changeContents(one.getPage(0), changes);
     return openForDrawing(new Blob([(await one.save()) as Uint8Array<ArrayBuffer>]));
   }
 
@@ -54,13 +56,13 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
     /** Its links and bookmarks. */
     navigation: () => readNavigation(doc),
 
-    /** Draws a page `pixels` wide, without the text that was taken out of it. */
-    async draw(page: number, removed: Removed, turn: number, pixels: number) {
+    /** Draws a page `pixels` wide, without the text that was taken out of it, and with its pictures where they are now. */
+    async draw(page: number, changes: Changes, turn: number, pixels: number) {
       const from = (source: PDFDocumentProxy, index: number) => drawPage(source, index, (width, height) => Math.min(pixels / width, Math.sqrt(MOST_PIXELS / (width * height))), turn);
-      if (!removed?.length) return from(shown, page);
-      const key = String(removed.map(([show]) => show));
+      const key = keyOf(changes);
+      if (key === NOTHING) return from(shown, page);
       const before = changed.get(page);
-      const now = before?.key === key ? before : { key, open: without(page, removed), drawn: Promise.resolve() };
+      const now = before?.key === key ? before : { key, open: remade(page, changes), drawn: Promise.resolve() };
       const drawing = now.open.then(({ doc }) => from(doc, 0));
       now.drawn = Promise.allSettled([now.drawn, drawing]).then(() => undefined);
       changed.set(page, now);
@@ -68,10 +70,10 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
       return drawing;
     },
 
-    /** The words on a page. Pictures are skipped, so that looking through a long file is quick. */
+    /** The words on a page. The pixels of pictures are skipped, so that looking through a long file is quick. */
     read(page: number) {
       reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
-      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined)).then((text) => ({ ...text, lines: paragraphsOf(text) }));
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined)).then((text) => ({ ...text, lines: paragraphsOf(text), own: picturesOf(doc.getPage(page)) }));
       texts.set(page, known);
       return known;
     },

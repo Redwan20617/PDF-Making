@@ -1,10 +1,10 @@
 "use client";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
-import { boundsOf, fromLine, handlesOf, moved, resized, turned, type Handle, type InkItem, type Item, type MarkItem, type NoteItem, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
+import { boundsOf, fromLine, handlesOf, isOwn, moved, picturesIn, resized, turned, turning, type Handle, type ImageItem, type InkItem, type Item, type MarkItem, type NoteItem, type PictureChange, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
 import { FIELDS, ticks, type FieldItem, type NewField } from "@/lib/form";
 import { readable } from "@/lib/links";
-import type { Editing } from "@/lib/pdf/editing";
-import { boxesOf, type Cell, type PageText } from "@/lib/pdf/read-page";
+import { keyOf, type Editing, type PageParts } from "@/lib/pdf/editing";
+import { boxesOf, type Cell } from "@/lib/pdf/read-page";
 import { cssFamily, cursorAt, layOut, nearestTo, retyped, ROW, styleOf } from "@/lib/type";
 import type { Found } from "./find-bar";
 import { backTo, ItemView, placeOf } from "./item-view";
@@ -22,8 +22,8 @@ export type Looks = {
 export type Actions = {
   nextId: () => number;
   select: (item?: Item) => void;
-  /** Selects something that joins the document only when the visitor changes it: an empty text, or a line of the PDF. */
-  hold: (item: TextItem, typing: boolean, shows?: [show: number, gap: number][]) => void;
+  /** Selects something that joins the document only when the visitor changes it: an empty text, or words or a picture of the PDF. */
+  hold: (item: TextItem | ImageItem, typing: boolean, shows?: [show: number, gap: number][]) => void;
   add: (item: Item, then?: "select" | "comment") => void;
   change: (item: Item, key?: string) => void;
   /** Opens a text for typing, or the comment of anything else. */
@@ -37,6 +37,8 @@ type Props = {
   place: number;
   items: Item[];
   removed?: [show: number, gap: number][];
+  /** Its pictures that were changed or deleted. */
+  pictures?: number[];
   reader: Editing;
   zoom: number;
   tool: Tool;
@@ -95,7 +97,7 @@ export function useNear(box: RefObject<HTMLElement | null>) {
 type Gesture = { pointer: number; start: Point; from: [x: number, y: number]; moving: boolean; item?: Item; handle?: Handle; shows?: [number, number][]; letter?: number };
 
 /** One page: its picture, everything placed on it, and what the pointer does there. */
-function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, looks, selected, typing, hits, fonts, on }: Props) {
+function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, tool, looks, selected, typing, hits, fonts, on }: Props) {
   const box = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const gesture = useRef<Gesture>(undefined);
@@ -104,7 +106,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   const opened = useRef<Point>(undefined); // where the text was clicked that's being typed
   const near = useNear(box);
   const [live, setLive] = useState<Item>();
-  const [text, setText] = useState<PageText>();
+  const [text, setText] = useState<PageParts>();
   const [width, height] = turned(sheet.size, sheet.turn);
   const page = sheet.page;
   const drags = tool === "shape" || tool === "field" || tool === "link"; // sets the size of something new
@@ -114,7 +116,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   useEffect(() => {
     if (!wantsText) return;
     let current = true;
-    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0, rules: [], pictures: [], looks: [] }));
+    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0, rules: [], pictures: [], looks: [], own: [] }));
     return () => void (current = false);
   }, [reader, page, wantsText]);
 
@@ -127,11 +129,35 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
   const edge = (item: Item) => placeOf(item, sheet).width;
 
   const lines = tool === "edit" && text ? text.lines.filter(({ shows }) => !removed?.some(([show]) => show === shows[0]) && !(selected?.kind === "text" && selected.line?.shows[0] === shows[0])) : [];
-  const targetOf = (target: EventTarget) => {
+  const changes = picturesIn(pictures, items);
+  const look = keyOf({ pictures: changes });
+  const [drawn, setDrawn] = useState(look); // which pictures the page shows, and where
+  const untouched = tool === "edit" && text ? text.own.filter(({ n }) => !pictures?.includes(n) && !(isOwn(selected) && selected.was.n === n)).map(({ n, box }): ImageItem => ({ id: -1 - n, sheet: sheet.id, turn: 0, kind: "image", ...box, was: { n, box } })) : [];
+  // Pictures of the PDF are below everything that was added. Of those, small ones are on top, or a large one would keep people from choosing them.
+  const all = [...[...untouched, ...items.filter(isOwn)].sort((a, b) => b.w * b.h - a.w * a.h), ...items.filter((item) => !isOwn(item))];
+
+  /** How a picture of the PDF looks on the page now. That's what moves with the pointer, and stays there until the page has been drawn again. */
+  function snapshot({ turn, x, y, w, h }: ImageItem) {
+    const page = box.current!.querySelector("canvas");
+    if (!page) return;
+    const canvas = document.createElement("canvas");
+    const scale = Math.min(page.width / width, 1000 / Math.max(w, h));
+    [canvas.width, canvas.height] = [Math.ceil(w * scale), Math.ceil(h * scale)];
+    const context = canvas.getContext("2d")!;
+    context.setTransform(scale, 0, 0, scale, -x * scale, -y * scale);
+    context.transform(...turning(turn - sheet.turn, width, height));
+    context.drawImage(page, 0, 0, width, height);
+    return canvas.toDataURL("image/webp");
+  }
+  const targetOf = (target: EventTarget): { item?: Item; handle?: Handle; shows?: [number, number][] } => {
     const find = (name: string) => (target as Element).closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
     const line = find("line");
     const handle = find("handle") as Handle | undefined;
-    const item = handle ? selected : items.find(({ id }) => String(id) === find("item"));
+    const item = handle ? selected : all.find(({ id }) => String(id) === find("item"));
+    if (isOwn(item)) {
+      const seen = { ...item, url: drawn === look ? snapshot(item) : item.url };
+      return item.id < 0 ? { item: { ...seen, id: on.nextId() }, shows: [] } : { item: seen, handle };
+    }
     if (line === undefined || line === null) return { item, handle };
     const chosen = lines[Number(line)];
     return { item: fromLine(chosen, { ...base(), turn: 0 }), shows: chosen.shows.map((show): [number, number] => [show, text!.gaps[show]]) };
@@ -156,8 +182,9 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     } else {
       const { item, handle, shows } = targetOf(event.target);
       wasSelected.current = !!item && item.id === selected?.id;
-      // A finger scrolls the page unless it starts on something that's already selected.
-      if (item && item.kind !== "mark" && (event.pointerType !== "touch" || wasSelected.current)) gesture.current = { ...start, start: pointAt(event, item.turn), item, handle, shows };
+      // A finger scrolls the page unless it starts on something that's already selected. The same goes for a picture that fills the page, which nobody means to move when they miss a word.
+      const careful = event.pointerType === "touch" || (isOwn(item) && item.w * item.h > width * height * 0.8);
+      if (item && item.kind !== "mark" && (!careful || wasSelected.current)) gesture.current = { ...start, start: pointAt(event, item.turn), item, handle, shows };
       return;
     }
     event.preventDefault();
@@ -172,7 +199,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     if (!now.moving) {
       now.moving = true;
       svg.current!.setPointerCapture(event.pointerId);
-      if (now.shows && item?.kind === "text") on.hold(item, false, now.shows);
+      if (now.shows) on.hold(item as TextItem | ImageItem, false, now.shows);
       else if (item && !frees) on.select(item);
     }
     if (!item) return;
@@ -244,7 +271,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     if (tool !== "select" && tool !== "edit") return;
     const { item, shows } = targetOf(event.target);
     opened.current = event.detail && item ? pointAt(event, item.turn) : undefined; // not with the keyboard
-    if (item?.kind === "text" && shows) on.hold(item, true, shows);
+    if (shows) on.hold(item as TextItem | ImageItem, item!.kind === "text", shows);
     else if (item && (wasSelected.current || (tool === "edit" && item.kind === "text"))) on.open(item);
     else on.select(item);
   }
@@ -270,10 +297,11 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
     else if (tool === "shape") on.add({ ...base(), kind: "shape", x: x - 60, y: y - 40, w: 120, h: looks.shape.shape === "line" || looks.shape.shape === "arrow" ? 0 : 80, ...looks.shape }, "select");
   }
 
+  const reachable = (item: Item) => tool === "select" || (tool === "edit" && (item.kind === "text" || item.kind === "image"));
   const shown = selected && live?.id === selected.id ? live : selected;
   return (
     <div ref={box} data-sheet={sheet.id} className="relative mx-auto bg-white shadow-raised" style={{ width: width * zoom, height: height * zoom }}>
-      {near && page !== null && <Picture {...{ reader, page, removed, zoom, turn: sheet.turn, width }} />}
+      {near && page !== null && <Picture {...{ reader, page, removed, zoom, turn: sheet.turn, width }} pictures={changes} onDrawn={setDrawn} />}
       {near && (
         <svg
           ref={svg}
@@ -288,7 +316,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
           onPointerCancel={onPointerUp}
           onClick={onClick}
           onKeyDown={onKeyDown}
-          className={`absolute inset-0 size-full overflow-hidden select-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy", field: "cursor-crosshair", link: "cursor-crosshair" }[tool]} aria-busy:cursor-progress`}
+          className={`absolute inset-0 size-full overflow-hidden select-none focus:not-focus-visible:outline-none ${{ select: "", edit: "", text: "cursor-text", shape: "cursor-crosshair", draw: "cursor-crosshair", mark: "cursor-text", note: "cursor-copy", field: "cursor-crosshair", link: "cursor-crosshair" }[tool]} aria-busy:cursor-progress`}
           style={{ touchAction: frees ? "none" : "pan-x pan-y" }}
         >
           {hits.map((hit, i) => (
@@ -298,20 +326,21 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
               ))}
             </g>
           ))}
-          {items.map((item) => (
+          {all.map((item) => (
             <g
               key={item.id}
               data-item={item.id}
-              tabIndex={tool === "select" ? 0 : undefined}
+              tabIndex={tool === "select" || item.id < 0 ? 0 : undefined}
               role="button"
-              aria-label={describe(item)}
+              aria-label={item.id < 0 ? `Change: ${describe(item)}` : describe(item)}
+              onKeyDown={item.id < 0 ? pressed : undefined}
               aria-pressed={item.id === selected?.id}
               onFocus={(event) => event.target.matches(":focus-visible") && tool === "select" && item.id !== selected?.id && on.select(item)} // with the keyboard: a click selects by itself
-              className={`outline-none ${tool === "select" ? "cursor-move" : tool === "edit" && item.kind === "text" ? "cursor-text" : "pointer-events-none"}`}
+              className={`outline-none ${!reachable(item) ? "pointer-events-none" : tool === "edit" && item.kind === "text" ? "cursor-text" : "cursor-move"}`}
               style={{ touchAction: item.id === selected?.id ? "none" : undefined }}
             >
-              {(tool === "select" || (tool === "edit" && item.kind === "text")) && <Reach item={item} sheet={sheet} zoom={zoom} />}
-              <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} clear={item.cover && item.id === selected?.id} />
+              {reachable(item) && <Reach item={item} sheet={sheet} zoom={zoom} />}
+              {(!isOwn(item) || live?.id === item.id || drawn !== look) && <ItemView item={live?.id === item.id ? live : item} sheet={sheet} fonts={fonts} clear={isOwn(item) ? live?.id === item.id : item.cover && item.id === selected?.id} />}
             </g>
           ))}
           {live && !items.some(({ id }) => id === live.id) && <ItemView item={live} sheet={sheet} clear={live.cover} />}
@@ -324,11 +353,7 @@ function PlainSheetView({ sheet, place, items, removed, reader, zoom, tool, look
                   role="button"
                   tabIndex={0}
                   aria-label={`Change: ${line.text}`}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter") return;
-                    event.preventDefault(); // or the text that opens gets a new line
-                    event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-                  }}
+                  onKeyDown={pressed}
                   x={line.x - 1}
                   y={line.y - line.look.size}
                   width={line.width + 2}
@@ -353,41 +378,52 @@ export const SheetView = memo(PlainSheetView, (before, now) =>
   (Object.keys(now) as (keyof Props)[]).every((key) => (key === "items" || key === "hits" ? same(before[key], now[key]) : before[key] === now[key])),
 );
 
+/** Opens something of the PDF with the keyboard. */
+function pressed(event: KeyboardEvent) {
+  if (event.key !== "Enter") return;
+  event.preventDefault(); // or the text that opens gets a new line
+  event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+}
+
+type PictureProps = { reader: Editing; page: number; removed?: [number, number][]; pictures?: PictureChange[]; zoom: number; turn: number; width: number; /** Tells which pictures it shows now. */ onDrawn?: (look: string) => void };
 /** The page itself. The old picture stays, stretched, until the new one is ready. */
-export function Picture({ reader, page, removed, zoom, turn, width }: { reader: Editing; page: number; removed?: [number, number][]; zoom: number; turn: number; width: number }) {
+export function Picture({ reader, page, removed, pictures, zoom, turn, width, onDrawn }: PictureProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const shown = useRef(zoom);
-  const without = removed?.map(([show]) => show).join();
+  const [look, key] = [keyOf({ pictures }), keyOf({ removed, pictures })];
+  const shown = useRef({ zoom, look });
   useEffect(() => {
     let current = true;
-    // While someone is zooming, wait for them to stop.
+    // While someone is zooming, or moves a picture with the keyboard, wait for them to stop.
+    const wait = shown.current.zoom !== zoom ? 150 : shown.current.look !== look ? 80 : 0;
     const timer = setTimeout(() => {
-      reader.draw(page, removed, turn, width * zoom * Math.min(devicePixelRatio, 3)).then(
+      reader.draw(page, { removed, pictures }, turn, width * zoom * Math.min(devicePixelRatio, 3)).then(
         (canvas) => {
           if (!current) return;
           canvas.className = "size-full";
           canvas.setAttribute("aria-hidden", "true");
           holder.current?.replaceChildren(canvas);
-          shown.current = zoom;
+          shown.current = { zoom, look };
+          onDrawn?.(look);
         },
         () => undefined, // an empty page is still a place to work
       );
-    }, shown.current === zoom ? 0 : 150);
+    }, wait);
     return () => {
       current = false;
       clearTimeout(timer);
     };
-    // `without` stands for `removed`.
-  }, [reader, page, without, turn, zoom, width]); // eslint-disable-line react-hooks/exhaustive-deps
+    // `key` stands for `removed` and `pictures`.
+  }, [reader, page, key, turn, zoom, width]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={holder} className="absolute inset-0" />;
 }
 
-/** An unseen area that makes thin things easy to hit. */
+/** An unseen area that makes thin things easy to hit. Around a picture of the PDF, it's an outline until it's opened. */
 function Reach({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }) {
   const { matrix, width } = placeOf(item, sheet);
   const { x, y, w, h } = boundsOf(item, width);
   const more = Math.max(0, (24 / zoom - Math.min(w, h)) / 2);
   const hollow = item.kind === "shape" && !item.fill && Math.min(w, h) * zoom > 48;
+  if (item.id < 0) return <rect transform={`matrix(${matrix})`} x={x} y={y} width={w} height={h} vectorEffect="non-scaling-stroke" className="fill-transparent stroke-brand-600/35 hover:stroke-brand-600" />;
   return <rect transform={`matrix(${matrix})`} x={x - more} y={y - more} width={w + more * 2} height={h + more * 2} fill="none" stroke="transparent" strokeWidth={hollow ? 16 / zoom : 0} pointerEvents={hollow ? "stroke" : "all"} />;
 }
 
@@ -411,7 +447,7 @@ function Frame({ item, sheet, zoom }: { item: Item; sheet: Sheet; zoom: number }
       : [x + (handle.includes("w") ? 0 : handle.includes("e") ? w : w / 2), y + (handle.includes("n") ? 0 : handle.includes("s") ? h : h / 2)];
   return (
     <g transform={`matrix(${matrix})`} data-item={item.id}>
-      {!straight && <rect x={x} y={y} width={w} height={h} fill="transparent" className="cursor-move stroke-brand-600" strokeWidth={1.5 / zoom} style={{ touchAction: "none" }} />}
+      {!straight && <rect x={x} y={y} width={w} height={h} fill="transparent" pointerEvents={isOwn(item) ? "none" : undefined} className="cursor-move stroke-brand-600" strokeWidth={1.5 / zoom} style={{ touchAction: "none" }} />} {/* words over a picture of the PDF can still be chosen */}
       {handles.map((handle) => {
         const [cx, cy] = placeOfHandle(handle);
         return (

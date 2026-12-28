@@ -374,7 +374,7 @@ export function layOut(item: TextItem, edge: number): Layout {
 const shown = (text: string, from: number, to: number) => text.slice(from, to).replaceAll(SOFT, "") + (text[to - 1] === SOFT ? "-" : "");
 
 /** The letters of a text that keeps the PDF's own font, on one long row. */
-function ownParts({ color, bold, italic, size }: TextItem, { letters, look: main, text }: Line, scale: number) {
+function ownParts({ color, bold, italic }: TextItem, { letters, look: main, text }: Line, scale: number) {
   let by = 0; // our fonts can take more or less room than was thought before they were loaded
   return letters.map(({ look, ...letter }): Part => {
     const style = { family: look.family, bold: bold === main.bold ? look.bold : bold, italic: italic === main.italic ? look.italic : italic };

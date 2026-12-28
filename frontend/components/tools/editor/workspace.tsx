@@ -80,6 +80,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     return ({ id }: Sheet) => lists.get(id) ?? [];
   }, [present.items, pending, annotating]);
   const removedOn = ({ page }: Sheet) => (page === null ? undefined : removed[page]);
+  const picturesOn = ({ page }: Sheet) => (page === null ? undefined : present.pictures?.[page]);
 
   const choose = (next: Tool) => {
     setState(settle);
@@ -145,21 +146,38 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     const middle = ([low, high]: number[], [from, to]: number[], size: number, whole: number) => Math.min(whole - size, Math.max(0, (Math.max(low, from) + Math.min(high, to)) / 2 / zoom - from / zoom - size / 2));
     return { id: on.nextId(), sheet: sheet.id, turn: sheet.turn, x: middle([view.left, view.right], [page.left, page.right], w, width), y: middle([view.top, view.bottom], [page.top, page.bottom], h, height) };
   }
-  /** `share` is the most it takes of the page's width and height. */
-  async function addImage(image?: File, share = [0.6, 0.6]) {
-    if (!image) return;
+  async function openImage(image: File) {
     const url = URL.createObjectURL(image);
     urls.current.push(url);
     const picture = new Image();
     picture.src = url;
     const fits = ["image/jpeg", "image/png"].includes(image.type) && (await picture.decode().then(() => picture.naturalWidth > 0, () => false));
     if (!fits) return toast(`${image.name} isn't a JPG or PNG picture that can be opened.`, "error");
+    return { file: image, url, sized: (scale: number) => ({ w: picture.naturalWidth * scale, h: picture.naturalHeight * scale }), scaleFor: (w: number, h: number) => Math.min(w / picture.naturalWidth, h / picture.naturalHeight) };
+  }
+  /** `share` is the most it takes of the page's width and height. */
+  async function addImage(image?: File, share = [0.6, 0.6]) {
+    const opened = image && (await openImage(image));
+    if (!opened) return;
+    const { file, url, sized, scaleFor } = opened;
     const [width, height] = turned(sheet.size, sheet.turn);
-    const scale = Math.min(0.75, (width * share[0]) / picture.naturalWidth, (height * share[1]) / picture.naturalHeight);
-    const [w, h] = [picture.naturalWidth * scale, picture.naturalHeight * scale];
-    on.add({ ...placed(w, h), kind: "image", file: image, url, w, h }, "select");
+    const size = sized(Math.min(0.75, scaleFor(width * share[0], height * share[1])));
+    on.add({ ...placed(size.w, size.h), kind: "image", file, url, ...size }, "select");
     return url;
   }
+  const replacing = useRef(false);
+  /** The new picture goes in the middle of where the old one was. */
+  async function replaceImage(image?: File) {
+    const opened = image && (await openImage(image));
+    if (!opened || selected?.kind !== "image") return;
+    const { x, y, w, h } = selected;
+    const size = opened.sized(opened.scaleFor(w, h));
+    on.change({ ...selected, file: opened.file, url: opened.url, ...size, x: x + (w - size.w) / 2, y: y + (h - size.h) / 2 });
+  }
+  const pickImage = (instead: boolean) => {
+    replacing.current = instead;
+    picker.current?.click();
+  };
 
   // ---- Signing ----
 
@@ -171,7 +189,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     if (url) setHands((now) => ({ ...now, [kind]: { file: picture, url } }));
   }
   const pickTool = (one: ReturnType<typeof toolsFor>[number]["tool"]) => {
-    if (one === "image") picker.current?.click();
+    if (one === "image") pickImage(false);
     else if (one === "signature" || one === "initials") setMaking(one);
     else if (one === "date") {
       const { size } = looks.text;
@@ -262,8 +280,9 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
                 onDelete={remove}
                 onOrder={order}
                 onComment={() => setCommenting(true)}
+                onReplace={signing || annotating ? undefined : () => pickImage(true)}
                 onEveryPage={signing && sheets.length > 1 && selected?.kind !== "text" ? onEveryPage : undefined}
-                hint={signing && tool === "select" ? (present.items.length ? "Drag it into place. Pull a corner to change its size." : "Go to the page to sign, then choose Signature.") : tool === "select" && !present.items.length ? (annotating ? "Choose a tool to start." : "Choose a tool to add something, or Edit text to change words of the PDF.") : undefined}
+                hint={signing && tool === "select" ? (present.items.length ? "Drag it into place. Pull a corner to change its size." : "Go to the page to sign, then choose Signature.") : tool === "select" && !present.items.length ? (annotating ? "Choose a tool to start." : "Choose a tool to add something, or Edit PDF to change its words and pictures.") : undefined}
               />
             </div>
           </div>
@@ -274,7 +293,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
             accept=".jpg,.jpeg,.png,image/jpeg,image/png"
             aria-label="Choose an image"
             onChange={(event) => {
-              void addImage(event.target.files?.[0]);
+              void (replacing.current ? replaceImage : addImage)(event.target.files?.[0]);
               event.target.value = "";
             }}
           />
@@ -288,6 +307,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
             reader={reader}
             itemsOn={itemsOn}
             removedOn={removedOn}
+            picturesOn={picturesOn}
             onGo={goTo}
             onMove={(from, to) => changeSheets(moveItem(sheets, from, to), sheets[from].id)}
             onTurn={() => changeSheets(sheets.map((one) => (one === sheet ? { ...one, turn: (one.turn + 90) % 360 } : one)))}
@@ -330,6 +350,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
           place={index + 1}
           items={itemsOn(one)}
           removed={removedOn(one)}
+          pictures={picturesOn(one)}
           reader={reader}
           zoom={zoom}
           tool={tool}
