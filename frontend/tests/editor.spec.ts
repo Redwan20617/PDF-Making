@@ -81,6 +81,9 @@ test("changes words that are already in the PDF, and takes the old ones out", as
   await page.getByRole("button", { name: `Change: ${LINES[2]}` }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Delete");
+  // The old picture of the page stays until the new one is ready, so wait until the third line is gone from it.
+  const empty = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, canvas.height * 0.32, canvas.width, canvas.height * 0.06).data.every((part) => part === 255);
+  await expect.poll(() => page.locator("[data-scroller] canvas").evaluate(empty)).toBe(true);
   const seen = await sheet(page).screenshot();
 
   const { name, bytes, file, doc } = await save(page);

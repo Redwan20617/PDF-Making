@@ -6,6 +6,7 @@ import { toast } from "@/components/ui/toast";
 import { baseName, plural } from "@/lib/format";
 import { LIMITS } from "@/lib/limits";
 import type { PdfInfo } from "@/lib/pdf/document";
+import { refuseOldBrowser } from "@/lib/pdf/error";
 import type { Thumbnails } from "@/lib/pdf/preview";
 import { FileList, useFileList, type Item, type Kind } from "./file-list";
 import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
@@ -23,6 +24,7 @@ const PARTS: Kind<Part> = {
   matches: (file) => isPdf(file) || /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name),
   max: LIMITS.mergeFiles,
   async read(file) {
+    refuseOldBrowser(); // images too, because "Arrange pages" shows them as pages
     const { inspectPdf } = await import("@/lib/pdf/document");
     if (isPdf(file)) return { ...(await inspectPdf(file)), pdf: file, image: false };
     const { imagesToPdf } = await import("@/lib/pdf/from-images");
