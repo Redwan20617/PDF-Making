@@ -6,11 +6,12 @@ export const LIMITS = {
   images: 100,
   splitFiles: 500,
   imagePages: 200,
+  officePages: 1000,
   scanPages: 200,
   textBytes: 2 * 1024 ** 2,
   webBytes: 50 * 1024 ** 2,
 };
 
 // Tools that run on our server. The server decides; these only save a visitor a wasted upload. Keep them the same as
-// MAX_MB, KEEP_MINUTES and CONVERT_PAGES in backend/app/settings.py.
-export const SERVER = { uploadBytes: 100 * 1024 ** 2, keepMinutes: 30, officeFiles: 20, convertPages: 200 };
+// MAX_MB and KEEP_MINUTES in backend/app/settings.py.
+export const SERVER = { uploadBytes: 100 * 1024 ** 2, keepMinutes: 30, officeFiles: 20 };

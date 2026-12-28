@@ -55,7 +55,7 @@ Then open http://localhost:3000.
 
 All limits are environment variables with defaults in `app/settings.py`: file size, pages, time, memory, how many files at once, how many for each visitor, and how long files are kept.
 
-`MAX_MB`, `CONVERT_PAGES`, `OCR_PAGES` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
+`MAX_MB` and `KEEP_MINUTES` are also shown to visitors, so change `SERVER` in `frontend/lib/limits.ts` at the same time.
 
 ## Before it's open to the public
 

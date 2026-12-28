@@ -33,7 +33,7 @@ Read on 26 December 2026. [iLovePDF](https://www.ilovepdf.com/pricing) and [Smal
 | JPG to PDF, PNG to PDF | B | Done |
 | PDF to JPG, PDF to PNG | B | Done |
 | Watermark PDF, Add Page Numbers | B | Done, in English and Bangla |
-| Protect PDF, Unlock PDF | B | Done. Known password only |
+| Protect PDF, Unlock PDF | B | Done. Known password only. Limits on printing and copying go without one |
 | Metadata Viewer, Remove Metadata, Inspect Permissions | B | Done |
 | Add Pages from Another PDF; page-level control and images in Merge | B | Done. Uses the same page grid |
 | Compress PDF | B | Done. It started on the server, and works in the browser since 27 December 2026 |

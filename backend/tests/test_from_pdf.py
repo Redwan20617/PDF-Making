@@ -1,3 +1,4 @@
+import io
 import json
 import re
 import subprocess
@@ -11,6 +12,7 @@ import pypdfium2
 import pytest
 from docx.oxml.ns import qn
 from pikepdf import Dictionary, Name
+from PIL import Image, ImageColor
 
 from app.excel import value_of
 from app.jobs import ROOT
@@ -39,6 +41,8 @@ def run(tmp_path):
         options = {"kind": kind, "pages": pages, "tables_only": True, "one_sheet": True} | options
         answer = subprocess.run([sys.executable, "-m", "app.from_pdf", folder / "input", output, json.dumps(options), str(memory), "120", "200", str(most)], cwd=ROOT, env={"PATH": "/usr/bin"}, capture_output=True, text=True)
         assert not answer.stderr, answer.stderr
+        if answer.returncode < 0:  # PDFium gave up without an answer, which jobs.py expects when memory runs out
+            return None, "stopped"
         news = json.loads(answer.stdout.splitlines()[-1])
         if "error" in news:
             return None, news["error"]
@@ -182,6 +186,21 @@ def test_files_that_cannot_be_read(tmp_path, report, run):
 
 def test_a_file_that_needs_too_much_memory(report, run):
     assert run(report, "word", memory=100)[0] is None
+
+
+def test_pictures_of_many_pages(tmp_path, run):
+    """Only one page is open at a time, so a picture comes from a page that was opened again. One that's there twice is stored once."""
+    source, colors = docx.Document(), ["red", "lime", "blue", "red"]
+    for color in colors:
+        source.add_paragraph(samples.SENTENCE)
+        source.add_picture(samples.picture(color))
+        source.add_page_break()
+    source.save(tmp_path / "colors.docx")
+    document, _ = run(samples.as_pdf(tmp_path / "colors.docx"), "word")
+    parts = [document.part.related_parts[blip.get(qn("r:embed"))] for blip in document.element.body.iter(qn("a:blip"))]
+    assert [Image.open(io.BytesIO(part.blob)).convert("RGB").getpixel((9, 9)) for part in parts] == [ImageColor.getrgb(color) for color in colors]
+    assert parts[0] is parts[3] and len(set(parts)) == 3
+    assert len({one.get("id") for one in document.element.body.iter(qn("wp:docPr"))}) == 4
 
 
 def drawn(path, *pages, font=Name.Helvetica):

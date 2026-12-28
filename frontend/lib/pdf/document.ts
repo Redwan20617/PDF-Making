@@ -11,14 +11,18 @@ export async function openPdf(file: File, password?: string) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!hasPdfHeader(bytes)) throw new PdfError("This isn't a PDF file.");
   const load = (key?: string) => PDFDocument.load(bytes, { parseSpeed: ParseSpeeds.Fast, updateMetadata: false, password: key });
+  const isWrong = (error: unknown) => error instanceof Error && /password/i.test(error.message);
   try {
-    const doc = await load(password);
+    // Older kinds of protection leave open how letters such as é or ক are written, so a password with those is also tried as UTF-8.
+    const doc = await load(password).catch((error) => {
+      if (!password || !isWrong(error)) throw error;
+      return load(String.fromCharCode(...new TextEncoder().encode(password)));
+    });
     if (doc.getPageCount() > 0) return doc;
   } catch (error) {
     if (error instanceof EncryptedPDFError) throw new LockedError(await load("").then(() => true, () => false));
     if (password !== undefined) {
-      const wrong = error instanceof Error && /password/i.test(error.message);
-      throw new PdfError(wrong ? "That password isn't right. Check it and try again." : "This PDF uses a kind of protection this tool can't open, or it's damaged.");
+      throw new PdfError(isWrong(error) ? "That password isn't right. Check it and try again." : "This PDF uses a kind of protection this tool can't open, or it's damaged.");
     }
     throw new PdfError("This PDF is damaged and can't be read.");
   }

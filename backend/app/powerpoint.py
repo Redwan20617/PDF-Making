@@ -13,6 +13,7 @@ from pptx.oxml import parse_xml
 from .layout import BULLET, SOFT, Divider, Figure, Line, Paragraph, Table, blocks_of, join, lay_flat, lines_of, marker_of, vocabulary
 from .reader import Box, around
 from .word import clean, fit, natural, picture_of
+from .worker import counted
 
 SPACES = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"'
 PLAIN = "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"  # the table style without lines and colors
@@ -37,7 +38,7 @@ class Writer:
         self.scale = min(1, 56 * INCH / most) if most > INCH else INCH / most  # what PowerPoint allows
         self.wide, self.high = max(INCH, first.width * self.scale), max(INCH, first.height * self.scale)
         self.show.slide_width, self.show.slide_height = emu(self.wide), emu(self.high)
-        for layout in layouts:
+        for layout in counted(layouts, "writing"):
             self.slide(layout)
         return self.show
 

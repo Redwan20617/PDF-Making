@@ -95,7 +95,7 @@ export const TOOLS: Tool[] = [
   ]),
   ...listed("pdf-security", [
     ["protect-pdf", "Protect PDF", "Encrypt a PDF with a password.", Lock],
-    ["unlock-pdf", "Unlock PDF", "Decrypt a PDF when you know its password.", LockOpen],
+    ["unlock-pdf", "Unlock PDF", "Remove a password you know, or limits on printing and copying.", LockOpen],
     ["redact-pdf", "Redact PDF", "Permanently remove sensitive content, not just cover it.", SquareDashed],
     ["pdf-permissions", "Inspect Permissions", "See what a PDF allows: printing, copying, editing.", ShieldCheck],
     ["validate-pdf-signatures", "Validate Signatures", "Check cryptographic signatures inside a PDF.", BadgeCheck],

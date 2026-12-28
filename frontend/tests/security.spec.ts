@@ -48,7 +48,7 @@ test("protect a PDF, then unlock it with the same password", async ({ page }) =>
   expect(await pageTexts(open.bytes)).toEqual([["report.pdf page 1"], ["report.pdf page 2"]]);
 });
 
-test("restrictions are shown, and need the owner's password to remove", async ({ page }) => {
+test("restrictions are shown, and can be removed without a password", async ({ page }) => {
   await page.goto("/tools/pdf-permissions");
   await choose(page, await restricted());
   const rule = (name: string) => page.getByRole("listitem").filter({ hasText: new RegExp(`^${name}(Not a|A)llowed$`) });
@@ -68,8 +68,7 @@ test("restrictions are shown, and need the owner's password to remove", async ({
   await expect(page.getByText("so there is nothing to unlock")).toBeVisible();
   await act(page, "Change file");
   await choose(page, await restricted());
-  await page.getByLabel("Owner's password").fill("boss");
-  await act(page, "Open PDF");
+  await expect(page.getByText("Unlock it only if it's yours, or if you have permission.")).toBeVisible();
   await act(page, "Unlock PDF");
   expect((await PDFDocument.load((await download(page, "Download PDF")).bytes)).getPageCount()).toBe(2);
 });
@@ -80,6 +79,12 @@ test("a file locked by another app keeps its title, brackets and all", async () 
     const { blob, pages } = await unlockPdf(file, password);
     expect([pages, (await PDFDocument.load(await blob.arrayBuffer())).getTitle()]).toEqual([2, "C:\\Plans (draft) খসড়া"]);
   }
+});
+
+test("a password in Bangla opens an older kind of protection too", async () => {
+  const file = new File([await readFile("tests/locked-in-bangla.pdf")], "locked.pdf");
+  expect((await unlockPdf(file, "গোপন")).pages).toBe(2);
+  await expect(unlockPdf(file, "ভুল")).rejects.toThrow("That password isn't right.");
 });
 
 test("PDF/A files can't have a password", async () => {

@@ -49,8 +49,8 @@ class Box(NamedTuple):
 
 
 def around(boxes):
-    boxes = list(boxes)
-    return Box(min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes))
+    x0, y0, x1, y1 = zip(*boxes)  # done for every letter, so this way matters
+    return Box(min(x0), min(y0), max(x1), max(y1))
 
 
 class Style(NamedTuple):
@@ -86,7 +86,7 @@ class Rule:
     box: Box
     color: str
     width: float
-    objects: list = field(default_factory=list)
+    objects: list = field(default_factory=list)  # their places in Page.everything
 
 
 @dataclass(slots=True, eq=False)
@@ -152,6 +152,27 @@ def color_of(call, thing):
     return f"{r.value:02X}{g.value:02X}{b.value:02X}"
 
 
+@lru_cache(1)
+def opened(document, index):
+    """A page, and everything on it. PDFium keeps the pictures of an open page in memory, often some megabytes, so a page is closed when
+    another is needed. When it's opened again its objects have other addresses, but the same places in this list."""
+    page = document[index]
+    return page, list(within(page.raw, pdfium.FPDFPage_CountObjects(page.raw), pdfium.FPDFPage_GetObject, (1, 0, 0, 1, 0, 0)))
+
+
+def within(parent, count, get, outer, depth=0):
+    """The objects of a page or a form, each with its kind, its matrix and the one around it."""
+    for number in range(count):
+        thing = get(parent, number)
+        kind = pdfium.FPDFPageObj_GetType(thing)
+        matrix = pdfium.FS_MATRIX()
+        pdfium.FPDFPageObj_GetMatrix(thing, matrix)
+        inner = combine((matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f), outer)
+        yield thing, kind, inner, outer
+        if kind == FORM and depth < 8:
+            yield from within(thing, pdfium.FPDFFormObj_CountObjects(thing), pdfium.FPDFFormObj_GetObject, inner, depth + 1)
+
+
 class Page:
     """Everything on one page."""
 
@@ -159,7 +180,6 @@ class Page:
 
     def __init__(self, document, index):
         self.document, self.index = document, index
-        self.page = document[index]
         self.width, self.height = self.page.get_size()
         left, bottom, right, top = self.page.get_cropbox()
         turn = self.page.get_rotation()
@@ -171,40 +191,36 @@ class Page:
             270: lambda x, y: (top - y, right - x),
         }[turn]
         self.paper = Box(0, 0, self.width, self.height)
-        self.rules, self.shapes, self.everything = [], [], []
+        self.rules, self.shapes = [], []
         self.texts = {}  # what we know about each text object
         self.replaced = {}  # fonts that most people don't have, and what we use for them
         self.lost = 0  # letters that can't be known
         self.real, self.wide = {}, {}  # the real text behind some of them, and where all shapes of such a text are
-        self.look(self.page.raw, pdfium.FPDFPage_CountObjects(self.page.raw), pdfium.FPDFPage_GetObject, (1, 0, 0, 1, 0, 0))
+        self.look()
         self.pieces, self.hidden = self.read()
+        del self.texts, self.real, self.wide  # only of use while reading, and they'd fill the memory in a long document
         self.scanned = not self.pieces and any(s.kind == "image" and s.box.width * s.box.height > 0.6 * self.width * self.height for s in self.shapes)
         if self.scanned and readable(self.hidden):  # a scan whose text was recognised before, and lies invisible on top
             self.pieces, self.hidden, self.shapes = [replace(piece, style=piece.style._replace(color="000000")) for piece in self.hidden], [], []
         self.add_links()
 
+    page = property(lambda self: opened(self.document, self.index)[0])
+    everything = property(lambda self: opened(self.document, self.index)[1])
+
     # Drawings and pictures
 
     def box(self, points):
-        placed = [self.place(*point) for point in points]
-        return around((x, y, x, y) for x, y in placed)
+        x, y = zip(*(self.place(*point) for point in points))
+        return Box(min(x), min(y), max(x), max(y))
 
-    def look(self, parent, count, get, outer, depth=0):
-        for number in range(count):
-            thing = get(parent, number)
-            kind = pdfium.FPDFPageObj_GetType(thing)
-            self.everything.append((thing, kind))
-            matrix = pdfium.FS_MATRIX()
-            pdfium.FPDFPageObj_GetMatrix(thing, matrix)
-            inner = combine((matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f), outer)
-            if kind == FORM and depth < 8:
-                self.look(thing, pdfium.FPDFFormObj_CountObjects(thing), pdfium.FPDFFormObj_GetObject, inner, depth + 1)
-            elif kind == TEXT:
+    def look(self):
+        for number, (thing, kind, inner, outer) in enumerate(self.everything):
+            if kind == TEXT:
                 if real := real_text(thing):
                     self.real[address(thing)] = real
                     self.wide.setdefault(real[0], []).append(self.box(corners(thing, outer)))
             elif kind == PATH:
-                self.path(thing, inner, outer)
+                self.path(number, thing, inner, outer)
             elif kind in (IMAGE, SHADING):
                 if kind == IMAGE:
                     points = [apply(inner, *corner) for corner in ((0, 0), (1, 0), (0, 1), (1, 1))]
@@ -212,7 +228,7 @@ class Page:
                     points = corners(thing, outer)
                 box = self.box(points).cut(self.clip(thing, outer))
                 if box.width > 1 and box.height > 1:
-                    self.shapes.append(Shape(box, "image" if kind == IMAGE else "art", objects=[thing], order=len(self.everything)))
+                    self.shapes.append(Shape(box, "image" if kind == IMAGE else "art", objects=[number], order=number))
 
     def clip(self, thing, outer):
         """The part of the page that this object is allowed to draw on."""
@@ -228,21 +244,20 @@ class Page:
                 seen = seen.cut(self.box(points))
         return seen
 
-    def path(self, thing, matrix, outer):
+    def path(self, number, thing, matrix, outer):
         mode, stroke = ctypes.c_int(), ctypes.c_int()
         pdfium.FPDFPath_GetDrawMode(thing, mode, stroke)
         filled = color_of(pdfium.FPDFPageObj_GetFillColor, thing) if mode.value else None
         drawn = color_of(pdfium.FPDFPageObj_GetStrokeColor, thing) if stroke.value else None
-        order = len(self.everything)
         if mode.value and not filled and not color_known(thing):  # filled with a pattern, which is often a picture
-            self.shapes.append(Shape(self.box(corners(thing, outer)).cut(self.clip(thing, outer)), "art", objects=[thing], order=order))
+            self.shapes.append(Shape(self.box(corners(thing, outer)).cut(self.clip(thing, outer)), "art", objects=[number], order=number))
             return
         if not filled and not drawn:
             return
         parts, straight = [], True
         count = pdfium.FPDFPath_CountSegments(thing)
-        for number in range(min(count, 4000)):
-            segment = pdfium.FPDFPath_GetPathSegment(thing, number)
+        for place in range(min(count, 4000)):
+            segment = pdfium.FPDFPath_GetPathSegment(thing, place)
             x, y = ctypes.c_float(), ctypes.c_float()
             pdfium.FPDFPathSegment_GetPoint(segment, x, y)
             point = self.place(*apply(matrix, x.value, y.value))
@@ -271,23 +286,23 @@ class Page:
             parts, level = [[(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)]], True
         if not level or count >= 4000:
             if max(seen.width, seen.height) > 0.5:
-                self.shapes.append(Shape(seen, "art", filled or drawn, [thing], order))
+                self.shapes.append(Shape(seen, "art", filled or drawn, [number], number))
             return
         boxes = [around((x, y, x, y) for x, y in part).cut(clip) for part in parts]
         if filled:
             for box, part in zip(boxes, parts):
                 if min(box.width, box.height) <= 3 and max(box.width, box.height) > 1:
-                    self.rules.append(Rule(box, filled, max(0.25, min(box.width, box.height)), [thing]))
+                    self.rules.append(Rule(box, filled, max(0.25, min(box.width, box.height)), [number]))
                 elif len(set(part)) > 5:
-                    self.shapes.append(Shape(box, "art", filled, [thing], order))
+                    self.shapes.append(Shape(box, "art", filled, [number], number))
                 elif box.width > 0 and box.height > 0:
-                    self.shapes.append(Shape(box, "fill", filled, [thing], order))
+                    self.shapes.append(Shape(box, "fill", filled, [number], number))
         if drawn:
             for part in parts:
                 for a, b in zip(part, part[1:]):
                     box = around(((*a, *a), (*b, *b))).cut(clip)
                     if max(box.width, box.height) > 1:
-                        self.rules.append(Rule(box, drawn, thick, [thing]))
+                        self.rules.append(Rule(box, drawn, thick, [number]))
 
     # Letters
 
@@ -313,8 +328,8 @@ class Page:
 
     def read(self):
         """All text, as pieces in the order the PDF draws them. Text that can't be seen comes separately."""
-        self.textpage = self.page.get_textpage()  # kept, because PDFium's answers stop when it's closed
-        page = self.textpage.raw
+        textpage = self.page.get_textpage()  # has a name, because PDFium's answers stop when it's closed
+        page = textpage.raw
         shown, hidden, spans = [], [], {}
         last, half, guess = None, 0, False
         spaced = None  # whether a scanner wrote real spaces in the text it recognised. Then its letters can stand loosely
@@ -408,8 +423,8 @@ class Page:
         """Draws part of the page. With `objects`, only those; `clear` leaves the paper see-through."""
         box = box.cut(self.paper)
         scale = min(dpi / 72, 3000 / max(box.width, box.height, 1))
-        only = {address(thing) for thing in objects} if objects is not None else None
-        off = [thing for thing, kind in self.everything if only is not None and kind != FORM and address(thing) not in only]
+        only = set(objects) if objects is not None else None
+        off = [thing for number, (thing, kind, *_) in enumerate(self.everything) if only is not None and kind != FORM and number not in only]
         for thing in off:
             pdfium.FPDFPageObj_SetIsActive(thing, 0)
         try:

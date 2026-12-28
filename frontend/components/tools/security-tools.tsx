@@ -7,7 +7,7 @@ import { ActionBar, isBusyOrDone, JobView, Panel, useJob } from "./job";
 import { FileBar, PasswordFields, SinglePdf, type OnePdf } from "./single-pdf";
 
 export const ProtectTool = () => <SinglePdf>{(pdf) => <Protect pdf={pdf} />}</SinglePdf>;
-export const UnlockTool = () => <SinglePdf locked="ask">{(pdf) => <Unlock pdf={pdf} />}</SinglePdf>;
+export const UnlockTool = () => <SinglePdf locked="read">{(pdf) => <Unlock pdf={pdf} />}</SinglePdf>;
 
 function Protect({ pdf }: { pdf: OnePdf }) {
   const { file } = pdf;
@@ -72,7 +72,11 @@ function Unlock({ pdf }: { pdf: OnePdf }) {
         <>
           {view}
           <ActionBar>
-            <p className="text-sm text-muted sm:self-center">The password is right. The new file will open without one and have no restrictions.</p>
+            <p className="text-sm text-muted sm:self-center">
+              {password
+                ? "The password is right. The new file will open without one and have no restrictions."
+                : "This PDF opens without a password, but its owner has limited what you can do with it, such as printing or copying. Unlock it only if it's yours, or if you have permission."}
+            </p>
             <Button size="lg" onClick={unlock}>
               Unlock PDF
             </Button>

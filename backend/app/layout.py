@@ -71,7 +71,7 @@ class Table:
 @dataclass(slots=True, eq=False)
 class Figure:
     box: Box
-    objects: list  # what to draw, or None for everything there
+    objects: list  # what to draw, as places in Page.everything, or None for everything there
     kind: str = "image"  # or "art", or "behind" for a drawing behind the text
     place: str = "flow"  # or "float", when text runs beside it
 

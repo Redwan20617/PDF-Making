@@ -42,7 +42,7 @@ def has_text(page, again):
 
 def draw(page, with_text):
     """The page in shades of gray. Text that's stored already isn't read a second time."""
-    for thing, kind in page.everything:
+    for thing, kind, *_ in page.everything:
         if kind == TEXT and not with_text:
             pdfium.FPDFPageObj_SetIsActive(thing, 0)
     scale = min(DPI / 72, (MOST_PIXELS / (page.width * page.height)) ** 0.5)

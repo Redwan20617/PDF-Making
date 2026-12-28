@@ -19,6 +19,13 @@ def say(**line):
     print(json.dumps(line), flush=True)
 
 
+def counted(things, stage):
+    """Goes through a list, and tells the visitor how far it is."""
+    for step, thing in enumerate(things):
+        say(stage=stage, step=step, steps=len(things))
+        yield thing
+
+
 def choose(pages, count):
     """The page numbers, counted from 0, that a text such as "1-3,7" stands for. All of them when it's empty."""
     if not pages:

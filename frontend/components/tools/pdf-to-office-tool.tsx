@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { digits } from "@/lib/bangla";
 import { plural } from "@/lib/format";
-import { SERVER } from "@/lib/limits";
+import { LIMITS, SERVER } from "@/lib/limits";
 import { isBijoy, type MadeOffice, type ToOfficeOptions, type ToOfficeTool } from "@/lib/office";
 import { formatRanges, pageList } from "@/lib/pages";
 import type { PdfInfo } from "@/lib/pdf/document";
@@ -19,7 +19,7 @@ const TYPES: Record<ToOfficeTool, { name: string; ending: string; unit: string }
   "pdf-to-excel": { name: "Excel", ending: "xlsx", unit: "page" },
   "pdf-to-powerpoint": { name: "PowerPoint", ending: "pptx", unit: "slide" },
 };
-const MOST = SERVER.convertPages;
+const MOST = LIMITS.officePages;
 
 const PDFS: Kind<PdfInfo> = {
   name: "PDFs",
@@ -93,7 +93,7 @@ export function PdfToOfficeTool({ tool }: { tool: ToOfficeTool }) {
       {view}
       <ActionBar>
         <p className="text-sm text-muted sm:self-center" aria-live="polite">
-          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : `The work happens on your device. ${one ? "Your PDF isn't" : "Your PDFs aren't"} uploaded.`}
+          {tooMany ? `Choose up to ${MOST} pages at a time.` : one?.info && !pages.length ? "No pages selected." : pages.length > 100 ? "This can take a few minutes. Keep this page open until it's done. Your PDF isn't uploaded." : `The work happens on your device. ${one ? "Your PDF isn't" : "Your PDFs aren't"} uploaded.`}
         </p>
         <Button size="lg" onClick={convert} disabled={!ready || (!!one && !pages.length) || tooMany}>
           {!ready && !broken ? "Reading files" : one ? `Convert to ${name}` : `Convert ${items.length} files to ${name}`}

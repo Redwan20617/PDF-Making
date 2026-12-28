@@ -164,13 +164,23 @@ test("locked and damaged PDFs never leave the device", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Convert 2 files to Word" })).toBeDisabled();
 });
 
+test("a long PDF is converted whole", async ({ page }) => {
+  await page.goto("/tools/pdf-to-word");
+  await choose(page, await report("book.pdf", 250));
+  await expect(page.getByRole("textbox", { name: "Pages" })).toHaveValue("1-250");
+  await expect(page.getByText("Keep this page open until it's done.")).toBeVisible();
+  await act(page, "Convert to Word");
+  await expect(page.getByText("250 pages")).toBeVisible({ timeout: 60_000 });
+  expect([...part((await download(page, "Download Word file")).bytes, "word/document.xml").matchAll(/Chapter (\d+)/g)].map(([, number]) => Number(number))).toEqual(Array.from({ length: 250 }, (_, index) => index + 1));
+});
+
 test("no pages, or too many, can't be sent", async ({ page }) => {
   await page.goto("/tools/pdf-to-word");
-  await choose(page, await makePdf("long.pdf", { pages: 205, width: 300 }));
+  await choose(page, await makePdf("long.pdf", { pages: 1005, width: 300 }));
   const field = page.getByRole("textbox", { name: "Pages" });
-  await expect(field).toHaveValue("1-200");
-  await field.fill("1-201");
-  await expect(page.getByText("Choose up to 200 pages at a time.")).toBeVisible();
+  await expect(field).toHaveValue("1-1000");
+  await field.fill("1-1001");
+  await expect(page.getByText("Choose up to 1000 pages at a time.")).toBeVisible();
   await field.fill("");
   await expect(page.getByText("No pages selected.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Convert to Word" })).toBeDisabled();

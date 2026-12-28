@@ -503,9 +503,6 @@ def read_scans(folder, language, document, chosen, pool, at_once):
         if not words or not pages[place].pieces:
             page.pieces, page.scanned, pages[place] = [], True, page
             notes["pictures"].append(page.index + 1)
-        else:  # an open page keeps its pictures in memory, about 14 MB. `drawn` opens it again
-            page.textpage.close()
-            page.page.close()
 
     for step, number in enumerate(chosen):
         say(stage="reading", step=step - len(waiting), steps=len(chosen))

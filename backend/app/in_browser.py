@@ -56,9 +56,10 @@ def convert(source, output, options):
             found, notes = read(document, chosen)
             if missing:
                 raise Refused("missing_fonts")
-        layouts, running = lay_out(found, [page.pieces for page in found], options["kind"])
         say(stage="writing")
+        layouts, running = lay_out(found, [page.pieces for page in found], options["kind"])
         notes |= write(layouts, running, word.clean(document.get_metadata_value("Title")), options, chosen, output, 0.97)
+    del found, layouts, running  # makes room to open the new file
     check(output, options["kind"])
     return notes | {"pages": len(chosen), "fonts": rare(notes["fonts"])}
 

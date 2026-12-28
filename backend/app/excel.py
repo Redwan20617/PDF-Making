@@ -11,6 +11,7 @@ from openpyxl.utils import get_column_letter
 
 from .layout import SOFT, Figure, Paragraph, Table, join, vocabulary
 from .word import clean, picture_of
+from .worker import counted
 
 LONGEST = 32_767  # letters that fit in one cell
 ROWS = 1_048_576
@@ -87,7 +88,7 @@ class Writer:
         """`numbers` are the page numbers, for the names of the sheets."""
         self.words = vocabulary(pages)
         self.last = None
-        for layout, number in zip(pages, numbers):
+        for layout, number in zip(counted(pages, "writing"), numbers):
             if not self.one_sheet or not self.book.worksheets:
                 self.sheet = self.book.create_sheet("Sheet1" if self.one_sheet else f"Page {number}")
                 self.wide, self.row, self.last = {}, 1, None

@@ -11,14 +11,13 @@ from importlib import import_module
 from . import word
 from .layout import Layout
 from .reader import Page, readable
-from .worker import Refused, say
+from .worker import Refused, counted
 
 
 def read(document, chosen):
     """Reads the pages. Those whose text can't be used are left without any, and become pictures."""
     pages, notes, unreadable = [], {"pictures": [], "recognized": [], "fonts": set()}, False
-    for step, number in enumerate(chosen):
-        say(stage="reading", step=step, steps=len(chosen))
+    for number in counted(chosen, "reading"):
         page = Page(document, number)
         if page.pieces and not readable(page.pieces, page.lost):
             page.pieces, page.scanned, unreadable = [], True, True

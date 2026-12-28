@@ -255,7 +255,7 @@
  "Attach Files": "ফাইল জুড়ে দিন",
  "Embed other files inside a PDF.": "PDF-এর ভেতরে অন্য ফাইল জুড়ে দিন।",
  "Encrypt a PDF with a password.": "পাসওয়ার্ড দিয়ে PDF সুরক্ষিত করুন।",
- "Decrypt a PDF when you know its password.": "পাসওয়ার্ড জানা থাকলে PDF-এর তালা খুলুন।",
+ "Remove a password you know, or limits on printing and copying.": "জানা পাসওয়ার্ড, অথবা প্রিন্ট ও কপির সীমা তুলে দিন।",
  "Permanently remove sensitive content, not just cover it.": "গোপন অংশ শুধু ঢেকে নয়, চিরতরে মুছে দিন।",
  "Inspect Permissions": "অনুমতি দেখুন",
  "See what a PDF allows: printing, copying, editing.": "PDF কী কী করতে দেয় দেখুন: প্রিন্ট, কপি, সম্পাদনা।",

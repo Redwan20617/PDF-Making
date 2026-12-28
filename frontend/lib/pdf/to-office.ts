@@ -31,6 +31,11 @@ const stop = () => {
   worker = undefined;
 };
 
+const describe = ({ stage, step, steps }: Stage, scan: boolean) => {
+  if (steps === undefined) return { label: "Writing the new file" };
+  return { step, steps, label: stage === "writing" ? `Writing page ${step! + 1} of ${steps}` : `${scan ? "Reading" : "Working out"} page ${step! + 1} of ${steps}` };
+};
+
 /** `language`: read the words from how the pages look, for scans and photos. */
 export async function toOffice<Made = MadeOffice>(
   tool: ToOfficeTool | FromScanTool,
@@ -52,7 +57,7 @@ export async function toOffice<Made = MadeOffice>(
       python.onerror = () => crash(new PdfError(PROBLEMS.start));
       python.onmessage = ({ data }: MessageEvent<{ progress?: Stage; error?: string; result?: Made; bytes?: Uint8Array<ArrayBuffer> }>) => {
         const { progress, error, result, bytes } = data;
-        if (progress) onProgress(progress.stage === "reading" ? { step: progress.step, steps: progress.steps, label: `${language ? "Reading" : "Working out"} page ${progress.step! + 1} of ${progress.steps}` } : { label: "Writing the new file" });
+        if (progress) onProgress(describe(progress, !!language));
         else if (error) (REFUSED.includes(error) ? reject : crash)(new PdfError(`${PROBLEMS[error] ?? PROBLEMS.failed}${error === "no_text" ? ` ${SCANS[kind]}` : ""}`));
         else resolve({ ...result!, blob: new Blob([bytes!], { type: `application/vnd.openxmlformats-officedocument.${TYPES[kind]}` }) });
       };

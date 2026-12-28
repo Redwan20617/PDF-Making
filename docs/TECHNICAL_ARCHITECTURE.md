@@ -75,7 +75,7 @@ When every page is kept, `arrangePages` edits the original document instead, so 
 
 ### Other corrections to pdf-lib
 
-- **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. Remove the correction when `tests/security.spec.ts` passes without it.
+- **Locked files** (`lib/pdf/decrypt-fix.ts`). pdf-lib 2.11.1 decrypts parts of a file that are never encrypted, and doesn't escape decrypted text. Unlocked files lost their title, still said they were encrypted, or broke. `openPdf` also tries a password with letters such as ক a second way, for older kinds of protection. Remove the correction when `tests/security.spec.ts` passes without it.
 - **Marks on pages** (`lib/pdf/stamp.ts`). pdf-lib's own `drawText` and `drawImage` copy shared lists of fonts and pictures into every page. Numbering a 600-page file made it 11.3 MB instead of 0.6 MB, so marks are written directly.
 - **Bangla text** in watermarks is drawn by the browser and placed as a picture, because pdf-lib can't position Bangla letters correctly. The editor, page numbers, headers, footers and stamps are real text instead, written with `lib/pdf/typeset.ts`. Watermarks could move to that later.
 
@@ -390,6 +390,7 @@ The missing 6% are mostly words inside drawings, which are kept as pictures.
 - **Where the parts come from:** `scripts/copy-assets.mjs` takes Python from npm, and packs our own files. The nine Python packages aren't on npm, so it fetches them once from PyPI and jsDelivr when the site is built, and checks their fingerprints. Visitors get everything from our own address.
 - **No preview.** LibreOffice makes it on the server, and it doesn't run in a browser.
 - **Line height, in Word.** The server makes lines less high when the Word file gets more pages than the PDF. The browser can't count them, so lines are always 3% less high. On 69 PDFs, that gave the right number of pages in 68, and full height in 65.
+- **Long documents.** Up to 1,000 pages at a time. PDFium keeps the pictures of an open page in memory, so `reader.py` has only one page open, and opens it again when a picture is taken from it. The layout remembers what's in a picture as places in the page's list of objects, because their addresses change. `word.py` stores pictures itself, because python-docx goes through all earlier ones for each new one.
 - **Fonts to measure with:** the editor's own, which are as wide as those on the server. Python fetches each one when it's first needed. Cambria and Arial Narrow can't be measured, so lines in them keep ordinary spacing.
 - **Chinese, Japanese and Korean fonts that aren't in the PDF:** PDFium asks the computer for them, and a browser has none. It then leaves out each letter that stands alone. So `in_browser.py` answers PDFium's question itself, and stops with a message when it's asked for one.
 

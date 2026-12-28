@@ -26,11 +26,11 @@ export type OnePdf = {
 type State =
   | { step: "choose"; error?: string }
   | { step: "reading"; name: string }
-  | { step: "locked"; file: File; restricted: boolean; error?: string }
+  | { step: "locked"; file: File; error?: string }
   | { step: "open"; id: number; pdf: OnePdf };
 
-/** What to do with locked files: turn them away, ask for the password, or ask only when they can't be read without it. */
-type Locked = "refuse" | "ask" | "read";
+/** What to do with locked files: turn them away, or read them, with their password if they can't be read without it. */
+type Locked = "refuse" | "read";
 
 let nextId = 1;
 
@@ -59,20 +59,17 @@ export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, pla
     if (files.length) chooseRef.current(files);
   }, []);
 
-  async function read(file: File, attempt?: { password: string; restricted: boolean }) {
+  async function read(file: File, password?: string): Promise<void> {
     const id = (latest.current = nextId++);
     setState({ step: "reading", name: file.name });
     try {
-      const pdf = await open(file, maxBytes, attempt?.password);
-      if (latest.current !== id) return pdf.thumbnails?.close();
+      const pdf = await open(file, maxBytes, password);
+      if (latest.current !== id) return void pdf.thumbnails?.close();
       setState({ step: "open", id, pdf: { ...pdf, close: () => setState({ step: "choose" }) } });
     } catch (error) {
       if (latest.current !== id) return;
-      if (error instanceof LockedError && locked !== "refuse") {
-        if (error.restricted && locked === "read") return read(file, { password: "", restricted: true });
-        return setState({ step: "locked", file, restricted: error.restricted });
-      }
-      if (attempt?.password && error instanceof PdfError) return setState({ step: "locked", file, restricted: attempt.restricted, error: error.message });
+      if (error instanceof LockedError && locked === "read") return error.restricted ? read(file, "") : setState({ step: "locked", file });
+      if (password && error instanceof PdfError) return setState({ step: "locked", file, error: error.message });
       setState({ step: "choose", error: explain(error, "This file couldn't be read. Try again, or try another file.") });
     }
   }
@@ -84,10 +81,7 @@ export function SinglePdf({ locked = "refuse", maxBytes = LIMITS.totalBytes, pla
       </Panel>
     );
   }
-  if (state.step === "locked") {
-    const { file, restricted } = state;
-    return <AskPassword {...state} onBack={() => setState({ step: "choose" })} onPassword={(password) => read(file, { password, restricted })} />;
-  }
+  if (state.step === "locked") return <AskPassword {...state} onBack={() => setState({ step: "choose" })} onPassword={(password) => read(state.file, password)} />;
   if (state.step === "choose") {
     return (
       <div className="grid gap-4">
@@ -125,9 +119,9 @@ export const FileBar = ({ pdf: { file, info, close }, children }: { pdf: OnePdf;
   </div>
 );
 
-type AskProps = { file: File; restricted: boolean; error?: string; onBack: () => void; onPassword: (password: string) => void };
+type AskProps = { file: File; error?: string; onBack: () => void; onPassword: (password: string) => void };
 
-function AskPassword({ file, restricted, error, onBack, onPassword }: AskProps) {
+function AskPassword({ file, error, onBack, onPassword }: AskProps) {
   const [password, setPassword] = useState("");
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -142,14 +136,10 @@ function AskPassword({ file, restricted, error, onBack, onPassword }: AskProps) 
             <p className="truncate font-medium" title={file.name}>
               {file.name}
             </p>
-            <p className="text-sm text-muted">
-              {restricted
-                ? "This PDF opens without a password, but its owner has restricted what you can do with it. Enter the owner's password to remove the restrictions."
-                : "This PDF is locked. Enter its password to open it. The password stays on your device."}
-            </p>
+            <p className="text-sm text-muted">This PDF is locked. Enter its password to open it. The password stays on your device. If you don&apos;t know it, ask the person who sent you the file.</p>
           </div>
         </div>
-        <PasswordFields autoFocus fields={[{ label: restricted ? "Owner's password" : "Password", value: password, onChange: setPassword, error }]} />
+        <PasswordFields autoFocus fields={[{ label: "Password", value: password, onChange: setPassword, error }]} />
         <div className="flex flex-wrap gap-2">
           <Button type="submit" size="lg" disabled={!password}>
             Open PDF

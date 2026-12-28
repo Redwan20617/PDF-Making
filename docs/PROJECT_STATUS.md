@@ -14,7 +14,27 @@ Last updated: 28 December 2026
 
 70 of 79 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: charts in Word, Excel and PowerPoint to PDF
+## Latest: long PDFs to Word, and Unlock PDF without the owner's password
+
+Two problems that were reported from the live site.
+
+**PDF to Word stopped, or gave only a part, with files of about 500 pages.** It never stopped on our machine, which has 16 GB, but two things explain it. The tool took at most 200 pages at a time. And it got slower with every picture, while it kept each page open in memory until the end.
+
+- **Now up to 1,000 pages at a time,** in PDF to Word, Excel and PowerPoint. The whole file is chosen when it isn't longer.
+- **Less memory and time.** Only one page is open at a time, and each picture is stored directly. A book of 500 pages with a photo on each (107 MB) took 102 seconds instead of 211, side by side in Chrome on our cloud machine, and the browser tab used 1.1 GB instead of 2.4. By itself it takes 88 seconds. A report with 250 tables takes about 53 seconds, and 500 pages of Bangla about two minutes. Phones and older computers need longer.
+- **The page says how far it is while it writes,** and asks to keep it open. On a phone the screen stays on while a tool works, in all tools, because a phone that goes to sleep stops the work.
+
+**Unlock PDF asked for the owner's password when a file opens but can't be printed, copied or changed.** Hardly anyone has that password, so the tool was useless for the most common case. Now it isn't needed: the page says that the owner set limits, and that you should remove them only if the file is yours or you have permission. A file that needs a password to open still needs it.
+
+- **Also fixed:** a password with letters such as ক or é didn't open files with one older kind of protection.
+- **Files created:** `frontend/tests/locked-in-bangla.pdf`.
+- **Files changed, mainly:** `backend/app/reader.py`, `word.py`, `pages.py` and `worker.py`, `frontend/components/tools/single-pdf.tsx`, `security-tools.tsx`, `pdf-to-office-tool.tsx` and `job.tsx`, `frontend/lib/pdf/document.ts` and `to-office.ts`, `frontend/lib/limits.ts` and `live-tools.ts`, `frontend/bangla/`.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none. Our server's own limit for this work, which the site doesn't use, stays at 200 pages.
+- **Tested:** new tests for a PDF of 250 pages, a PDF with only restrictions and a password in Bangla, at phone and computer sizes, and one for pictures on many pages. The whole version for the live site: 429 passed, 3 skipped on purpose. The version with our server: 397 passed, 47 skipped, because they are for the browser version or only for one screen size. The server's own tests: 120 passed.
+- **Also checked:** 295 sample PDFs give the same Word files as before, and 50 of them the same Excel and PowerPoint files. Books of 500 pages gave Word files of 500 pages in LibreOffice, with every photo and table. 1,000 pages took 110 seconds in English and 235 seconds in Bangla. 100 locked files, in eight kinds of protection and 30 of them slightly damaged: all open with their password except three whose end is missing, and the pages look the same as before.
+- **Not checked:** a real phone, Safari and Firefox. A phone with little memory can still stop with a very large file. Then fewer pages at a time help.
+
+## Before that: charts in Word, Excel and PowerPoint to PDF
 
 On the public site, charts were missing from the PDFs of these three tools, and the result page said so. Now the browser draws them, and nothing is uploaded.
 
@@ -31,7 +51,7 @@ On the public site, charts were missing from the PDFs of these three tools, and 
 - **Not exactly like Office:** see "Known limitations". **Not checked:** Microsoft Office itself, real files from offices, Safari, Firefox and a real phone.
 - **On the live site since 28 December 2026.** There, all 166 addresses in the sitemap open, the sample charts come out the same as in the tests, and the tests for the browser version were run at phone and computer sizes: 424 passed, three were skipped on purpose, and one stopped because the browser tab crashed. That was a test of Compress PDF, which this work didn't change. Repeated 12 times on its own, it passed each time. The cause isn't known; the computer was running eight test browsers at once.
 
-## Before that: PowerPoint to PDF without a server
+## Earlier: PowerPoint to PDF without a server
 
 PowerPoint to PDF needed our server, so the public site showed it as "Soon". Now it works in the browser, and nothing is uploaded. It was the last finished tool that the public site didn't have.
 
@@ -321,7 +341,7 @@ The repository held one commit with a one-line README. There was no frontend, ba
 - **Add Page Numbers:** English or Bangla, four styles, six positions, any first number, any pages (so a cover can be skipped).
 - Both show a live preview made by the tool itself, so it can't differ from the download. Marks sit upright on turned and cropped pages. Bookmarks and form fields survive.
 - **Protect PDF:** AES-256, the strongest encryption in the PDF standard. The tool checks that the new file can't be opened without the password.
-- **Unlock PDF:** needs the password. For files that only have restrictions, it needs the owner's password. It doesn't guess or break passwords.
+- **Unlock PDF:** needs the password. For files that only have restrictions, it needed the owner's password until 28 December 2026. Now it needs none. It doesn't guess or break passwords.
 - **Metadata Viewer and Inspect Permissions:** details, dates, apps, XMP, page sizes, attachments, scripts, signatures, photos with camera details, encryption and what the owner allows.
 - **Remove Metadata:** clears all of those details, on every page and inside JPG photos, and deletes unused leftovers from the file.
 - **JPG to PDF** no longer passes on where and when a photo was taken.
@@ -549,6 +569,7 @@ Checked separately, on a cloud machine:
 - Merging, splitting, and removing, copying or adding pages drop **bookmarks, fillable form fields and attached files**. The tools warn first. Answers in the fields stay as plain text, but the arrows of dropdowns and lists of choices without an answer can disappear. Moving and rotating pages keep them.
 - Password-protected PDFs must go through Unlock PDF before other tools can use them.
 - Unlock PDF accepts the password that opens a file, even if its owner also set restrictions, and removes both. The page tells visitors to unlock only files they have the right to change.
+- Restrictions without a password to open the file can be removed by anyone, here and in most other PDF tools. They only ask apps to block an action, because such a file opens for everyone. The page says to do that only with your own files or with permission.
 - PDF/A files can't be locked, because that standard forbids it. The tool explains this.
 - Protected files haven't been tried in Adobe Acrobat.
 - Remove Metadata leaves comments (with their authors' names), form entries and attached files. The page says so.

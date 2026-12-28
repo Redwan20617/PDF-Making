@@ -68,7 +68,7 @@ const office = (name: string, files: string, title: string, middle: string, faqs
 const toOffice = (name: string, title: string, step: string, scans: string, faqs: LiveContent["faqs"], related: string[]): LiveContent => ({
   title,
   formats: "PDF",
-  limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${SERVER.convertPages} pages at a time`,
+  limit: `Up to ${SERVER.officeFiles} PDFs, ${total} in total. ${LIMITS.officePages} pages at a time`,
   privacy,
   steps: ["Drop your PDF on the page or choose it from your device. You can add several.", step, `Select Convert, download the ${name} file, and look through it next to your PDF.`],
   faqs: [
@@ -725,12 +725,13 @@ export const LIVE: Record<string, LiveContent> = {
   },
   "unlock-pdf": {
     ...onePdf,
-    title: "Remove a password from a PDF when you know it",
+    title: "Remove a password you know, or limits on printing and copying",
     privacy,
-    steps: [CHOOSE, "Type the password. For a file that opens freely but can't be printed or copied, type the owner's password.", "Select Unlock PDF, then download a copy that opens without a password."],
+    steps: [CHOOSE, "If the file asks for a password, type it.", "Select Unlock PDF, then download a copy without a password or limits."],
     faqs: [
       { q: "Are my file and password sent anywhere?", a: "No. The file is opened in your browser, on your own device. We never see the file or the password." },
       { q: "Can you open a PDF if I don't know the password?", a: "No. This tool doesn't guess or break passwords. Ask the person who made the file." },
+      { q: "My PDF opens, but I can't print, copy or change it. Does this help?", a: "Yes. Its owner has set limits, and the new copy has none. You don't need a password for that." },
       { q: "Am I allowed to unlock any file?", a: "Unlock only files that are yours, or that you have permission to change." },
       { q: "Does anything else in the file change?", a: "No. Only the password and restrictions are removed. Your original file isn't changed." },
     ],
@@ -791,7 +792,7 @@ export const LIVE: Record<string, LiveContent> = {
       UPLOADED,
       { q: "Why can't I print or copy from a PDF?", a: "Its owner may have switched that off. This tool shows which actions are allowed." },
       { q: "Do these settings protect a document?", a: "Only a little. They ask the reading app to block an action, and not every app does. For real protection, set a password that's needed to open the file." },
-      { q: "How do I remove the restrictions?", a: "Use Unlock PDF with the owner's password." },
+      { q: "How do I remove the restrictions?", a: "Use Unlock PDF, if the file is yours or you have permission to change it." },
     ],
     related: ["unlock-pdf", "protect-pdf", "pdf-metadata-viewer"],
   },

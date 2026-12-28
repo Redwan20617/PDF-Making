@@ -10,9 +10,13 @@ from dataclasses import dataclass
 from docx import Document
 from docx.enum.section import WD_ORIENTATION, WD_SECTION
 from docx.enum.text import WD_ALIGN_PARAGRAPH, WD_BREAK, WD_LINE_SPACING, WD_TAB_ALIGNMENT, WD_TAB_LEADER
+from docx.image.image import Image as StoredImage
 from docx.opc.constants import RELATIONSHIP_TYPE
+from docx.opc.packuri import PackURI
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import nsdecls, qn
+from docx.oxml.shape import CT_Inline
+from docx.parts.image import ImagePart
 from docx.shared import Emu, Pt
 from docx.text.paragraph import Paragraph as WordParagraph
 from PIL import Image
@@ -20,6 +24,7 @@ from PIL import Image
 from .fonts import width
 from .layout import BULLET, SOFT, Divider, Figure, Paragraph, Table, join, lines_of, marker_of, vocabulary
 from .reader import Box, Piece, Rule, around
+from .worker import counted
 
 COMPLEX = re.compile(r"[\u0590-\u08ff\u0900-\u109f\u1780-\u17ff]")  # scripts for which Word keeps a second font and size
 
@@ -52,6 +57,7 @@ class Writer:
         properties = self.document.core_properties
         properties.author, properties.title, properties.comments = "", title[:200], ""
         self.pictures = self.bottom = 0
+        self.stored = {}
         self.words = set()
 
     def write(self, pages, running=None):
@@ -64,7 +70,7 @@ class Writer:
         self.styles(pages)
         self.margins(pages)
         self.now = None
-        for number, layout in enumerate(pages):
+        for number, layout in enumerate(counted(pages, "writing")):
             self.page(layout, number)
         last = self.body.sectPr.getprevious()
         if last is None or last.tag == qn("w:tbl"):
@@ -455,11 +461,17 @@ class Writer:
     def draw(self, paragraph, block, scale=1):
         run = paragraph.add_run()
         run.font.size = Pt(1)  # or Word leaves room under the picture for letters
-        picture = run.add_picture(io.BytesIO(picture_of(self.layout.page, block)), Pt(block.box.width * scale), Pt(block.box.height * scale))
+        data = picture_of(self.layout.page, block)
         self.pictures += 1
+        # Not run.add_picture(), which goes through all earlier pictures each time. With 500 of them that took minutes in a browser.
+        if not (stored := self.stored.get(data)):
+            image = StoredImage.from_blob(data)
+            stored = self.stored[data] = ImagePart.from_image(image, PackURI(f"/word/media/image{len(self.stored) + 1}.{image.ext}"))
+        inline = CT_Inline.new_pic_inline(self.pictures, paragraph.part.relate_to(stored, RELATIONSHIP_TYPE.IMAGE), stored.image.filename, Pt(block.box.width * scale), Pt(block.box.height * scale))
+        run._r.add_drawing(inline)
         for side in "TBLR":
-            picture._inline.set("dist" + side, "0")  # LibreOffice adds a margin when these are missing
-        return picture._inline
+            inline.set("dist" + side, "0")  # LibreOffice adds a margin when these are missing
+        return inline
 
     def anchor(self, paragraph, item):
         """A picture at its own place on the page, with the text beside it or on top of it."""
@@ -632,7 +644,7 @@ def picture_of(page, block, clear=False):
     """A picture of part of a page, as small as it can be without looking worse."""
     dpi = 200
     if block.kind == "image" and block.objects:
-        dpi = min(300, max(72, max(sharpness(thing, block.box) for thing in block.objects)))
+        dpi = min(300, max(72, max(sharpness(page.everything[number][0], block.box) for number in block.objects)))
     picture = page.picture(block.box, block.objects, dpi, clear=clear or block.kind == "behind")
     if picture.mode == "RGBA" and picture.getextrema()[3][0] == 255:
         picture = picture.convert("RGB")

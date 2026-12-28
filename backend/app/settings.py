@@ -14,7 +14,7 @@ DATA_DIR = Path(os.environ.get("DATA_DIR", Path(tempfile.gettempdir()) / "potro"
 
 MAX_MB = number("MAX_MB", 100)  # keep `uploadBytes` in frontend/lib/limits.ts the same
 MAX_PAGES = number("MAX_PAGES", 2000)
-CONVERT_PAGES = number("CONVERT_PAGES", 200)  # at a time, from PDF to Office. Keep `convertPages` in limits.ts the same
+CONVERT_PAGES = number("CONVERT_PAGES", 200)  # at a time, from PDF to Office. In the browser it's `officePages` in limits.ts
 OCR_PAGES = number("OCR_PAGES", 50)  # at a time, because reading a picture is slow.
 UPLOAD_SECONDS = number("UPLOAD_SECONDS", 300)  # the site also stops after five minutes
 

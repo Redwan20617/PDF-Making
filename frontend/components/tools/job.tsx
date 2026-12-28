@@ -40,6 +40,7 @@ export function useJob() {
     const { signal } = controller;
     abort.current = controller;
     setJob({ state: "working" });
+    const awake = navigator.wakeLock?.request("screen").catch(() => undefined); // a phone that goes to sleep stops the work
     try {
       const { outputs, note } = await work({ signal, onProgress: (progress) => setJob({ state: "working", progress }) });
       let archive: Blob | undefined;
@@ -53,6 +54,8 @@ export function useJob() {
     } catch (error) {
       if (signal.aborted) return setJob({ state: "idle" });
       setJob({ state: "failed", message: explain(error, "This didn't finish. Your device may have run out of memory. Try fewer pages or smaller files.") });
+    } finally {
+      awake?.then((lock) => lock?.release());
     }
   }
 
