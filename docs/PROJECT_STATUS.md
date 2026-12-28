@@ -165,7 +165,6 @@ Buttons didn't work all the time. So every button on the 66 tools that work in t
 - **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
 - **Tested:** 368 browser tests passed on phone and computer sizes, and 356 on the version for GitHub Pages, below its address. In each, two were skipped on purpose, as before. The new ones cover a press and a file before the page is ready, lost code, a missing part and older browsers. A script pressed every button that shows after choosing a file, on all 66 tools that work in the browser, and all answered. An open page also kept working when the site was replaced under it. The older browsers were imitated by taking away what they lack, so no real old browser was tried. The server's program didn't change, so its own tests weren't run again.
 - **On the live site since 28 December 2026.** There, all 79 addresses in the sitemap open, and the tests for starting up, merging and the site's pages passed on phone and computer sizes (47, and one skipped on purpose). Pages were also drawn correctly in an imitated browser from early 2024.
-- **Known gap:** Firefox 121, from December 2023, isn't told that it's too old, and shows blank pages. It has `Promise.withResolvers`, which the check looks for, but not `ArrayBuffer.transferToFixedLength`.
 
 ## Earlier: Scanned PDF to Word and Scanned PDF to Excel without a server
 

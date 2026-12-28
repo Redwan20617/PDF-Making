@@ -1,6 +1,6 @@
 import { EncryptedPDFError, ParseSpeeds, PDFArray, PDFDict, PDFDocument, PDFName, PDFRef, PDFStream, type PDFObject } from "@cantoo/pdf-lib";
 import "./decrypt-fix";
-import { LockedError, PdfError } from "./error";
+import { LockedError, PdfError, refuseOldBrowser } from "./error";
 
 function hasPdfHeader(bytes: Uint8Array) {
   // Readers accept the marker anywhere in the first 1024 bytes, so we do too.
@@ -8,6 +8,7 @@ function hasPdfHeader(bytes: Uint8Array) {
 }
 
 export async function openPdf(file: File, password?: string) {
+  refuseOldBrowser(); // here too, because most tools go on without pictures of the pages when openForDrawing() fails
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (!hasPdfHeader(bytes)) throw new PdfError("This isn't a PDF file.");
   const load = (key?: string) => PDFDocument.load(bytes, { parseSpeed: ParseSpeeds.Fast, updateMetadata: false, password: key });
