@@ -31,7 +31,7 @@ In the PDF Editor, a paragraph that got longer covered what was under it. Now ev
 - **Tested:** new tests for what moves and how far, for the changed page contents, for a turned and cropped page, for a full page, and for letters without a meaning, at phone and computer sizes. The whole version for the live site: 474 passed, 4 skipped on purpose. The version with our server: 442 passed, 48 skipped, because they are for the browser version or only for one screen size.
 - **Also checked:** one or two paragraphs per page were made longer in the sample PDFs, and all 181 pictures of before and after were looked at. The longest texts of the first page of 119 sample PDFs were moved there and back again: 117 pages look the same as before, and the other two are the same two as last time. 122 files in which a paragraph got longer were drawn by Chrome's PDF viewer and by Poppler too: both show the same as the editor. In one of them Poppler lacks a font, as before the change. With the new rule for justified rows, texts are grouped as before in all sample PDFs but one, where it's better.
 - **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
-- **Not on the live site yet.**
+- **On the live site since 29 December 2026.** There, all 168 addresses in the sitemap open. On the English page at computer size and the Bangla page at phone size, a paragraph of a Bangla notice was made longer, and the saved files were right in Chrome's PDF viewer and in Poppler. All tests for the browser version were run there too: 474 passed, 4 skipped on purpose.
 - **Known limits:** see "Known limitations" below.
 
 ## Before that: whole paragraphs, pictures and several things at once in the PDF Editor
