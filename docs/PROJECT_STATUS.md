@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 28 December 2026
+Last updated: 29 December 2026
 
 | Phase | State |
 |---|---|
@@ -27,7 +27,8 @@ The PDF Editor changed one line at a time and couldn't touch pictures that were 
 - **Tested:** new tests for typing in paragraphs, for finding and changing pictures, and for groups, at phone and computer sizes. The whole version for the live site: 460 passed, 4 skipped on purpose. The version with our server: 428 passed, 48 skipped, because they are for the browser version or only for one screen size.
 - **Also checked:** in 118 sample PDFs, the longest texts of the first page were moved there and back and saved. 116 pages look the same as before. On the other two, words that were hidden under something came to the front. 150 pictures from the sample PDFs, each left alone, deleted, moved, made smaller, replaced and copied: left alone, the page is the same to the pixel, and nothing outside the picture's own box ever changed. 16,000 random steps of choosing, moving, deleting and undoing lost or doubled nothing. Finger gestures were tried with a phone's touch events in Chrome.
 - **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
-- **Known limits:** see "Known limits" below. The main one: a paragraph that grows can cover what's under it, because the rest of the page doesn't move.
+- **On the live site since 29 December 2026.** There, all 168 addresses in the sitemap open. On the English page at computer size and the Bangla page at phone size, a paragraph was changed, two lines were deleted together and the logo was moved, and the saved files were right.
+- **Known limits:** see "Known limitations" below. The main one: a paragraph that grows can cover what's under it, because the rest of the page doesn't move.
 
 ## Before that: Bijoy to Unicode
 
