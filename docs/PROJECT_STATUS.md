@@ -31,7 +31,8 @@ In the PDF Editor, text could only move down until its page was full. After that
 - **Also checked:** about 277,000 random steps of typing, adding, moving and undoing: no rows covered each other, got lost or were there twice, and everything came back to its place. In 38 sample PDFs a paragraph got 300 words longer: the page in the editor and in the saved file were the same, and no words were missing in Chrome's PDF viewer. In four files with a warning, Poppler leaves out words that hang off the page, as before. Search, highlights, turning, moving and deleting pages, and choosing several things were tried on text that had moved. In a file with bookmarks, links, a form field and page labels, all of them were kept.
 - **Long files:** typing takes about 9 ms for a letter in most files. In a book of 424 pages in which every page has to move, it's about 90 ms, and saving takes 15 seconds instead of 7.
 - **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
-- **Not on the live site yet.**
+- **On the live site since 29 December 2026.** All tests of the browser tools passed there (482 passed, 4 skipped on purpose), and a Bangla letter was made longer than its page on a computer size and a phone size.
+- **Fixed after that, not on the live site yet: rows that jumped.** When a word needs a font that the browser still has to fetch, rows could break at other places once it arrived. What's below only followed after the next click, so it jumped by a row. Now it follows at once, and saving waits for the fonts. The saved file was right before as well. A new test lets the fonts arrive late; it fails on the version without this change. After it, the version for the live site: 484 passed, 4 skipped on purpose. The version with our server: 452 passed, 48 skipped.
 - **Known limits:** see "Known limitations" below.
 
 ## Before that: the page makes room when a paragraph grows

@@ -14,7 +14,7 @@ import { keepsEveryPage } from "@/lib/pages";
 import { editPdf } from "@/lib/pdf/edit";
 import type { Editing } from "@/lib/pdf/editing";
 import { itemsOf, layersOf, spread } from "@/lib/spread";
-import { layOut, registerFonts } from "@/lib/type";
+import { layOut, loadFonts, registerFonts } from "@/lib/type";
 import { isBusyOrDone, JobView, Panel, useJob } from "../job";
 import { LEFTOVERS, LossNotice } from "../loss-notice";
 import type { OnePdf } from "../single-pdf";
@@ -139,7 +139,14 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   }, [tool, reader, info.pages]);
 
   const [fonts, setFonts] = useState(0);
-  useEffect(() => registerFonts(() => setFonts((now) => now + 1)), []);
+  useEffect(
+    () =>
+      registerFonts(() => {
+        setFonts((now) => now + 1);
+        setState((now) => learn(now, new Map())); // rows can break elsewhere now
+      }),
+    [setState],
+  );
 
   const warning =
     waits === undefined && shown.spreads.on.get(selected?.sheet ?? 0)?.pushes.some(({ item, short }) => item?.id === selected?.id && short) ? "This page has no more room, so the text below can't move further down. Some words may cover others."
@@ -241,6 +248,8 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     let now = settle(state);
     setState(settle);
     void runner.run(async (options) => {
+      await Promise.all(now.present.items.map((item) => item.kind === "text" && loadFonts(item)));
+      now = learn(now, new Map());
       for (let page; (page = spread(now.present, now.bodies).waits) !== undefined; ) now = learn(now, await readOn(reader, now.bodies, page));
       const { blob, pages, leftovers } = await editPdf(file, { ...now.present, bodies: now.bodies }, annotating, options);
       return { outputs: [{ name: `${baseName(file.name)}-${signing ? "signed" : annotating ? "annotated" : "edited"}.pdf`, blob, detail: plural(pages, "page") }], note: signing ? SIGNED : leftovers ? LEFTOVERS : undefined };

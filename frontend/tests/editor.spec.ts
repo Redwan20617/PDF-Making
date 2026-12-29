@@ -295,6 +295,29 @@ test("text goes on to the next page when a paragraph gets longer, and comes back
   await expect.poll(() => difference(page, seen, 2)).toBeLessThan(0.002);
 });
 
+test("what's below settles by itself when a font arrives late", async ({ page }) => {
+  let arrive = () => {};
+  const waits = new Promise<void>((resolve) => (arrive = resolve));
+  await page.route(/\/fonts\/.*\.ttf/, async (route) => {
+    await waits;
+    await route.continue();
+  });
+  await open(page, await story(2, 8));
+  await pick(page, "Edit PDF");
+  await part(page, "1.2").click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.insertText(" এবং আরও কিছু নতুন কথা".repeat(16)); // the PDF's own font has no Bangla
+  const top = async () => Math.round((await part(page, "1.4").boundingBox())!.y - (await page.locator("[data-sheet]").first().boundingBox())!.y);
+  const before = await top();
+  arrive();
+  await expect.poll(top).not.toBe(before);
+  const settled = await top();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  expect(await top()).toBe(settled);
+});
+
 test("a paragraph that's longer than its page goes on to a new one", async ({ page }) => {
   await open(page, await story(2, 8));
   await pick(page, "Edit PDF");

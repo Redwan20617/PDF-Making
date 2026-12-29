@@ -125,7 +125,8 @@ Lines that belong together open as one paragraph. While it's typed in, `lib/type
 - `layersOf` tells which parts of which pages a page shows, and `itemsOf` which items. The screen, the small pictures, the search and the saved file all use these two.
 - `changeContents` writes what goes on to another page into that page, with its own list of fonts and pictures. Pages are done from the last to the first, because a page is still needed whole when the next one takes something from it.
 - Pages are read only when text gets there (`waits`), and more at a time the further it goes (`readOn`).
-- Things that were added remember how far they went along (`went`). When someone puts one where no text goes, it stays there (`later`).
+- Paragraphs that were opened, and things that were added, remember how far they went along (`went`). When someone puts something where no text goes, it stays there (`later`).
+- Rows can break at other places when a font arrives. Then `learn` puts everything in its new place, also in the steps for undo. Because each item knows how far it went, this doesn't depend on how the page looked before.
 
 ### How pictures that are in the PDF are changed
 

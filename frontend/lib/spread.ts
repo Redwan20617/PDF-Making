@@ -86,8 +86,9 @@ export function spread({ items, sheets, removed, pictures }: Pages, bodies: Bodi
       // One that was moved away doesn't push anything, until it's back.
       const { line, x, y } = item;
       const home = fromLine(line, item);
-      const away = Math.max(Math.abs(x - home.x), Math.abs(y - home.y - downBy(was.on.get(item.sheet)?.pushes ?? [], "shows", line.shows[0]))) > line.look.size;
-      if (away !== !!item.away) placed.set(item.id, (now = away ? { ...item, away, over: undefined } : { ...item, away: undefined, went: undefined, later: undefined }));
+      const down = item.away ? downBy(was.on.get(item.sheet)?.pushes ?? [], "shows", line.shows[0]) : (item.went?.[0] ?? 0);
+      const away = Math.max(Math.abs(x - home.x), Math.abs(y - home.y - down)) > line.look.size;
+      if (away !== !!item.away) placed.set(item.id, (now = away ? { ...item, away, over: undefined, went: undefined } : { ...item, away: undefined, went: [down], later: undefined }));
     }
     if (now.away) stays(now);
     else growing.set(item.sheet, [...(growing.get(item.sheet) ?? []), now]);
@@ -130,10 +131,10 @@ export function spread({ items, sheets, removed, pictures }: Pages, bodies: Bodi
     const now: Spread = { pushes: [], downs: [], ks: [], far: 0, own: 0 };
     on.set(id, now);
     if (lines.length && page !== null && !bodies.has(page)) waits ??= page;
-    const before = was?.on.get(id)?.pushes ?? (was && []);
     const put = (item: Growing, over?: Over): Growing => {
-      const down = before ? downBy(now.pushes, "shows", item.line.shows[0]) - downBy(before, "shows", item.line.shows[0]) : 0;
-      const next = Math.abs(down) < 0.01 && same(item.over, over) ? item : { ...item, y: item.y + down, over };
+      const down = downBy(now.pushes, "shows", item.line.shows[0]);
+      const more = down - (item.went?.[0] ?? 0);
+      const next = Math.abs(more) < 0.01 && same(item.over, over) ? item : { ...item, y: item.y + more, went: down ? [down] : undefined, over };
       if (next !== item || placed.has(item.id)) placed.set(item.id, next);
       return next;
     };

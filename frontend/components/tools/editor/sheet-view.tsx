@@ -184,7 +184,10 @@ function PlainSheetView({ sheet, place, items, layers = plain(sheet), reader, zo
     context.drawImage(page, 0, 0, width, height);
     return canvas.toDataURL("image/webp");
   }
-  const openLine = ({ line, sheet, text, changes: { pushes = [] } }: (typeof lines)[number]) => ({ item: { ...moved(fromLine(line, { ...base(), sheet, turn: 0 }), 0, downBy(pushes, "shows", line.shows[0])), flow: text.below(line) }, shows: line.shows.map((show): [number, number] => [show, text.gaps[show]]) });
+  const openLine = ({ line, sheet, text, changes: { pushes = [] } }: (typeof lines)[number]) => {
+    const down = downBy(pushes, "shows", line.shows[0]);
+    return { item: { ...moved(fromLine(line, { ...base(), sheet, turn: 0 }), 0, down), went: down ? [down] : undefined, flow: text.below(line) }, shows: line.shows.map((show): [number, number] => [show, text.gaps[show]]) };
+  };
   const openPicture = (item: ImageItem) => ({ item: { ...item, id: on.nextId() }, shows: [] });
   const targetOf = (target: EventTarget): { item?: Item; handle?: Handle; shows?: [number, number][] } => {
     const find = (name: string) => (target as Element).closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
