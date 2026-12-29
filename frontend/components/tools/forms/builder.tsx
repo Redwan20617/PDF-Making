@@ -156,7 +156,7 @@ function Build({ pdf, finding, onStartOver, reader }: Props & { reader: Editing 
       const [w, h] = reader.sizes[page];
       const scale = Math.min(2, Math.sqrt(6_000_000 / (w * h)));
       try {
-        const canvas = await reader.draw(page, {}, 0, w * scale);
+        const canvas = await reader.draw({ id: page, page, turn: 0 }, w * scale);
         const picture = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
         for (const { type, cells, multiline, name, choice, ...box } of findBlanks(picture, canvas.width / w, await wordsOf(page))) {
           const plain = newField(type);

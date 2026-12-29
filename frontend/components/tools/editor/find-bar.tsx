@@ -1,12 +1,13 @@
 "use client";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { boundsOf, turned, type Box, type Draft, type Item, type Sheet } from "@/lib/editor";
+import type { Bodies } from "@/lib/body";
+import { seenBox, type Box, type Draft, type Sheet } from "@/lib/editor";
 import { find } from "@/lib/find";
-import { cellsNow, pushesOn } from "@/lib/flow";
 import type { Editing } from "@/lib/pdf/editing";
 import { namePages } from "@/lib/pages";
 import { boxesOf, type Cell } from "@/lib/pdf/read-page";
+import { cellsNow, itemsOf, layersOf, spread } from "@/lib/spread";
 import type { StageState } from "./stage";
 import { IconButton } from "./tool-bar";
 
@@ -45,10 +46,11 @@ export function useFind(show: StageState["show"]) {
   return { finding, setFinding, hitsOn, bar: { found, at: hit, onFound, onMove: (to: number) => showHit(found, (to + found.length) % found.length), onClose } };
 }
 
-type Props = { reader: Editing; sheets: Sheet[]; items: Item[]; removed: Draft["removed"]; found: Found[]; at: number; onFound: (found: Found[]) => void; onMove: (to: number) => void; onClose: () => void; /** What can be done with the results. */ children?: ReactNode };
+type Props = Pick<Draft, "sheets" | "items" | "removed" | "pictures"> & { reader: Editing; /** For text that goes on from one page to the next. */ bodies?: Bodies; found: Found[]; at: number; onFound: (found: Found[]) => void; onMove: (to: number) => void; onClose: () => void; /** What can be done with the results. */ children?: ReactNode };
 
+const NOTHING_KNOWN: Bodies = new Map();
 /** Finds words in the PDF and in text that was added. */
-export function FindBar({ reader, sheets, items, removed, found, at, onFound, onMove, onClose, children }: Props) {
+export function FindBar({ reader, sheets, items, removed, pictures, bodies = NOTHING_KNOWN, found, at, onFound, onMove, onClose, children }: Props) {
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [state, setState] = useState<"idle" | "searching" | "done" | "wordless">("idle");
@@ -67,21 +69,28 @@ export function FindBar({ reader, sheets, items, removed, found, at, onFound, on
       const missed: number[] = [];
       let words = false;
       let shown = performance.now();
-      for (const [index, { id, page, size }] of sheets.entries()) {
-        if (page !== null) {
+      const draft = { sheets, items, removed, pictures };
+      const spreads = spread(draft, bodies);
+      const lists = itemsOf(spreads, items);
+      for (const [index, sheet] of spreads.sheets.entries()) {
+        const { id, turn } = sheet;
+        for (const { sheet: home, page, changes } of layersOf(sheet, spreads, draft)) {
           const text = await reader.read(page).catch(() => undefined);
           if (!current) return;
-          if (!text || text.unclear) missed.push(index);
-          const gone = new Set(removed[page]?.map(([show]) => show));
-          const cells = text ? cellsNow(text.cells.filter(({ piece }) => piece === undefined || !gone.has(text.shows[piece] ?? -1)), text.shows, pushesOn(items.filter(({ sheet }) => sheet === id))) : [];
+          if ((!text || text.unclear) && !missed.includes(index)) missed.push(index);
+          const cells = text ? cellsNow(text.cells, text.shows, changes) : [];
           words ||= cells.length > 0;
-          for (const [first, last] of find(cells, query)) all.push({ ...wordsAt(cells.slice(first, last + 1)), sheet: id, turn: 0 });
+          const lift = sheet.lifts?.[home] ?? 0;
+          for (const [first, last] of find(cells, query)) {
+            const { text, boxes } = wordsAt(cells.slice(first, last + 1));
+            all.push({ text, sheet: id, turn: 0, boxes: boxes.map((box) => ({ ...box, y: box.y - lift })) });
+          }
         }
-        for (const item of items) {
-          if (item.kind !== "text" || item.sheet !== id) continue;
+        for (const item of lists.get(id) ?? []) {
+          if (item.kind !== "text") continue;
           words = true;
           // All of it lights up, because the browser places its letters.
-          if (find([...item.text].map((char) => ({ text: char })), query).length) all.push({ text: item.text, sheet: id, turn: item.turn, boxes: [boundsOf(item, turned(size, item.turn)[0])] });
+          if (find([...item.text].map((char) => ({ text: char })), query).length) all.push({ text: item.text, sheet: id, turn, boxes: [seenBox(item, sheet)] });
         }
         if (all.length && performance.now() - shown > 300) {
           onFound([...all]); // a long file takes seconds, so results show as they come
@@ -96,7 +105,7 @@ export function FindBar({ reader, sheets, items, removed, found, at, onFound, on
       current = false;
       clearTimeout(timer);
     };
-  }, [reader, sheets, items, removed, query, onFound]);
+  }, [reader, sheets, items, removed, pictures, bodies, query, onFound]);
 
   const status = state === "searching" ? (found.length ? `${at + 1} of ${found.length}…` : "Searching") : state === "wordless" ? "No text to search" : state === "done" ? (found.length ? `${at + 1} of ${found.length}` : "Not found") : "";
   return (

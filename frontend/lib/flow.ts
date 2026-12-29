@@ -1,5 +1,5 @@
-import { around, fromLine, movedOn, seenBox, type Box, type Item, type Line, type Sheet, type TextItem } from "./editor";
-import type { Cell, PageText } from "./pdf/read-page";
+import { around, fromLine, type Box, type Line } from "./editor";
+import type { PageText } from "./pdf/read-page";
 import { layOut } from "./type";
 
 /** Something a page draws that isn't text, in the order of its commands. A clip only cuts off what's drawn after it. */
@@ -25,16 +25,16 @@ export type Flow = {
 };
 export type Push = { by: number; flow: Flow };
 
-const MOST = 4000; // parts of a page. More are a map or a drawing
-const FOOT = 0.9; // of the page's height. Footers start below it, and page numbers a bit higher
-const NUMBER = /^\W*(\p{L}+\s*)?\p{N}+(\s*(\/|\p{L}+)\s*\p{N}+)?\W*$/u;
+export const MOST = 4000; // parts of a page. More are a map or a drawing
+export const FOOT = 0.9; // of the page's height. Footers start below it, and page numbers a bit higher
+export const NUMBER = /^\W*(\p{L}+\s*)?\p{N}+(\s*(\/|\p{L}+)\s*\p{N}+)?\W*$/u;
 const bottomOf = ({ y, h }: Box) => y + h;
 const rightOf = ({ x, w }: Box) => x + w;
-const lastOf = ({ y, rows }: Line) => rows.reduce((sum, { step }) => sum + step, y);
-const starts = ({ cut, left, right, across, until }: Omit<Flow, "high" | "edge" | "shows" | "parts" | "pictures" | "tall" | "room">, { x, y, w }: Box) => y >= cut && y < until && ((x + w / 2 > left && x + w / 2 < right) || y >= across);
+export const lastOf = ({ y, rows }: Line) => rows.reduce((sum, { step }) => sum + step, y);
+export const starts = ({ cut, left, right, across, until }: Omit<Flow, "high" | "edge" | "shows" | "parts" | "pictures" | "tall" | "room">, { x, y, w }: Box) => y >= cut && y < until && ((x + w / 2 > left && x + w / 2 < right) || y >= across);
 
 /** Joins what touches: the lines of a table, or the strokes of a drawing. */
-function clusters<T extends { box: Box }>(parts: T[]) {
+export function clusters<T extends { box: Box }>(parts: T[]) {
   const sorted = parts.toSorted((a, b) => a.box.x - b.box.x);
   const lead = sorted.map((_, i) => i);
   const root = (i: number): number => (lead[i] === i ? i : (lead[i] = root(lead[i])));
@@ -46,6 +46,16 @@ function clusters<T extends { box: Box }>(parts: T[]) {
   return [...lists.values()].map((members) => ({ members, box: around(members.map(({ box }) => box)) }));
 }
 
+/** Where each command that writes text does so. One that has no letters of its own shares its words with the one before. */
+export function showBoxes({ cells, shows, gaps }: Pick<PageText, "cells" | "shows" | "gaps">) {
+  const boxes: (Box | undefined)[] = [];
+  for (const { box, piece } of cells) if (piece !== undefined && shows[piece] !== undefined) boxes[shows[piece]] = around([boxes[shows[piece]] ?? box, box]);
+  let last: Box | undefined;
+  return gaps.map((_, show) => (last = boxes[show] ?? last));
+}
+/** Whether it's the background of a page. */
+export const isLarge = ({ w, h }: Box, [width, height]: [number, number]) => h > height * 0.85 || w * h > width * height * 0.7;
+
 /** Finds what's under a paragraph. `clips` says which clip cuts off each command that writes text. */
 export function under(line: Line, { lines, cells, shows, gaps }: PageText, { parts, clips }: { parts: Part[]; clips: (number | undefined)[] }, [width, height]: [number, number]): Flow | undefined {
   if (parts.length > MOST) return;
@@ -53,13 +63,12 @@ export function under(line: Line, { lines, cells, shows, gaps }: PageText, { par
   const [left, right, end] = [line.x, line.x + line.width, lastOf(line)];
 
   // Every text, as a whole. What can't be changed counts too, one command at a time.
-  const boxes: (Box | undefined)[] = [];
-  for (const { box, piece } of cells) if (piece !== undefined && shows[piece] !== undefined) boxes[shows[piece]] = around([boxes[shows[piece]] ?? box, box]);
+  const boxes = showBoxes({ cells, shows, gaps });
   const known = new Set(lines.flatMap((one) => one.shows));
   const texts = [
     ...lines.filter((one) => one !== line).map((one) => ({ shows: one.shows, rows: one.rows.length, blank: !one.text.trim(), foot: NUMBER.test(one.text) ? FOOT - 0.1 : one.rows.length > 3 ? 1 : FOOT, box: { x: one.x, y: one.y - one.look.size * 0.75, w: one.width, h: lastOf(one) - one.y + one.look.size } })),
     ...gaps.flatMap((_, show) => {
-      const box = boxes[show] ?? boxes.findLast((one, i) => i < show && one); // it shares its words with the one before
+      const box = boxes[show];
       return known.has(show) || !box ? [] : [{ shows: [show], rows: 1, blank: false, foot: FOOT, box }];
     }),
   ];
@@ -67,7 +76,7 @@ export function under(line: Line, { lines, cells, shows, gaps }: PageText, { par
   // Beside running text in another column, only this column moves.
   const inside = ({ x, y, w, h }: Box, box: Box) => box.x >= x - size && rightOf(box) <= x + w + size && box.y >= y - size && bottomOf(box) <= y + h + size;
   const own: Box = { x: left, y: line.y - size * 0.75, w: line.width, h: end - line.y + size };
-  const large = (box: Box) => box.h > height * 0.85 || box.w * box.h > width * height * 0.7; // the background of the page
+  const large = (box: Box) => isLarge(box, [width, height]);
   const drawn = parts.flatMap(({ kind, box, straight }, n) => (kind === "clip" || large(box) ? [] : [{ n, box, kind, straight }]));
   const frames = drawn.filter(({ kind, box }) => kind === "path" && box.w > 3 && box.h > 3 && inside(box, own) && box.y < line.y - size * 0.4 && bottomOf(box) > end);
   const groups = clusters(drawn.filter((one) => !frames.includes(one)));
@@ -130,45 +139,3 @@ export function under(line: Line, { lines, cells, shows, gaps }: PageText, { par
 export const downBy = (pushes: Push[], kind: "shows" | "parts" | "pictures", n: number) => pushes.reduce((sum, { by, flow }) => sum + (flow[kind].has(n) ? by : 0), 0);
 /** How far these move something else that lies on the page, such as a link. */
 export const downAt = (pushes: Push[], box: Box) => pushes.reduce((sum, { by, flow }) => sum + (starts(flow, box) ? by : 0), 0);
-/** The letters of a page where they are now. */
-export const cellsNow = <T extends Pick<Cell, "box" | "piece">>(cells: T[], shows: PageText["shows"], pushes: Push[]) =>
-  pushes.length ? cells.map((cell) => ({ ...cell, box: { ...cell.box, y: cell.box.y + (cell.piece === undefined ? 0 : downBy(pushes, "shows", shows[cell.piece] ?? -1)) } })) : cells;
-
-/** `short` is when there's less room below than it needs. */
-type Pushing = Push & { item: TextItem; short: boolean };
-/** The paragraphs of a page that got longer, from the top. One that was moved away doesn't push anything. */
-export function pushesOn(items: Item[]): Pushing[] {
-  const pushes: Pushing[] = [];
-  for (const item of items.filter((one): one is TextItem & { line: Line; flow: Flow } => one.kind === "text" && !!one.line && !!one.flow).sort((a, b) => a.line.y - b.line.y)) {
-    const { line, flow } = item;
-    const { x, y } = fromLine(line, item);
-    if (Math.abs(item.x - x) > line.look.size || Math.abs(item.y - y - downBy(pushes, "shows", line.shows[0])) > line.look.size) continue;
-    const more = layOut(item, flow.edge).h - flow.high;
-    const room = Math.max(0, flow.room - downBy(pushes, "shows", line.shows[0]));
-    if (more > 0.1) pushes.push({ by: Math.min(more, room), flow, item, short: more > room });
-  }
-  return pushes;
-}
-
-/** Moves what was added or changed on a page along with the rest, when a paragraph above it gets longer or shorter. */
-export function flowing(before: Item[], after: Item[], sheets: Sheet[]): Item[] {
-  if (![...before, ...after].some((item) => item.kind === "text" && item.flow)) return after;
-  const was = new Map(before.map((item) => [item.id, item]));
-  const still = new Set(after.filter((item) => was.get(item.id) === item).map(({ id }) => id)); // what was changed itself is where someone put it
-  let items = after;
-  for (const sheet of sheets) {
-    const seen = { ...sheet, turn: 0 }; // as the PDF has it
-    const on = (list: Item[]) => list.filter((item) => item.sheet === sheet.id);
-    const old = pushesOn(on(before));
-    const steps = [...old.map(({ item, by }) => ({ item, by: -by })), ...pushesOn(on(after))];
-    for (const id of new Set(steps.map(({ item }) => item.id))) {
-      const step = steps.reduce((sum, { item, by }) => sum + (item.id === id ? by : 0), 0);
-      if (Math.abs(step) < 0.01) continue;
-      const { item, flow, by } = old.find((one) => one.item.id === id) ?? { ...pushesOn(on(after)).find((one) => one.item.id === id)!, by: 0 };
-      const down = item.y - fromLine(item.line!, item).y + by; // of what's below it, until now
-      const zone = { ...flow, cut: flow.cut + down - item.line!.look.size * 0.1, across: flow.across + down, until: flow.until + down };
-      items = items.map((one) => (one.id !== id && still.has(one.id) && one.sheet === sheet.id && starts(zone, seenBox(one, seen)) ? movedOn(one, seen, 0, step) : one));
-    }
-  }
-  return items;
-}

@@ -1,6 +1,6 @@
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, rgb, StandardFonts } from "@cantoo/pdf-lib";
 import type { Page } from "@playwright/test";
-import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, settle, sheet, test, wholePage, withOrientation } from "./fixtures";
+import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, settle, sheet, show, test, wholePage, withOrientation } from "./fixtures";
 
 const LINES = ["The quick brown fox jumps over", "Second line stays where it is", "Third line goes away"];
 
@@ -52,9 +52,9 @@ async function copied(bytes: Uint8Array) {
   return items.map((item) => ("str" in item ? item.str : "")).join("");
 }
 
-/** How much of the first page looks different, comparing what's on the screen now with an earlier picture. */
-async function difference(page: Page, before: Buffer) {
-  const now = await sheet(page).screenshot();
+/** How much of a page looks different, comparing what's on the screen now with an earlier picture. */
+async function difference(page: Page, before: Buffer, place = 1) {
+  const now = await sheet(page, place).screenshot();
   return page.evaluate(async (pictures) => {
     const [a, b] = await Promise.all(
       pictures.map(async (data) => {
@@ -234,16 +234,125 @@ test("what moves down on a turned and cropped page is saved as it's shown", asyn
   await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
 });
 
-test("says when a page has no room left for a longer paragraph", async ({ page }) => {
-  await open(page, await letter());
+/** Paragraphs of two rows between a header and a page number. Every page is full, apart from the last one. */
+async function story(pages: number, last = 3) {
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  for (let n = 1; n <= pages; n++) {
+    const page = doc.addPage([400, 500]);
+    const write = (text: string, y: number) => page.drawText(text, { x: 60, y, size: 14, font });
+    write("The story of the north", 470);
+    for (let part = 1; part <= (n === pages ? last : 8); part++) [`Part ${n}.${part} tells how farmer ${"ABCDEFGHIJKLMNOPQRSTUVWX"[n * 8 + part - 9]} went on with the`, `work that ${"abcdefghijklmnopqrstuvwx"[n * 8 + part - 9]} began.`].forEach((row, i) => write(row, 474 - part * 44 - i * 16));
+    write(`Page ${n}`, 40);
+  }
+  return { name: "story.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
+}
+const part = (page: Page, name: string, on = 1) => sheet(page, on).getByRole("button", { name: `Change: Part ${name}` });
+const textsOf = async (bytes: Uint8Array) => (await pageTexts(bytes)).map((texts) => texts.join(" ").replace(/\s+/g, " "));
+
+test("text goes on to the next page when a paragraph gets longer, and comes back", async ({ page }) => {
+  await open(page, await story(3));
   await pick(page, "Edit PDF");
-  await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
+  await part(page, "1.2").click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.insertText("\nMore came every year.".repeat(4)); // four rows of 16 points: two paragraphs have no room any more
+  await show(page, 2);
+  await expect(part(page, "1.7", 2)).toBeVisible();
+  await expect(part(page, "2.6", 2)).toHaveCount(1);
+  await show(page, 3);
+  await expect(part(page, "2.7", 3)).toBeVisible();
+  await expect(page.locator("[data-sheet]")).toHaveCount(3);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await show(page, 2);
+  await expect(part(page, "2.7", 2)).toHaveCount(1);
+  await expect(part(page, "1.7", 2)).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+
+  // What went on to the next page can be changed there, and pushes that page down itself.
+  await part(page, "1.8", 2).click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.insertText(" So did their children, and all who came after them.");
+  await expect(part(page, "2.5", 2)).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await pick(page, "Select");
+  await wholePage(page, 2);
+  await page.waitForTimeout(400); // the page is drawn again after it was changed
+  const seen = await sheet(page, 2).screenshot();
+
+  const { bytes, file, doc } = await save(page);
+  const [first, second, third] = await textsOf(bytes);
+  expect(doc.getPageCount()).toBe(3);
+  expect(first).toMatch(/^The story of the north Part 1\.1.*Part 1\.6.*Page 1.*More came/);
+  expect(first).not.toMatch(/1\.7|1\.8|children/);
+  // The first row of 2.6 still has room, and the second goes on to the next page.
+  const found = (text: string) => text.match(/Part \d\.\d|The story|Page \d|all who|that n began/g)!.sort();
+  expect(found(second)).toEqual(["Page 2", "Part 1.7", "Part 1.8", "Part 2.1", "Part 2.2", "Part 2.3", "Part 2.4", "Part 2.5", "Part 2.6", "The story", "all who"]);
+  expect(found(third)).toEqual(["Page 3", "Part 2.7", "Part 2.8", "Part 3.1", "Part 3.2", "Part 3.3", "The story", "that n began"]);
+  await open(page, file);
+  await wholePage(page, 2);
+  await expect.poll(() => difference(page, seen, 2)).toBeLessThan(0.002);
+});
+
+test("a paragraph that's longer than its page goes on to a new one", async ({ page }) => {
+  await open(page, await story(2, 8));
+  await pick(page, "Edit PDF");
+  await show(page, 2);
+  await part(page, "2.7", 2).click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.insertText("\nOne more year.".repeat(5));
+  const sheets = page.locator("[data-sheet]");
+  await expect(sheets).toHaveCount(3);
+  // The cursor goes where the new page is clicked: into the first row, which is the third of the new ones.
+  await show(page, 3);
+  await wholePage(page, 3);
+  await expect(part(page, "2.8", 3)).toHaveCount(1);
+  const box = (await sheets.nth(2).boundingBox())!;
+  const at = (x: number, y: number) => [box.x + (x / 400) * box.width, box.y + (y / 500) * box.height] as const;
+  await page.mouse.click(...at(89, 66));
+  await page.keyboard.type("long ");
+  const rows = (await field(page).inputValue()).split("\n");
+  expect(rows.indexOf("One long more year.")).toBeGreaterThan(1);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+
+  // The new page has the header, but not the page number, and is part of the saved file.
+  const { bytes, doc } = await save(page);
+  const texts = await textsOf(bytes);
+  expect(doc.getPageCount()).toBe(3);
+  expect(texts[2]).toMatch(/The story of the north/);
+  expect(texts[2]).toMatch(/Part 2\.8/);
+  expect(texts[2]).toMatch(/One long more year/);
+  expect(texts[2]).not.toMatch(/Page/);
+  expect(texts[1]).not.toMatch(/2\.8|long/);
+  expect(texts.join(" ").match(/One (long )?more year/g)).toHaveLength(5);
+
+  // Without the long paragraph, the page isn't needed any more.
+  await act(page, "Keep editing");
+  await pick(page, "Edit PDF");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(sheets).toHaveCount(2);
+});
+
+test("says when text can't go on to the next page", async ({ page }) => {
+  // Two columns side by side.
+  const doc = await PDFDocument.create();
+  const font = await doc.embedFont(StandardFonts.TimesRoman);
+  const one = doc.addPage([400, 500]);
+  for (const x of [30, 220]) for (let row = 0; row < 20; row++) one.drawText(row % 5 ? "went on with the work" : `Part ${x} ${row / 5}`, { x, y: 440 - row * 16 - Math.floor(row / 5) * 14, size: 13, font });
+  await open(page, { name: "columns.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await pick(page, "Edit PDF");
+  await part(page, "30 0").click();
   const full = page.getByText("This page has no more room");
-  await field(page).fill(LINES[0] + "\nand more".repeat(5));
-  await expect(page.getByRole("button", { name: `Change: ${LINES[1]}` })).toBeVisible();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.insertText("\nand more");
+  await expect(part(page, "30 1")).toBeVisible();
   await expect(full).toBeHidden();
-  await field(page).fill(LINES[0] + "\nand more".repeat(30));
+  await page.keyboard.insertText("\nand more".repeat(30));
   await expect(full).toBeVisible();
+  await expect(page.locator("[data-sheet]")).toHaveCount(1);
 });
 
 test("changes a whole paragraph: the words after a change move along", async ({ page }) => {

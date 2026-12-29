@@ -7,13 +7,13 @@ import { Notice } from "@/components/ui/notice";
 import { moveItem } from "@/components/ui/sortable";
 import { toast } from "@/components/ui/toast";
 import { LOCALE } from "@/lib/bangla";
-import { aligned, boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
-import { changeItem, commit, redo, removedIn, selectedIn, settle, undo } from "@/lib/editing-state";
-import { pushesOn } from "@/lib/flow";
+import { aligned, boundsOf, isComment, turned, type Item, type Point, type Sheet } from "@/lib/editor";
+import { changeItem, commit, learn, readOn, redo, removedIn, selectedIn, settle, undo } from "@/lib/editing-state";
 import { baseName, plural } from "@/lib/format";
 import { keepsEveryPage } from "@/lib/pages";
 import { editPdf } from "@/lib/pdf/edit";
 import type { Editing } from "@/lib/pdf/editing";
+import { itemsOf, layersOf, spread } from "@/lib/spread";
 import { layOut, registerFonts } from "@/lib/type";
 import { isBusyOrDone, JobView, Panel, useJob } from "../job";
 import { LEFTOVERS, LossNotice } from "../loss-notice";
@@ -48,13 +48,14 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   const { file, info, close } = pdf;
   const runner = useJob();
   const picker = useRef<HTMLInputElement>(null);
+  const clicked = useRef<Point>(undefined);
   const [tool, setTool] = useState<Tool>("select");
   const [looks, setLooks] = useState(LOOKS);
   const [pagesOpen, setPagesOpen] = useState(false);
   const [commenting, setCommenting] = useState(false);
   const [several, setSeveral] = useState(false);
   const [unchangeable, setUnchangeable] = useState<string>();
-  const { state, setState, selected, chosen, on, nextId, duplicate, remove } = useDraft({
+  const { state, setState, selected: opened, chosen: picked, on, nextId, duplicate, remove } = useDraft({
     first: () => ({ sheets: reader.sizes.map((size, page): Sheet => ({ id: page + 1, page, turn: 0, size })), items: [], removed: {} }),
     busy: isBusyOrDone(runner),
     onPlaced(then) {
@@ -69,23 +70,31 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
     onFind: () => setFinding(true),
   });
 
-  const { present, past, future, pending, typing } = state;
-  const { sheets } = present;
-  const removed = useMemo(() => removedIn({ present, pending }), [present, pending]);
+  const { present, past, future, pending, typing, bodies } = state;
+  /** Everything as it's shown: also what's only opened, and text that goes on over several pages. */
+  const shown = useMemo(() => {
+    // Comments come last, because that's where other readers draw them: over the page.
+    const all = [...present.items, ...(pending ?? []).map(({ item }) => item)];
+    const draft = { ...present, items: [...all.filter((one) => !isComment(one, annotating)), ...all.filter((one) => isComment(one, annotating))], removed: removedIn({ present, pending }) };
+    const spreads = spread(draft, bodies);
+    return { draft, spreads, lists: itemsOf(spreads, draft.items) };
+  }, [present, pending, bodies, annotating]);
+  const { sheets, waits } = shown.spreads;
+  const chosen = picked.map((item) => shown.spreads.placed.get(item.id) ?? item);
+  const selected = opened && chosen[0];
+  const itemsOn = ({ id }: Sheet) => shown.lists.get(id) ?? [];
+  const layersOn = (sheet: Sheet) => layersOf(sheet, shown.spreads, shown.draft);
   const changed = past.length > 0;
+
+  useEffect(() => {
+    if (waits === undefined) return;
+    let active = true;
+    void readOn(reader, bodies, waits).then((read) => active && setState((now) => learn(now, read)));
+    return () => void (active = false);
+  }, [waits, bodies, reader, setState]);
   const stage = useStage({ sheets, runner, changed, onClose: close });
   const { at, sheet, scroller, zoom, working, goTo, setCurrent, show, comeCloser } = stage;
   const { finding, setFinding, hitsOn, bar: search } = useFind(show);
-
-  // Comments come last, because that's where other readers draw them: over the page.
-  const itemsOn = useMemo(() => {
-    const all = [...present.items, ...(pending ?? []).map(({ item }) => item)];
-    const lists = new Map<number, Item[]>();
-    for (const item of [...all.filter((one) => !isComment(one, annotating)), ...all.filter((one) => isComment(one, annotating))]) lists.set(item.sheet, [...(lists.get(item.sheet) ?? []), item]);
-    return ({ id }: Sheet) => lists.get(id) ?? [];
-  }, [present.items, pending, annotating]);
-  const removedOn = ({ page }: Sheet) => (page === null ? undefined : removed[page]);
-  const picturesOn = ({ page }: Sheet) => (page === null ? undefined : present.pictures?.[page]);
 
   const choose = (next: Tool) => {
     setState(settle);
@@ -95,16 +104,18 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
 
   // ---- Pages ----
 
+  /** Pages that were added for text that didn't fit aren't part of the document. They follow from it. */
+  const lasting = (all: Sheet[]) => all.flatMap(({ id }) => present.sheets.find((one) => one.id === id) ?? []);
   const changeSheets = (next: Sheet[], open = sheet.id) => {
     setState((now) => {
       const settled = settle(now);
       const there = new Set(next.map(({ id }) => id));
-      return commit(settled, { sheets: next, items: settled.present.items.filter((item) => there.has(item.sheet)) });
+      return commit(settled, { sheets: next, items: settled.present.items.filter((item) => there.has(Math.floor(item.sheet))) });
     });
     setCurrent(open);
     requestAnimationFrame(() => requestAnimationFrame(() => goTo(open))); // once it's there
   };
-  const complete = keepsEveryPage(sheets, info.pages);
+  const complete = keepsEveryPage(present.sheets, info.pages);
 
   // ---- Changing words of the PDF ----
 
@@ -131,12 +142,13 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   useEffect(() => registerFonts(() => setFonts((now) => now + 1)), []);
 
   const warning =
-    selected?.kind === "text" && pushesOn(present.items.filter((item) => item.sheet === selected.sheet)).some(({ item, short }) => item === selected && short) ? "This page has no more room, so the text below can't move further down. Some words may cover others."
+    waits === undefined && shown.spreads.on.get(selected?.sheet ?? 0)?.pushes.some(({ item, short }) => item?.id === selected?.id && short) ? "This page has no more room, so the text below can't move further down. Some words may cover others."
     : selected?.kind === "text" && selected.line && selected.text && layOut(selected, Infinity).replaced ? "The PDF's own font doesn't have all these letters, so those words use a similar one."
     : selected?.kind === "shape" && selected.fill && !annotating ? "A shape covers what's under it, but doesn't remove it from the file."
     : selected ? undefined : unchangeable;
 
   const typed = typing && selected?.kind === "text" ? selected : undefined;
+  const writer = typed && sheets.find((one) => itemsOn(one).some(({ id }) => id === typed.id));
   useEffect(() => {
     if (typed) comeCloser(typed);
   }, [typed?.id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -226,10 +238,11 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   });
 
   const save = () => {
-    const draft = settle(state).present;
+    let now = settle(state);
     setState(settle);
     void runner.run(async (options) => {
-      const { blob, pages, leftovers } = await editPdf(file, draft, annotating, options);
+      for (let page; (page = spread(now.present, now.bodies).waits) !== undefined; ) now = learn(now, await readOn(reader, now.bodies, page));
+      const { blob, pages, leftovers } = await editPdf(file, { ...now.present, bodies: now.bodies }, annotating, options);
       return { outputs: [{ name: `${baseName(file.name)}-${signing ? "signed" : annotating ? "annotated" : "edited"}.pdf`, blob, detail: plural(pages, "page") }], note: signing ? SIGNED : leftovers ? LEFTOVERS : undefined };
     });
   };
@@ -317,16 +330,15 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
             current={sheet.id}
             reader={reader}
             itemsOn={itemsOn}
-            removedOn={removedOn}
-            picturesOn={picturesOn}
+            layersOn={layersOn}
             onGo={goTo}
-            onMove={(from, to) => changeSheets(moveItem(sheets, from, to), sheets[from].id)}
-            onTurn={() => changeSheets(sheets.map((one) => (one === sheet ? { ...one, turn: (one.turn + 90) % 360 } : one)))}
+            onMove={(from, to) => changeSheets(lasting(moveItem(sheets, from, to)), sheets[from].id)}
+            onTurn={() => changeSheets(present.sheets.map((one) => (one.id === sheet.id ? { ...one, turn: (one.turn + 90) % 360 } : one)))}
             onAdd={() => {
               const id = nextId.current++;
-              changeSheets(sheets.toSpliced(at + 1, 0, { id, page: null, turn: 0, size: turned(sheet.size, sheet.turn) }), id);
+              changeSheets(present.sheets.toSpliced(present.sheets.findIndex(({ id }) => id === (sheet.added ?? sheet.id)) + 1, 0, { id, page: null, turn: 0, size: turned(sheet.size, sheet.turn) }), id);
             }}
-            onDelete={() => changeSheets(sheets.filter((one) => one !== sheet), (sheets[at + 1] ?? sheets[at - 1]).id)}
+            onDelete={() => changeSheets(present.sheets.filter(({ id }) => id !== sheet.id), (sheets.slice(at + 1).find(({ added }) => added !== sheet.id) ?? sheets[at - 1]).id)}
             fixed={signing}
           >
             {!complete && (info.hasBookmarks || info.hasForm || info.hasFiles) && (
@@ -349,7 +361,7 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
               </div>
             )}
           </div>
-          {finding && <FindBar reader={reader} sheets={sheets} items={present.items} removed={present.removed} {...search} />}
+          {finding && <FindBar reader={reader} sheets={present.sheets} items={present.items} removed={present.removed} pictures={present.pictures} bodies={bodies} {...search} />}
         </>
       }
     >
@@ -360,16 +372,17 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
           sheet={one}
           place={index + 1}
           items={itemsOn(one)}
-          removed={removedOn(one)}
-          pictures={picturesOn(one)}
+          layers={layersOn(one)}
           reader={reader}
           zoom={zoom}
           tool={tool}
           looks={looks}
-          selected={selected?.sheet === one.id ? selected : undefined}
-          group={chosen.length > 1 && chosen[0].sheet === one.id ? chosen : undefined}
+          selected={itemsOn(one).find(({ id }) => id === selected?.id)}
+          group={chosen.length > 1 && itemsOn(one).some(({ id }) => chosen.some((item) => item.id === id)) ? chosen : undefined}
           several={several}
-          typing={typing && selected?.sheet === one.id}
+          typing={typing && itemsOn(one).some(({ id }) => id === selected?.id)}
+          writes={typed && one === writer}
+          opened={clicked}
           hits={hitsOn(one)}
           fonts={fonts}
           on={on}

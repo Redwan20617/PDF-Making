@@ -105,7 +105,7 @@ export function useDraft(options: Options) {
         on.open(selected);
       } else if (ARROWS[event.key] && movable.length && !target.closest("button")) {
         event.preventDefault();
-        const place = state.present.sheets.find(({ id }) => id === chosen[0].sheet)!;
+        const place = state.present.sheets.find(({ id }) => id === Math.floor(chosen[0].sheet))!; // a page that was added is turned like the one before it
         const [dx, dy] = ARROWS[event.key].map((step) => step * (event.shiftKey ? 10 : 1));
         on.change(movable.map((item) => movedOn(item, place, dx, dy)), `move ${movable.map(({ id }) => id)}`);
       }

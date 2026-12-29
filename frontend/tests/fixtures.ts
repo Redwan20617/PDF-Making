@@ -159,11 +159,15 @@ export async function on(page: Page, points: [number, number][], place = 1) {
   await page.mouse.up();
 }
 
+/** Pages are only drawn when they're on the screen, or nearly. */
+export const show = (page: Page, place: number) => page.locator("[data-sheet]").nth(place - 1).evaluate((element) => element.scrollIntoView({ block: "center" }));
 /** Shows all of the page, at a size that depends only on its shape. */
-export async function wholePage(page: Page) {
+export async function wholePage(page: Page, place = 1) {
+  if (place > 1) await show(page, place);
   await page.getByRole("button", { name: /Fit to width$/ }).click();
   const seen = (await page.locator("[data-scroller]").boundingBox())!;
-  for (let i = 0; i < 6 && (await sheet(page).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
+  for (let i = 0; i < 6 && (await sheet(page, place).boundingBox())!.height > seen.height - 90; i++) await act(page, "Zoom out");
+  if (place > 1) await show(page, place);
 }
 
 /** A photo of printed lines, and of a table under them, as a JPG. */

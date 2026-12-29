@@ -1,12 +1,14 @@
 import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { changeItem, chosenIn, commit, gather, redo, removedIn, removeSelected, settle, start, undo, type State } from "@/lib/editing-state";
-import { aligned, fromLine, type ImageItem, type Letter, type Line, type Look, type ShapeItem, type TextItem } from "@/lib/editor";
+import { aligned, fromLine, type ImageItem, type Item, type Letter, type Line, type Look, type ShapeItem, type TextItem } from "@/lib/editor";
+import { bodyOf, type Bands } from "@/lib/body";
 import { find } from "@/lib/find";
-import { flowing, pushesOn, under, type Flow } from "@/lib/flow";
+import { under, type Flow } from "@/lib/flow";
 import { makesSense, spoken } from "@/lib/pdf/bangla";
 import { findShows, readContents, withoutShows, writeContents } from "@/lib/pdf/content";
 import { changeContents, partsOf, picturesOf } from "@/lib/pdf/page-pictures";
 import { paragraphsOf } from "@/lib/pdf/paragraphs";
+import { flowing, itemsOf, layersOf, placing, spread } from "@/lib/spread";
 import { cursorAt, layOut, nearestTo, retyped } from "@/lib/type";
 import { expect, test } from "./fixtures";
 
@@ -227,23 +229,159 @@ test("finds what's under a paragraph, and how far it moves when the paragraph ge
   expect([...framed.tall]).toEqual([0, 1]);
 
   const open: TextItem = { ...fromLine(paragraph, { id: 1, sheet: 1, turn: 0 }), flow };
-  expect(pushesOn([open])).toEqual([]);
+  const sheets = [{ id: 1, page: 0, turn: 0, size: [600, 800] }] as State["present"]["sheets"];
+  const draft = (...items: Item[]) => ({ items, sheets, removed: {} });
+  const pushesOn = (...items: Item[]) => spread(draft(...items), new Map()).on.get(1)!.pushes;
+  const moving = (old: Item[], now: Item[]) => flowing(draft(...old), draft(...now), new Map());
+  expect(pushesOn(open)).toEqual([]);
   const longer = retyped(open, `${open.text}\na\nb`);
-  const [push] = pushesOn([longer]);
+  const [push] = pushesOn(longer);
   expect([push.by, push.short]).toEqual([expect.closeTo(24), false]);
-  expect(pushesOn([{ ...longer, x: 90 }])).toEqual([]); // moved away
-  const [most] = pushesOn([retyped(open, open.text + "\na".repeat(60))]);
+  const [most] = pushesOn(retyped(open, open.text + "\na".repeat(60)));
   expect([most.by, most.short]).toEqual([expect.closeTo(flow.room), true]);
 
   // What was added goes along, but what someone puts somewhere in the same step stays there.
-  const sheets = [{ id: 1, page: 0, turn: 0, size: [600, 800] }] as State["present"]["sheets"];
   const mark = (id: number, x: number, y: number): ShapeItem => ({ id, sheet: 1, turn: 0, kind: "shape", shape: "rectangle", x, y, w: 10, h: 10, color: "#000000", thick: 1 });
   const [low, high, beside] = [mark(2, 60, 160), mark(3, 60, 60), mark(4, 330, 160)];
-  const ys = (items: ReturnType<typeof flowing>) => (items as ShapeItem[]).map(({ y }) => Math.round(y));
-  const grown = flowing([open, low, high, beside], [longer, low, high, beside], sheets);
+  const ys = (items: Item[]) => (items as ShapeItem[]).map(({ y }) => Math.round(y));
+  const grown = moving([open, low, high, beside], [longer, low, high, beside]);
   expect(ys(grown).slice(1)).toEqual([184, 60, 160]);
-  expect(ys(flowing(grown, [open, ...grown.slice(1)], sheets)).slice(1)).toEqual([160, 60, 160]);
-  expect(ys(flowing([open, low], [longer, { ...low, y: 170 }], sheets)).slice(1)).toEqual([170]);
+  expect(ys(moving(grown, [open, ...grown.slice(1)])).slice(1)).toEqual([160, 60, 160]);
+  expect(ys(moving([open, low], [longer, { ...low, y: 170 }])).slice(1)).toEqual([170]);
+  // A paragraph that's moved away pushes nothing, until it's back.
+  const away = moving(grown, [{ ...grown[0], x: 90 } as TextItem, ...grown.slice(1)]);
+  expect([pushesOn(...away), ys(away).slice(1)]).toEqual([[], [160, 60, 160]]);
+  const back = moving(away, [{ ...away[0], x: 50 } as TextItem, ...away.slice(1)]);
+  expect(ys(back)).toEqual(ys(grown));
+
+  // One that got longer itself, and is pushed by one above it, still pushes what's below.
+  const second: TextItem = { ...fromLine(lines[1], { id: 5, sheet: 1, turn: 0 }), flow: under(lines[1], page, { parts, clips: [] }, [600, 800]) };
+  const both = moving([open, second, low], [open, retyped(second, "below\na"), low]);
+  const under2 = mark(6, 60, both[2].kind === "shape" ? both[2].y + 40 : 0);
+  const more = moving(both, [...both, under2]);
+  const pushed = moving(more, [longer, ...more.slice(1)]);
+  expect(ys(pushed).slice(1).map((y, i) => y - ys([...both, under2])[i + 1])).toEqual([24, 24, 24]);
+});
+
+/** A page of rows that are 10 points high: how far down each is, and what it says. Drawings have a box instead. */
+function rowsAt(rows: [number, string, number?][], drawings: { box: { x: number; y: number; w: number; h: number }; straight?: boolean }[] = []): Bands {
+  return {
+    size: [400, 600], texts: [], back: [], whole: false, row: 2, paragraph: 10, gaps: rows.map(() => 0),
+    rows: rows.map(([y, text, size = 10], n) => ({ y, h: size, shows: [n], parts: [], pictures: [], text, size, left: 50, right: 50 + text.length * 5 })),
+    drawings: drawings.map((one, n) => ({ n, ...one })),
+  };
+}
+const full = "one row that goes on over the whole width, and then on"; // 270 points
+/** Rows from the top to the end of a page, between a header and a page number. */
+const book = (n: number, rows = 24) => rowsAt([[30, "The book"], ...Array.from({ length: rows }, (_, i): [number, string] => [60 + i * 20, `${full} ${"abcdefghijklmnopqrstuvwxyz"[(i * 7 + n) % 26]}`]), [570, `Page ${n}`]]);
+
+test("finds the text of a page without its header, footer, footnotes and watermark", () => {
+  const said = (...pages: (Bands | undefined)[]) => {
+    const { bands, after, common, foot } = bodyOf([undefined, pages[0], pages[1], pages[2], undefined]);
+    return { first: bands[0]?.y, last: bands.at(-1)?.y, after, foot, common: [[...common.shows], [...common.parts]] };
+  };
+  // The header is the same on every page. A page number isn't, so it isn't repeated on pages that are added.
+  expect(said(book(1), book(2), book(3))).toEqual({ first: 60, last: 520, after: 2, foot: 570, common: [[0], []] });
+  // The page before isn't full, so something new starts on this one.
+  expect(said(book(1, 9), book(2), book(3)).after).toBeUndefined();
+  expect(said(undefined, book(1), book(2)).after).toBeUndefined();
+  // Only one page: its number is known by its place.
+  expect(said(undefined, book(1), undefined)).toMatchObject({ last: 520, foot: 570 });
+  // The same page twice isn't one large header.
+  expect(said(undefined, book(1), book(1))).toMatchObject({ last: 520, foot: 570 });
+  // Footnotes stay: small rows under a short line.
+  const noted = rowsAt([...Array.from({ length: 10 }, (_, i): [number, string] => [60 + i * 20, full]), [500, "1 See there", 8], [510, "2 And there", 8]], [{ box: { x: 50, y: 490, w: 100, h: 0.5 }, straight: true }]);
+  expect(said(undefined, noted, undefined)).toMatchObject({ last: 240, foot: 490 });
+  // A drawing that's on every page under the words is a watermark. It doesn't hold them together, and stays.
+  const marked = [1, 2].map((n) => ({ ...book(n), drawings: [{ n: 0, box: { x: 80, y: 150, w: 240, h: 300 } }] }));
+  expect(said(undefined, ...marked)).toMatchObject({ first: 60, last: 520, common: [[0], [0]] });
+  expect(bodyOf([undefined, undefined, marked[0], undefined, undefined]).bands).toHaveLength(11);
+});
+
+test("text goes on to the next page when a page is full, and comes back", () => {
+  const pages = [book(1), book(2), book(3, 5)];
+  const bodies = new Map(pages.map((_, i) => [i, bodyOf([i - 2, i - 1, i, i + 1, i + 2].map((n) => pages[n]))]));
+  const sheets = pages.map((_, page) => ({ id: page + 1, page, turn: 0, size: [400, 600] })) as State["present"]["sheets"];
+  // The third row of the first page.
+  const line = { ...wordsOf(["aaaa bbbb "]).line!, x: 50, y: 109, width: 300, shows: [3] };
+  const flow: Flow = { high: 13.5, edge: 350, cut: 119, left: -Infinity, right: Infinity, across: Infinity, until: 565, room: 20, shows: new Set(Array.from({ length: 21 }, (_, i) => i + 4)), parts: new Set(), pictures: new Set(), tall: new Set() };
+  const open: TextItem = { ...fromLine(line, { id: 1, sheet: 1, turn: 0 }), flow };
+  const grown = (rows: number) => retyped(open, open.text + "\na".repeat(rows));
+  const draft = (...items: Item[]) => ({ items, sheets, removed: { 0: [[3, 0]] } as State["present"]["removed"] });
+  /** Where the rows of a page of the PDF are now: on which page, and how far down. */
+  const rowsOn = (items: Item[], known = bodies) => {
+    const all = spread(draft(...items), known);
+    return { ...all, rows: all.sheets.map((sheet) => layersOf(sheet, all, draft(...items)).flatMap(({ page, changes }) => pages[page].rows.flatMap(({ y, text }, n) => { const by = placing(changes)("shows", n); return by === undefined ? [] : [[page, Math.round(y + by - (changes.share?.k ?? 0) * 612), text] as const]; })).sort((a, b) => a[1] - b[1])) };
+  };
+
+  // Before a page is known, the text only moves as far as there's room, and it says which page it needs.
+  expect(rowsOn([grown(4)], new Map())).toMatchObject({ waits: 0 });
+  expect(rowsOn([grown(4)], new Map([[0, bodies.get(0)!]]))).toMatchObject({ waits: 1 });
+
+  // Four rows of 12 points: the last three of this page go on, and the next page moves down.
+  const { rows, sheets: now, waits } = rowsOn([grown(4)]);
+  expect([now.length, waits]).toEqual([3, undefined]);
+  expect(rows[0].slice(-3).map(([page, y]) => [page, y])).toEqual([[0, 488], [0, 508], [0, 570]]);
+  expect(rows[1].slice(0, 6).map(([page, y]) => [page, y])).toEqual([[1, 30], [0, 60], [0, 80], [0, 100], [1, 112], [1, 132]]);
+  // Nothing is lost, nothing is twice, and nothing stands on something else.
+  const total = (list: typeof rows) => list.flat().filter(([, , text]) => text.startsWith("one row")).length;
+  expect(total(rows)).toBe(24 + 24 + 5);
+  for (const page of rows) page.slice(1).forEach(([, y], i) => expect(y - page[i][1]).toBeGreaterThanOrEqual(12));
+  expect(Math.max(...rows.flatMap((page) => page.filter(([, , text]) => !text.startsWith("Page")).map(([, y]) => y)))).toBeLessThan(535);
+
+  // After the last page come new ones. They have the header, but no page number.
+  const much = rowsOn([grown(80)]);
+  expect(much.sheets.map(({ added }) => added)).toEqual([undefined, undefined, undefined, 3, 3]);
+  expect(total(much.rows)).toBe(24 + 24 + 5);
+  expect([much.rows[3][0].slice(1), much.rows[3].some(([, , text]) => text.startsWith("Page"))]).toEqual([[30, "The book"], false]);
+  // The paragraph itself is on three pages, and its rows are between their headers and footers.
+  const lists = itemsOf(much, [grown(80)]);
+  expect(much.sheets.map(({ id }) => lists.get(id)?.length ?? 0)).toEqual([1, 1, 1, 0, 0]);
+  const [words] = lists.get(1)! as TextItem[];
+  for (const { y } of layOut(words, 350).rows) expect((words.y + y) % 612).toBeGreaterThan(60);
+
+  // What was added goes along to the next page, and back.
+  const mark: ShapeItem = { id: 9, sheet: 1, turn: 0, kind: "shape", shape: "rectangle", x: 60, y: 521, w: 10, h: 8, color: "#000000", thick: 1 };
+  const moved = flowing(draft(open, mark), draft(grown(4), mark), bodies);
+  expect(itemsOf(spread(draft(...moved), bodies), moved).get(2)).toEqual([moved[1]]);
+  expect((moved[1] as ShapeItem).y).toBeGreaterThan(612 + 60);
+  expect((flowing(draft(...moved), draft(open, moved[1]), bodies)[1] as ShapeItem).y).toBeCloseTo(521);
+
+  // A mark over two rows goes on to the next page with one of them.
+  const marked: Item = { id: 8, sheet: 1, turn: 0, kind: "mark", boxes: [460, 480].map((y) => ({ x: 50, y: y - 1, w: 90, h: 13 })) } as unknown as Item;
+  const [, split] = flowing(draft(open, marked), draft(grown(4), marked), bodies) as (Item & { boxes: { y: number }[] })[];
+  expect(split.boxes.map(({ y }) => y)).toEqual([507, 671]);
+
+  // What's marked on the next page belongs to the page its words come from, and goes along with them.
+  const there = { ...marked, id: 5, sheet: 2, boxes: [{ x: 50, y: 59, w: 90, h: 13 }] } as Item;
+  const [four] = flowing(draft(open), draft(grown(4)), bodies);
+  const onWords = flowing(draft(four), draft(four, there), bodies);
+  expect(onWords[1]).toMatchObject({ sheet: 1, boxes: [{ y: 671 }] });
+  expect(flowing(draft(...onWords), draft(grown(0), onWords[1]), bodies)[1]).toMatchObject({ sheet: 1, boxes: [{ y: 479 }] });
+
+  // What someone moves on a later page stays on it, also when no other text of its own page is there any more.
+  const last = { ...fromLine({ ...line, y: 529, shows: [24] }, { id: 6, sheet: 1, turn: 0 }), flow: { ...flow, cut: 539, shows: new Set<number>(), room: 0 } } as TextItem;
+  const both = (...items: Item[]) => ({ ...draft(...items), removed: { 0: [[3, 0], [24, 0]] } as State["present"]["removed"] });
+  const [grownOne, pushed] = flowing(both(open, last), both(grown(1), last), bodies) as TextItem[];
+  const aside = flowing(both(grownOne, pushed), both(grownOne, { ...pushed, x: 90, y: pushed.y + 4 }), bodies);
+  const after = spread(both(...aside), bodies);
+  expect(itemsOf(after, aside).get(2)).toEqual([aside[1]]);
+  expect(aside[1]).toMatchObject({ x: 90, y: pushed.y + 4, away: true });
+  expect(flowing(both(...aside), both(open, aside[1]), bodies)[1]).toEqual(aside[1]);
+  expect(itemsOf(spread({ ...both(...aside), sheets: [sheets[0]] }, bodies), aside).get(1.000001)).toEqual([aside[1]]);
+
+  // Something put on a page that was added stays there, and changes nothing else. The page stays with it.
+  const alone = { sheets: [sheets[0]], removed: draft().removed };
+  const [long] = flowing({ ...alone, items: [open] }, { ...alone, items: [grown(4)] }, bodies);
+  const added = spread({ ...alone, items: [long] }, bodies).sheets[1];
+  const note: Item = { ...mark, id: 7, sheet: added.id, y: 300 };
+  const kept = flowing({ ...alone, items: [long] }, { ...alone, items: [long, note] }, bodies);
+  expect(kept).toEqual([long, note]);
+  expect(spread({ ...alone, items: [open, note] }, bodies).sheets.map(({ added }) => added)).toEqual([undefined, 1]);
+
+  // Pages that aren't next to each other in the PDF don't belong together.
+  const apart = spread({ ...draft(grown(4)), sheets: [sheets[0], sheets[2], sheets[1]] }, bodies);
+  expect(apart.sheets.map(({ id, added }) => added ?? id)).toEqual([1, 1, 3, 2]);
 });
 
 test("moves what's under a paragraph in the contents of the page", async () => {

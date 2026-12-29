@@ -113,9 +113,19 @@ Lines that belong together open as one paragraph. While it's typed in, `lib/type
 ### How the page makes room for a longer paragraph
 
 - When a paragraph is opened, `under` in `lib/flow.ts` finds what's below it: commands that write text, drawn parts, pictures, and frames that have to get longer. It leaves out other columns, page numbers and footers, and counts how much room there is above those. That list stays with the paragraph as its `flow`.
-- How far things move isn't stored. `pushesOn` works it out from how high the paragraphs of a page are now, so undo and shorter text need nothing extra. A paragraph that was dragged away moves nothing.
+- How far things move isn't stored. `spread` in `lib/spread.ts` works it out from how high the paragraphs of a page are now, so undo and shorter text need nothing extra. A paragraph that was dragged away moves nothing.
 - `changeContents` changes the page: text gets another height above its line (`Ts`), and drawings and clips a matrix before them and its opposite after them. Links, form fields and comments get new places. The bytes of everything else stay as they are.
 - What was added in the editor, or changed below, moves in the same step (`flowing`).
+
+### How text goes on to the next page
+
+- `lib/body.ts` divides a page into bands: rows, pictures and tables that only move together. By comparing the two pages before and after, it cuts off the header, the footer, page numbers, footnotes and watermarks. What's left is the body. It also decides whether a page goes on where the one before it ends: that one has to be full.
+- A page and those after it count as one long strip. Something of page 3 that doesn't fit keeps belonging to page 3, but gets a place further down than the page is high. So nothing changes its page in the document, and shorter text brings it back.
+- `spread` puts each band in the first place where it fits. What's left goes on into the next page (`rest`), or on to pages that are added (`added`). Those follow from the text: they aren't in the document until it's saved, and they can't be moved or deleted.
+- `layersOf` tells which parts of which pages a page shows, and `itemsOf` which items. The screen, the small pictures, the search and the saved file all use these two.
+- `changeContents` writes what goes on to another page into that page, with its own list of fonts and pictures. Pages are done from the last to the first, because a page is still needed whole when the next one takes something from it.
+- Pages are read only when text gets there (`waits`), and more at a time the further it goes (`readOn`).
+- Things that were added remember how far they went along (`went`). When someone puts one where no text goes, it stays there (`later`).
 
 ### How pictures that are in the PDF are changed
 

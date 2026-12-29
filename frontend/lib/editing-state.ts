@@ -1,5 +1,6 @@
-import { flowing } from "./flow";
+import type { Bodies, Body } from "./body";
 import { isOwn, type Draft, type ImageItem, type Item, type TextItem } from "./editor";
+import { flowing } from "./spread";
 
 type Shows = Draft["removed"][number];
 
@@ -19,9 +20,11 @@ export type State = {
   /** Two or more things on one page. Then `selected` is empty, so that nothing works on just one of them. */
   group?: number[];
   typing: boolean;
+  /** What's known of the pages, so that text can go on from one to the next. */
+  bodies: Bodies;
 };
 
-export const start = (present: Draft): State => ({ past: [], present, future: [], typing: false });
+export const start = (present: Draft): State => ({ past: [], present, future: [], typing: false, bodies: new Map() });
 
 const find = ({ pending = [], present }: State, wanted?: number): Item | undefined => pending.find(({ item }) => item.id === wanted)?.item ?? present.items.find(({ id }) => id === wanted);
 export const selectedIn = (state: State) => find(state, state.selected);
@@ -42,18 +45,35 @@ function takenBy(opened: Opened[] = [], { sheets, removed, pictures = {} }: Draf
 /** The words taken out of each page, including those that were only just opened. */
 export const removedIn = ({ present, pending }: Pick<State, "present" | "pending">) => takenBy(pending, present).removed;
 
+/** Every change goes through here. When a paragraph gets longer or shorter, that also moves what's below it. */
 export function commit(state: State, change: Partial<Draft>, key?: string): State {
   const joins = key !== undefined && key === state.key;
-  return { ...state, past: joins ? state.past : [...state.past, state.present], present: { ...state.present, ...change }, future: [], key };
+  const present = { ...state.present, ...change };
+  return { ...state, past: joins ? state.past : [...state.past, state.present], present: { ...present, items: flowing(state.present, present, state.bodies) }, future: [], key };
 }
 
-/** Changes one thing or several in one step. When a paragraph gets longer, that also moves what's below it. */
+/** Reads this page and some after it: more at a time the further the text already goes on. */
+export async function readOn(reader: { sizes: unknown[]; body: (page: number) => Promise<Body | undefined> }, known: Bodies, page: number): Promise<Bodies> {
+  let before = 0;
+  while (before < 16 && known.has(page - before - 1)) before++;
+  const pages = Array.from({ length: Math.max(1, before) }, (_, i) => page + i).filter((one) => one < reader.sizes.length && !known.has(one));
+  return new Map(await Promise.all(pages.map(async (one) => [one, await reader.body(one).catch(() => undefined)] as const)));
+}
+
+/** Now that these pages have been read, everything can go where it belongs. That's also so for every step that can be undone. */
+export function learn(state: State, read: Bodies): State {
+  const bodies = new Map([...state.bodies, ...read]);
+  const again = (draft: Draft) => ({ ...draft, items: flowing(draft, draft, bodies, state.bodies) });
+  return { ...state, bodies, past: state.past.map(again), present: again(state.present), future: state.future.map(again) };
+}
+
+/** Changes one thing or several in one step. */
 export function changeItem(state: State, item: Item | Item[], key?: string): State {
   const changed = new Map([item].flat().map((one) => [one.id, one]));
   const isChanged = ({ item }: Opened) => changed.has(item.id);
   const opened = state.pending?.filter(isChanged) ?? [];
   const items = [...state.present.items.map((one) => changed.get(one.id) ?? one), ...opened.map(({ item }) => changed.get(item.id)!)];
-  return { ...commit(state, { items: flowing(state.present.items, items, state.present.sheets), ...takenBy(opened, state.present) }, key), pending: state.pending?.filter((one) => !isChanged(one)) };
+  return { ...commit(state, { items, ...takenBy(opened, state.present) }, key), pending: state.pending?.filter((one) => !isChanged(one)) };
 }
 
 /** Selects nothing, and drops what was opened but not used. */

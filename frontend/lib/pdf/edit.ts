@@ -1,11 +1,12 @@
-import { PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage } from "@cantoo/pdf-lib";
-import { apply, arrowHead, isComment, isOwn, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, picturesIn, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
-import { pushesOn } from "@/lib/flow";
+import { PDFDict, PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage, type PDFRef } from "@cantoo/pdf-lib";
+import type { Bodies } from "@/lib/body";
+import { apply, arrowHead, isComment, isOwn, isStraight, markLine, movedOn, NOTE_LINES, NOTE_SHAPE, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
+import { itemsOf, layersOf, spread } from "@/lib/spread";
 import { isSimple, layOut, loadFonts } from "@/lib/type";
-import { arrange } from "./arrange";
+import { arrange, orderPages } from "./arrange";
 import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
 import { embedPhoto } from "./from-images";
-import { changeContents } from "./page-pictures";
+import { addPageLike, changeContents } from "./page-pictures";
 import { drawOver, nameFor, viewOf } from "./stamp";
 import { hex, openTypesetter } from "./typeset";
 
@@ -38,12 +39,14 @@ function outline(item: ShapeItem | InkItem, up: (point: Point) => Point) {
 
 type Writer = Awaited<ReturnType<typeof openTypesetter>>;
 
-/** The commands that write a text on a page of this width and height. */
-export async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer) {
+/** The commands that write a text on a page of this width and height. One that goes on here from a page before it is `lift` higher on this one, and has its fonts there. */
+export async function writeText(page: PDFPage, item: TextItem, width: number, height: number, type: Writer, before = page, lift = 0) {
   await loadFonts(item);
+  const fontOf = (name: PDFName) => (before === page ? name : nameFor(page, "Font", before.node.Resources()!.lookup(PDFName.of("Font"), PDFDict).get(name) as PDFRef));
   let result = "";
   for (const { y: down, runs } of layOut(item, width).rows) {
-    const y = height - item.y - down;
+    const y = height - item.y - down + lift;
+    if (item.over && (y < 0 || y > height)) continue;
     for (const { x: left, text, from, to, size, color: ink, style, own, letters } of runs) {
       const [x, color] = [item.x + left, rgb(ink).join(" ")];
       if (!own) {
@@ -72,7 +75,7 @@ export async function writeText(page: PDFPage, item: TextItem, width: number, he
         return `${mark}${shift}${back || ""}<${code.toString(16).padStart(own.bytes * 2, "0")}>`;
       });
       const bold = own.thick ? `${color} RG ${n((own.thick * size) / own.size)} w 2 Tr ` : "";
-      result += `${color} rg\nBT ${bold}${PDFName.of(own.name)} ${n(size)} Tf ${[own.stretch, 0, own.slant, 1, x, y].map(n).join(" ")} Tm [${codes.join("")}] TJ${open ? " EMC" : ""}${low ? " 0 Ts" : ""}${bold && " 0 Tr"} ET\n`;
+      result += `${color} rg\nBT ${bold}${fontOf(PDFName.of(own.name))} ${n(size)} Tf ${[own.stretch, 0, own.slant, 1, x, y].map(n).join(" ")} Tm [${codes.join("")}] TJ${open ? " EMC" : ""}${low ? " 0 Ts" : ""}${bold && " 0 Tr"} ET\n`;
     }
   }
   return result;
@@ -133,18 +136,26 @@ function addComment(page: PDFPage, item: Item, by: number) {
   all.push(context.register(comment));
 }
 
-type Job = { page: PDFPage; items: Item[]; /** How far the page still has to be turned to look as it did when an item was placed. */ by: (item: Item) => number };
+type Job = { page: PDFPage; sheet: Sheet; items: Item[]; /** The page that an item belongs to, if that's another one. */ home?: (item: Item) => PDFPage | undefined; /** How far the page still has to be turned to look as it did when an item was placed. */ by: (item: Item) => number };
+/** Something of a page before this one, as this one shows it. Only the words that are marked here stay marked. */
+function lifted(item: Item, { lifts, size }: Sheet): Item {
+  const lift = lifts?.[item.sheet] ?? 0;
+  const one = lift && item.kind !== "text" ? movedOn(item, { id: 0, page: 0, turn: 0, size }, 0, -lift) : item;
+  const boxes = one.kind === "mark" ? one.boxes.filter(({ y, h }) => y + h / 2 > 0 && y + h / 2 < size[1]) : [];
+  return one.kind === "mark" && boxes.length ? { ...one, boxes } : one;
+}
 
 /** Puts everything on its page: first what becomes part of the page, then the comments. */
 async function decorate(doc: PDFDocument, jobs: Job[], annotating: boolean, onPage: () => void) {
   const type = await openTypesetter(doc);
   const photos = new Map<File, ReturnType<typeof embedPhoto>>();
-  for (const { page, items, by } of jobs) {
+  for (const { page, sheet, items: all, home, by } of jobs) {
     onPage();
+    const items = all.map((item) => lifted(item, sheet));
     for (const item of items.filter((one) => !isComment(one, annotating))) {
       const { width, height } = viewOf(page, by(item));
       let look = "";
-      if (item.kind === "text") look = await writeText(page, item, width, height, type);
+      if (item.kind === "text") look = await writeText(page, item, width, height, type, home?.(item), sheet.lifts?.[item.sheet]);
       else if (item.kind === "image" && item.file && !isOwn(item)) {
         if (!photos.has(item.file)) photos.set(item.file, embedPhoto(doc, item.file));
         const { ref, place } = await photos.get(item.file)!;
@@ -159,8 +170,10 @@ async function decorate(doc: PDFDocument, jobs: Job[], annotating: boolean, onPa
 }
 
 /** Saves everything done in the editor. `annotating` makes every addition a comment that can be removed again. */
-export async function editPdf(file: File, { sheets, items, removed, pictures = {} }: Draft, annotating: boolean, { signal, onProgress }: WorkOptions = {}) {
-  const used = sheets.filter(({ id, page }) => items.some((item) => item.sheet === id) || (page !== null && (removed[page]?.length || pictures[page]?.length)));
+export async function editPdf(file: File, { bodies = new Map(), ...draft }: Draft & { bodies?: Bodies }, annotating: boolean, { signal, onProgress }: WorkOptions = {}) {
+  const spreads = spread(draft, bodies);
+  const lists = itemsOf(spreads, draft.items);
+  const used = spreads.sheets.map((sheet) => ({ sheet, items: lists.get(sheet.id) ?? [], layers: layersOf(sheet, spreads, draft).filter(({ changes: { removed, pictures, pushes, share } }) => removed?.length || pictures?.length || pushes?.length || share) })).filter(({ items, layers }) => items.length || layers.length);
   const steps = used.length + 2;
   let step = 0;
   const report = (label: string) => {
@@ -169,18 +182,27 @@ export async function editPdf(file: File, { sheets, items, removed, pictures = {
   };
   report(`Reading ${file.name}`);
   const source = await openPdf(file);
-  const itemsOn = (id: number) => items.filter((item) => item.sheet === id);
-  for (const { id, page } of used) {
-    if (page !== null && (removed[page]?.length || pictures[page]?.length)) await changeContents(source.getPage(page), { removed: removed[page], pictures: picturesIn(pictures[page], itemsOn(id)), pushes: pushesOn(itemsOn(id)) });
+  // Pages for what no longer fits become part of the file first, so that it still counts as the same document.
+  if (spreads.sheets.some(({ added }) => added)) orderPages(source, source.getPages());
+  const plan = spreads.sheets.map((sheet) => {
+    if (!sheet.added) return sheet;
+    addPageLike(source, source.getPage(spreads.sheets.find(({ id }) => id === sheet.added)!.page!));
+    return { ...sheet, page: source.getPageCount() - 1 };
+  });
+  const pageOf = new Map(plan.flatMap(({ id, page }) => (page === null ? [] : [[id, source.getPage(page)]])));
+
+  // From the last page to the first, because what goes on to another page has to be there still when that one gets it.
+  for (const { sheet, layers } of used.toReversed()) {
+    for (const { page, changes } of layers) await changeContents(source.getPage(page), changes, pageOf.get(sheet.id));
   }
   const onPage = () => report(`Writing changes ${Math.min(step, used.length)} of ${used.length}`);
-  const written = used.filter(({ page }) => page !== null);
-  await decorate(source, written.map(({ id, page }) => ({ page: source.getPage(page!), items: itemsOn(id), by: (item) => item.turn })), annotating, onPage);
+  const written = used.flatMap(({ sheet, items }) => (pageOf.has(sheet.id) ? [{ page: pageOf.get(sheet.id)!, sheet, items, home: ({ sheet }: Item) => pageOf.get(sheet), by: (item: Item) => item.turn }] : []));
+  await decorate(source, written, annotating, onPage);
 
-  const { doc, leftovers } = await arrange(source, sheets);
-  const blank = sheets.flatMap(({ id, page, turn }, index) => (page === null && itemsOn(id).length ? [{ page: doc.getPage(index), items: itemsOn(id), by: (item: Item) => item.turn - turn }] : []));
+  const { doc, leftovers } = await arrange(source, plan);
+  const blank = used.flatMap(({ sheet, items }) => (pageOf.has(sheet.id) ? [] : [{ page: doc.getPage(plan.indexOf(sheet)), sheet, items, by: (item: Item) => item.turn - sheet.turn }]));
   if (blank.length) await decorate(doc, blank, annotating, onPage);
   report("Writing and checking the new PDF");
-  if (Object.values(pictures).some((list) => list.length)) await dropUnused(doc); // deleted pictures leave the file
+  if (Object.values(draft.pictures ?? {}).some((list) => list.length)) await dropUnused(doc); // deleted pictures leave the file
   return { ...(await savePdf(doc, signal)), leftovers };
 }

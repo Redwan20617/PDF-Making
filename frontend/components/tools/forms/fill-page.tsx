@@ -23,7 +23,7 @@ export function FillPage({ sheet, place, spots, reader, zoom, fonts, on }: PageP
   const [width, height] = sheet.size;
   return (
     <div ref={box} data-sheet={sheet.id} className="relative mx-auto bg-white shadow-raised" style={{ width: width * zoom, height: height * zoom }}>
-      {near && <Picture reader={reader} page={sheet.page!} zoom={zoom} turn={0} width={width} />}
+      {near && <Picture reader={reader} sheet={sheet} zoom={zoom} width={width} />}
       <div role="group" aria-label={`Page ${place}`} className="absolute top-0 left-0 size-0" style={{ transform: `scale(${zoom})`, transformOrigin: "0 0", "--zoom": zoom } as CSSProperties}>
         {spots.map(({ field, at, ...spot }) => (
           <Blank key={`${field.name} ${at}`} field={field} at={at} {...spot} fonts={fonts} on={on} />

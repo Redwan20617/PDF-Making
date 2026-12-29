@@ -14,13 +14,33 @@ Last updated: 29 December 2026
 
 71 of 80 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: the page makes room when a paragraph grows
+## Latest: text goes on to the next page when a page is full
+
+In the PDF Editor, text could only move down until its page was full. After that, words covered other words. Now what doesn't fit goes on at the top of the next page, below its header, and that page's text moves down as well.
+
+- **Row by row.** A paragraph can start on one page and end on the next. While someone types over the end of a page, the cursor goes along.
+- **New pages only where they're needed:** after the last page, or where the next page starts something new, such as a chapter. They repeat the header, the background and the watermark, but have no page number.
+- **What stays on its page:** headers, footers, page numbers, footnotes and watermarks. The editor finds them by comparing a page with the two before and the two after it.
+- **What goes along:** pictures, tables that fit on one page, links, form fields, comments, and what was added in the editor, such as highlights. What someone moves by hand stays on the page where they put it.
+- Everything comes back when the text gets shorter, and added pages go away. It's part of the same step, so undo works too. The page on the screen is drawn from what is saved.
+- **Pages with columns, a large table that got a longer cell, scans and very busy drawings aren't divided.** There, text moves down as far as there's room, and the editor says when words may cover others, as before.
+- **Files created:** `frontend/lib/body.ts` (finds the text between the header and the footer), `frontend/lib/spread.ts` (works out what is on which page).
+- **Files changed, mainly:** `frontend/lib/editor.ts`, `editing-state.ts`, `flow.ts`, `type.ts` and `live-tools.ts`, `frontend/lib/pdf/page-pictures.ts`, `editing.ts` and `edit.ts`, `frontend/components/tools/editor/`, `frontend/bangla/`.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** new tests for finding the text of a page, for going on and coming back, for added pages, for things that are moved by hand, and for typing over the end of a page, at phone and computer sizes. The whole version for the live site: 482 passed, 4 skipped on purpose. The version with our server: 450 passed, 48 skipped, because they are for the browser version or only for one screen size.
+- **Also checked:** about 277,000 random steps of typing, adding, moving and undoing: no rows covered each other, got lost or were there twice, and everything came back to its place. In 38 sample PDFs a paragraph got 300 words longer: the page in the editor and in the saved file were the same, and no words were missing in Chrome's PDF viewer. In four files with a warning, Poppler leaves out words that hang off the page, as before. Search, highlights, turning, moving and deleting pages, and choosing several things were tried on text that had moved. In a file with bookmarks, links, a form field and page labels, all of them were kept.
+- **Long files:** typing takes about 9 ms for a letter in most files. In a book of 424 pages in which every page has to move, it's about 90 ms, and saving takes 15 seconds instead of 7.
+- **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
+- **Not on the live site yet.**
+- **Known limits:** see "Known limitations" below.
+
+## Before that: the page makes room when a paragraph grows
 
 In the PDF Editor, a paragraph that got longer covered what was under it. Now everything below it on the page moves down, and back up when the paragraph gets shorter again.
 
 - **What moves:** text, pictures, lines, tables, links, form fields, comments, and what was added in the editor. The frame of a table gets longer when text inside it does.
 - **What stays:** what's above or beside the paragraph, another column with running text, page numbers and footers. What stands below both columns moves.
-- **When the page is full,** things stop above the footer, and the editor says that some words may cover others. Nothing goes on to the next page.
+- **When the page is full,** things stop above the footer, and the editor says that some words may cover others. Since then, most pages go on to the next one (see above).
 - It's part of the same step, so undo brings everything back. The page on the screen is drawn from what is saved.
 - **Also fixed: wrong letters in some Bangla files.** Some PDFs don't say what all of their letters mean. The editor guessed, so a "হ" could appear for each space that was typed. Letters without a meaning aren't used to write anymore, and they keep their width. An invisible joining mark showed as a "6" while typing. Justified rows with very wide gaps open as one text now, also when the rows next to them are stored in several pieces.
 - **Also fixed: two commands could touch.** In a PDF that leaves out the spaces between its commands, a changed command could stick to the one before it. Our viewer forgives that, but others leave the text out. `swap` in `content.ts` now puts a space between them. Changing text and pictures, Grayscale PDF and OCR PDF all go through it.
@@ -34,7 +54,7 @@ In the PDF Editor, a paragraph that got longer covered what was under it. Now ev
 - **On the live site since 29 December 2026.** There, all 168 addresses in the sitemap open. On the English page at computer size and the Bangla page at phone size, a paragraph of a Bangla notice was made longer, and the saved files were right in Chrome's PDF viewer and in Poppler. All tests for the browser version were run there too: 474 passed, 4 skipped on purpose.
 - **Known limits:** see "Known limitations" below.
 
-## Before that: whole paragraphs, pictures and several things at once in the PDF Editor
+## Earlier: whole paragraphs, pictures and several things at once in the PDF Editor
 
 The PDF Editor changed one line at a time and couldn't touch pictures that were in the PDF already. Its tool "Edit text" is now "Edit PDF".
 
@@ -645,7 +665,9 @@ Checked separately, on a cloud machine:
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
 - In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. For PowerPoint, OCR PDF first and then PDF to PowerPoint works, with more to repair.
 - PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there, and Bijoy to Unicode can change the Word file afterwards. None of this was tried with a real Bijoy document, because we have none.
-- **In the editor, text never moves on to the next page.** When a page is full, a paragraph that grows covers what's under it, and the editor says so. What moves is worked out from where things stand, so two lists side by side without lines between them can come apart. On pages with more than 4,000 drawn parts, such as maps, nothing moves. A row in the middle of a paragraph that starts with something like "1." splits it in two, and Arabic and Hebrew stay line by line.
+- **In the editor, pages with columns and large tables don't go on to the next page.** When such a page is full, a paragraph that grows covers what's under it, and the editor says so. The same goes for scans and for things that stand partly beside a paragraph and partly under it.
+- **Text that goes on to the next page:** a paragraph can leave a single row behind. A deleted paragraph leaves its space empty. Added pages have no page number, and the numbers after them don't change. In a file of one page, the header can't be told from the text. Bookmarks and links to a place that moved still open the old place. Text that moved to another page loses its tags for screen readers.
+- **What moves in the editor** is worked out from where things stand, so two lists side by side without lines between them can come apart. On pages with more than 4,000 drawn parts, such as maps, nothing moves. A row in the middle of a paragraph that starts with something like "1." splits it in two, and Arabic and Hebrew stay line by line.
 - **Changed words are drawn on top of the page.** Words that were partly or fully hidden under something else become visible when they're changed.
 - **Only real pictures can be chosen in the editor.** Logos and borders that are drawn with lines can't. Pictures inside an embedded drawing move only as a whole, and a few pictures sit in a tight frame that cuts them off when they're moved out of it.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.

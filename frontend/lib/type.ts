@@ -1,4 +1,4 @@
-import type { Family, Line, Look, Placed, Row, TextItem } from "./editor";
+import type { Family, Line, Look, Over, Placed, Row, TextItem } from "./editor";
 import { BASE_PATH } from "./site";
 
 /** Fonts we may put in a PDF. Each has the letter widths of a common one, so text takes the same room. `baseline` is where the baseline falls in a row, in letter heights. */
@@ -281,6 +281,16 @@ function likeness(look: Look) {
 /** A letter of the PDF's own font, or a word in one of ours. */
 type Part = Pick<Placed, "char" | "code" | "space" | "x" | "width" | "drop" | "from" | "to" | "ours"> & Pick<Run, "size" | "color" | "style"> & { look?: Look };
 
+/** The top and the height of a row of letters around its baseline, in letter heights. */
+export const [ABOVE, HIGH] = [0.9, 1.14];
+/** Where something of this height goes when its page has no room left for it: to the top of the next one. */
+export function fitted({ pitch, pages }: Over, top: number, h: number) {
+  const at = (k: number) => pages[Math.min(k, pages.length - 1)].map((y) => y + k * pitch);
+  const k = Math.max(0, Math.floor(top / pitch));
+  const place = k ? Math.max(top, at(k)[0]) : top;
+  return place + h <= at(k)[1] + 0.5 ? place : at(k + 1)[0];
+}
+
 /** Places a text's letters. The screen and the file both use this, so they agree. `edge` is the width of the page. */
 export function layOut(item: TextItem, edge: number): Layout {
   const before = known.get(item);
@@ -362,6 +372,8 @@ export function layOut(item: TextItem, edge: number): Layout {
   const layout: Layout = {
     rows: rows.map(({ from, to, list, wide, x = indent(from) + (w - indent(from) - wide) * share, step }, i) => {
       if (i) y += step;
+      const top = item.y + y - ABOVE * size;
+      if (item.over) y += fitted(item.over, top, HIGH * size) - top;
       return { from, to, x, y, runs: runsOf(list.map((part) => ({ ...part, x: part.x + x })), text, !own && !justified) };
     }),
     similar: size * (own ? likeness(own.look) : 1), w, h: y + (ROW - baseline) * size, replaced: !!own && parts.some(({ ours }) => ours),

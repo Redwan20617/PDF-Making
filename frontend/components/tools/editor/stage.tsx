@@ -5,9 +5,8 @@ import { createPortal } from "react-dom";
 import { ConfirmDialog } from "@/components/ui/modal";
 import { digits } from "@/lib/bangla";
 import { readNumber } from "@/lib/pages";
-import { apply, turned, type Point, type Sheet } from "@/lib/editor";
+import { apply, GAP, placeOf, turned, type Point, type Sheet } from "@/lib/editor";
 import { isBusyOrDone, type useJob } from "../job";
-import { placeOf } from "./item-view";
 import { IconButton } from "./tool-bar";
 
 const FULL_SIZE = 4 / 3; // pixels for a point at 100%
@@ -21,7 +20,8 @@ export function useStage({ sheets, runner, changed, onClose }: Options) {
   const scroller = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(sheets[0].id);
   const [leaving, setLeaving] = useState(false);
-  const at = Math.max(0, sheets.findIndex(({ id }) => id === current));
+  const find = (wanted: number) => sheets.findIndex(({ id }) => id === wanted);
+  const at = Math.max(0, find(current) < 0 ? find(Math.floor(current)) : find(current)); // a page that was added can be gone again
   const sheetsNow = useRef(sheets);
   useEffect(() => void (sheetsNow.current = sheets), [sheets]);
 
@@ -183,7 +183,7 @@ export function Stage({ stage, label, title, actions, bar, side, over, onBackgro
         {side}
         <div className="relative min-w-0 flex-1">
           <div ref={scroller} data-scroller onScroll={onScroll} onClick={(event) => event.target === event.currentTarget && onBackground?.()} className="absolute inset-0 overflow-auto overscroll-contain p-3">
-            <div className="grid w-fit min-w-full gap-4 pb-16">{children}</div>
+            <div className="grid w-fit min-w-full pb-16" style={{ gap: GAP * zoom }}>{children}</div>
           </div>
           {over}
           <div className="absolute right-3 bottom-3 flex items-center rounded-control border border-line bg-surface p-0.5 text-sm shadow-raised">

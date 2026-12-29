@@ -44,7 +44,7 @@ In this order:
 
 1. **Office to PDF (S):** Word, Excel and PowerPoint. **Done.**
 2. **PDF to Office (S):** Word, Excel and PowerPoint. **Done.** Measured on 79 PDFs; see PROJECT_STATUS.md.
-3. **PDF Editor and Annotate PDF (B). Done.** Changing words and pictures that are in the PDF is its own mode, apart from adding things on top. Whole paragraphs, pictures and several things at once came later, and then a page that makes room when a paragraph grows.
+3. **PDF Editor and Annotate PDF (B). Done.** Changing words and pictures that are in the PDF is its own mode, apart from adding things on top. Whole paragraphs, pictures and several things at once came later, then a page that makes room when a paragraph grows, and text that goes on to the next page.
 4. **Forms (B). Done.** Fill PDF Form, Create Fillable PDF and Detect Form Fields share one set of fields and one way of saving.
 5. **Page tools (B). Done.** Header and footer, stamps, crop, links and bookmarks, and attaching, viewing and removing files.
 
@@ -52,7 +52,7 @@ Then the smaller ones:
 
 - **Other conversions. Mostly done (B):** HTML, Text and Markdown to PDF, and PDF to Markdown, HTML, EPUB, JSON and CSV. PDF/A needs a server. Word, Excel and PowerPoint to PDF work in both: in the browser on a site without a server, and with LibreOffice where there's one, which also reads DOC, XLS and PPT files. Charts are drawn in both. Later: surface charts and the new kinds of Office 2016, colors that follow a formula, shadows, and a font as wide as Cambria (Caladea is free).
 - **Page tools, later:** stamps saved for the next visit, different margins for odd and even pages, and a crop that also deletes what's cut off.
-- **Editor, later:** moving text on to the next page when a page is full, turning things by any angle, underlined text, and changing comments that are already in a file.
+- **Editor, later:** columns and large tables that go on to the next page, turning things by any angle, underlined text, and changing comments that are already in a file.
 - **Forms, later:** the same field in several places at once, list boxes, calculations, a form that starts from an empty page, and templates as files. Moving templates between devices needs accounts (Phase 6).
 - **Redact, later:** finding phone numbers, email addresses and ID numbers by itself, the same box on every page, keeping bookmarks, and searchable text on redacted pages, read from the finished picture (needs OCR, Phase 4).
 - **Optimize:** Repair, Flatten and Optimize for Web are **done (B)**. Later: smaller fonts and black-and-white scans in Compress PDF.

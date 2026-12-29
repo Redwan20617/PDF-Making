@@ -67,7 +67,7 @@ export type Family = "sans" | "calibri" | "serif" | "mono";
 export type Mark = "highlight" | "underline" | "strikeout";
 export type Shape = "rectangle" | "ellipse" | "line" | "arrow";
 
-export type Base = { id: number; /** The sheet it's on. */ sheet: number; /** How far the sheet was turned when this was placed. */ turn: number; /** A comment for other readers. */ note?: string; /** What's under it will be deleted. */ cover?: true };
+export type Base = { id: number; /** The sheet it's on. */ sheet: number; /** How far the sheet was turned when this was placed. */ turn: number; /** A comment for other readers. */ note?: string; /** What's under it will be deleted. */ cover?: true; /** How far it went along with the text around it, so that it comes back to the same place. A mark goes box by box. */ went?: number[]; /** Someone put it where it doesn't go along with any text: on its own page (0), or this many pages after it. */ later?: number };
 export type TextItem = Base & {
   kind: "text"; x: number; y: number;
   /** Missing until the visitor sets one: the box is then as wide as its words. */
@@ -78,7 +78,13 @@ export type TextItem = Base & {
   line?: Line;
   /** What's under it on the page, and moves down when it gets longer. */
   flow?: Flow;
+  /** It was taken elsewhere, so nothing below it moves. */
+  away?: boolean;
+  /** Where it goes on when its page is full. */
+  over?: Over;
 };
+/** A page and those after it, as if they stood below each other. */
+export type Over = { /** From the top of one page to the top of the next. */ pitch: number; /** Where text starts and ends on each. The last one goes for all that follow. */ pages: [top: number, end: number][] };
 /** A new picture, or one of the PDF, which has no file until another one takes its place. */
 export type ImageItem = Base & Box & { kind: "image"; file?: File; /** How it looks. For one of the PDF, only until the page has been drawn again. */ url?: string; /** Its number on the page, and where it was. */ was?: { n: number; box: Box } };
 /** A line or arrow goes from x,y to x+w,y+h, so its w and h can be negative. */
@@ -100,7 +106,18 @@ export type PictureChange = { n: number; items: ImageItem[] };
 export const picturesIn = (changed: number[] = [], items: Item[]): PictureChange[] => changed.map((n) => ({ n, items: items.filter(isOwn).filter(({ was }) => was.n === n) }));
 
 /** A page of the new file. Pages of the PDF appear at most once. */
-export type Sheet = PageRef & { id: number; turn: number; /** Of the page before it's turned here. */ size: [number, number] };
+export type Sheet = PageRef & {
+  id: number; turn: number;
+  /** Of the page before it's turned here. */
+  size: [number, number];
+  /** The sheets before it that go on here, and how much higher their things are on this one. Only while they're shown. */
+  lifts?: Record<number, number>;
+  /** It was added because this sheet is full. */
+  added?: number;
+};
+/** Between two pages on the screen, in points. */
+export const GAP = 12;
+const liftOf = (item: { sheet?: number }, { lifts }: Sheet) => lifts?.[item.sheet!] ?? 0;
 export type Draft = { sheets: Sheet[]; items: Item[]; /** Commands that write text, taken out of each page of the PDF: their number, and how far each moves the next. */ removed: Record<number, [show: number, gap: number][]>; /** The PDF's pictures that were changed or deleted, by their number on each page. Items say where they are now. */ pictures?: Record<number, number[]>; bookmarks?: Bookmark[] };
 
 /** A speech bubble with two lines of writing, 20 points wide and high. */
@@ -129,6 +146,11 @@ export const apply = ([a, b, c, d, e, f]: Matrix, [x, y]: Point): Point => [a * 
 /** Does what the second one says, then the first. */
 export const times = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix => [a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f];
 
+export const inverse = ([a, b, c, d, e, f]: Matrix): Matrix => {
+  const size = a * d - b * c;
+  return [d / size, -b / size, -c / size, a / size, (c * f - d * e) / size, (b * e - a * f) / size];
+};
+
 export const isStraight = (item: Item) => item.kind === "shape" && (item.shape === "line" || item.shape === "arrow");
 
 export function around(boxes: Box[]): Box {
@@ -148,11 +170,24 @@ export function movedOn<T extends Item>(item: T, sheet: Sheet, dx: number, dy: n
   return moved(item, ...apply([a, b, c, d, 0, 0], [dx, dy]));
 }
 
+/** The transform that puts an item where it belongs on the page as it's turned now. That can be a page after its own. */
+export function placeOf(item: { turn: number; sheet?: number }, sheet: Sheet) {
+  const [width, height] = turned(sheet.size, item.turn);
+  const lift = liftOf(item, sheet);
+  const matrix = lift ? times(turning(sheet.turn, ...sheet.size), times([1, 0, 0, 1, 0, -lift], turning(-item.turn, width, height))) : turning(sheet.turn - item.turn, width, height);
+  return { matrix, width, height };
+}
+/** From a point on the page as it's seen now to where it was when an item was placed. */
+export function backTo(item: { turn: number; sheet?: number }, sheet: Sheet, point: Point): Point {
+  const [w, h] = turned(sheet.size, sheet.turn);
+  const [x, y] = apply(turning(-sheet.turn, w, h), point);
+  return apply(turning(item.turn, ...sheet.size), [x, y + liftOf(item, sheet)]);
+}
+
 /** The box around an item, as its page is seen now. */
 export function seenBox(item: Item, sheet: Sheet): Box {
-  const [width, height] = turned(sheet.size, item.turn);
+  const { matrix, width } = placeOf(item, sheet);
   const { x, y, w, h } = boundsOf(item, width);
-  const matrix = turning(sheet.turn - item.turn, width, height);
   return around(([[x, y], [x + w, y + h]] as Point[]).map((point) => apply(matrix, point)).map(([x, y]) => ({ x, y, w: 0, h: 0 })));
 }
 

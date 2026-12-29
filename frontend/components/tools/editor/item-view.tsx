@@ -1,15 +1,9 @@
 import { memo } from "react";
-import { apply, arrowHead, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, smooth, turned, turning, type Item, type Point, type Sheet } from "@/lib/editor";
+import { arrowHead, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, placeOf, smooth, type Item, type Point, type Sheet } from "@/lib/editor";
 import type { FieldItem } from "@/lib/form";
 import { cssFamily, layOut } from "@/lib/type";
 
 const path = (points: Point[]) => `M${points.map((point) => point.join(" ")).join("L")}`;
-
-/** The transform that puts an item where it belongs on the page as it's turned now. */
-export function placeOf(item: { turn: number }, sheet: Sheet) {
-  const [w, h] = turned(sheet.size, item.turn);
-  return { matrix: turning(sheet.turn - item.turn, w, h), width: w, height: h };
-}
 
 /** Draws one item. The saved PDF is drawn from the same numbers, by lib/pdf/edit.ts. */
 export const ItemView = memo(function ItemView({ item, sheet, clear }: { item: Item; sheet: Sheet; /** Changes when a font has loaded, to draw it again. */ fonts?: number; /** Shows what's under it. */ clear?: boolean }) {
@@ -98,10 +92,4 @@ function FieldView({ item: { type, x, y, w, h, edge, ink, name, look, required }
       </svg>
     </>
   );
-}
-
-/** From a point on the page as it's seen now to where it was when an item was placed. */
-export function backTo(turn: number, sheet: Sheet, point: Point): Point {
-  const [w, h] = turned(sheet.size, sheet.turn);
-  return apply(turning(turn - sheet.turn, w, h), point);
 }
