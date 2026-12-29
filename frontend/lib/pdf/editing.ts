@@ -1,20 +1,22 @@
 import { PDFDocument } from "@cantoo/pdf-lib";
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import type { Line } from "@/lib/editor";
+import { under, type Flow } from "@/lib/flow";
 import { copyPages } from "./copy-pages";
 import { openPdf } from "./document";
 import { hideFields, readForm } from "./form";
 import { readNavigation } from "./navigation";
 import { drawPage, MOST_PIXELS, openForDrawing } from "./preview";
-import { changeContents, picturesOf, type Changes, type PagePicture } from "./page-pictures";
+import { changeContents, partsOf, picturesOf, type Changes, type PagePicture } from "./page-pictures";
 import { paragraphsOf } from "./paragraphs";
 import { readPage, type Fonts, type PageText } from "./read-page";
 import { viewOf } from "./stamp";
 
 type Open = Awaited<ReturnType<typeof openForDrawing>>;
-/** What a page says and shows, and which of its pictures can be changed. */
-export type PageParts = PageText & { own: PagePicture[] };
+/** What a page says and shows, which of its pictures can be changed, and what moves down when one of its lines gets longer. */
+export type PageParts = PageText & { own: PagePicture[]; below: (line: Line) => Flow | undefined };
 /** Two pages with the same key look the same. */
-export const keyOf = ({ removed, pictures }: Changes) => JSON.stringify([removed?.map(([show]) => show) ?? [], pictures?.map(({ n, items }) => [n, items.map(({ x, y, w, h, turn, file, url }) => [x, y, w, h, turn, file && url])]) ?? []]);
+export const keyOf = ({ removed, pictures, pushes }: Changes) => JSON.stringify([removed?.map(([show]) => show) ?? [], pushes?.map(({ by, flow }) => [by, flow.cut, flow.left]) ?? [], pictures?.map(({ n, items }) => [n, items.map(({ x, y, w, h, turn, file, url }) => [x, y, w, h, turn, file && url])]) ?? []]);
 const NOTHING = keyOf({});
 export type Editing = Awaited<ReturnType<typeof openForEditing>>;
 
@@ -73,7 +75,12 @@ export async function openForEditing(file: File, shown: PDFDocumentProxy, { form
     /** The words on a page. The pixels of pictures are skipped, so that looking through a long file is quick. */
     read(page: number) {
       reading ??= openForDrawing(file, undefined, { maxImageSize: 1 });
-      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined)).then((text) => ({ ...text, lines: paragraphsOf(text), own: picturesOf(doc.getPage(page)) }));
+      const known = texts.get(page) ?? reading.then(async (open) => readPage(await open.doc.getPage(page + 1), doc, page, fonts, everything ? "everything" : undefined)).then((text): PageParts => {
+        const [one, lines] = [doc.getPage(page), paragraphsOf(text)];
+        const { width, height } = viewOf(one);
+        let parts: ReturnType<typeof partsOf> | undefined;
+        return { ...text, lines, own: picturesOf(one), below: (line) => under(line, { ...text, lines }, (parts ??= partsOf(one)), [width, height]) };
+      });
       texts.set(page, known);
       return known;
     },

@@ -111,6 +111,7 @@
  "Your signature is now part of the page, like ink on paper. It doesn't come with a certificate that proves who signed, or that the file wasn't changed later.": "আপনার স্বাক্ষর এখন কাগজের কালির মতোই পৃষ্ঠার অংশ। এর সঙ্গে এমন কোনো সনদ নেই যা প্রমাণ করে কে স্বাক্ষর করেছেন, বা পরে ফাইল বদলায়নি।",
  "The words on this page are stored in a way that can't be changed here. You can add new text.": "এই পৃষ্ঠার শব্দগুলো যেভাবে রাখা আছে, তা এখানে বদলানো যায় না। নতুন লেখা যোগ করতে পারেন।",
  "This page has no words to change. It may be a scan or a picture. You can add new text.": "এই পৃষ্ঠায় বদলানোর মতো শব্দ নেই। হয়তো এটি স্ক্যান বা ছবি। নতুন লেখা যোগ করতে পারেন।",
+ "This page has no more room, so the text below can't move further down. Some words may cover others.": "এই পৃষ্ঠায় আর জায়গা নেই, তাই নিচের লেখা আর নামতে পারছে না। কিছু শব্দ অন্য শব্দের ওপর পড়তে পারে।",
  "The PDF's own font doesn't have all these letters, so those words use a similar one.": "PDF-এর নিজের ফন্টে সব অক্ষর নেই, তাই ওই শব্দগুলোতে কাছাকাছি ফন্ট ব্যবহার হচ্ছে।",
  "A shape covers what's under it, but doesn't remove it from the file.": "আকৃতি নিচের জিনিস ঢেকে রাখে, কিন্তু ফাইল থেকে মোছে না।",
  "{0} isn't a JPG or PNG picture that can be opened.": "{0} খোলা যায় এমন JPG বা PNG ছবি নয়।",

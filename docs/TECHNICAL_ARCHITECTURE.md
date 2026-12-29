@@ -90,7 +90,8 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 | `lib/type.ts` | Places letters. The screen and the file both use it, so they agree |
 | `lib/pdf/read-page.ts` | Finds the lines on a page, with the font, size, color and place of each letter |
 | `lib/pdf/paragraphs.ts` | Joins lines into paragraphs, with their alignment and line spacing |
-| `lib/pdf/page-pictures.ts` | Finds the pictures on a page, and moves, resizes, replaces or removes them |
+| `lib/pdf/page-pictures.ts` | Finds the pictures and everything else that's drawn on a page. Moves, resizes, replaces or removes pictures, and moves what's under a paragraph |
+| `lib/flow.ts` | Works out what's under a paragraph, and how far it moves |
 | `lib/pdf/bangla.ts` | Puts Bangla letters in spoken order, and notices when a PDF holds the wrong ones |
 | `lib/pdf/content.ts` | Finds and removes text commands in a page's contents |
 | `lib/pdf/typeset.ts` | Writes our own fonts into a PDF, with only the letters used |
@@ -103,10 +104,18 @@ PDF Editor and Annotate PDF are one workspace. In the first, additions become pa
 2. A line is offered only if every part can be written again exactly: known letters, one solid color, a font we understand, and commands that write nothing else. If not, the editor says that the words can't be changed.
 3. On a change, the old commands are taken out and leave a gap of the same width, so nothing else moves.
 4. The new line uses the PDF's own font, with the letters it has anywhere in the file. What wasn't changed keeps its exact spacing. If a letter is missing, or Bangla changes in the middle of a word, the whole line switches to our nearest font and the editor says so. Bangla words are also stored as plain text next to their shapes ("ActualText"), so that other apps can search them.
+5. A font's own list ("ToUnicode") says what its letters mean. PDF.js guesses where the list says nothing, and in a font with only some letters of Bangla the guess is often wrong. So those letters are never used for new words.
 
 Two libraries read the same page here: PDF.js says how it looks, and our own code changes the commands. If they don't agree on the number and the letters of the commands, no line is offered.
 
 Lines that belong together open as one paragraph. While it's typed in, `lib/type.ts` breaks the rows again. Rows that weren't changed keep their exact spacing.
+
+### How the page makes room for a longer paragraph
+
+- When a paragraph is opened, `under` in `lib/flow.ts` finds what's below it: commands that write text, drawn parts, pictures, and frames that have to get longer. It leaves out other columns, page numbers and footers, and counts how much room there is above those. That list stays with the paragraph as its `flow`.
+- How far things move isn't stored. `pushesOn` works it out from how high the paragraphs of a page are now, so undo and shorter text need nothing extra. A paragraph that was dragged away moves nothing.
+- `changeContents` changes the page: text gets another height above its line (`Ts`), and drawings and clips a matrix before them and its opposite after them. Links, form fields and comments get new places. The bytes of everything else stay as they are.
+- What was added in the editor, or changed below, moves in the same step (`flowing`).
 
 ### How pictures that are in the PDF are changed
 

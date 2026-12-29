@@ -140,8 +140,9 @@ export function withoutShows(bytes: Uint8Array, context: PDFContext, gaps: Map<n
 export function swap(bytes: Uint8Array, swaps: Map<number, { end: number; by: Uint8Array }>) {
   const parts: Uint8Array[] = [];
   let at = 0;
+  const between = (before: number | undefined, after: number | undefined) => new Uint8Array(isWord(before) && isWord(after) ? [32] : []); // or two commands would become one word
   for (const [start, { end, by }] of [...swaps].sort(([a], [b]) => a - b)) {
-    parts.push(bytes.subarray(at, start), by);
+    parts.push(bytes.subarray(at, start), between(bytes[start - 1], by[0]), by, between(by.at(-1), bytes[end]));
     at = end;
   }
   return join([...parts, bytes.subarray(at)]);

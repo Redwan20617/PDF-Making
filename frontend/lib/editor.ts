@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { Bookmark } from "./bookmarks";
+import type { Flow } from "./flow";
 import { ticks, type FieldItem } from "./form";
 import type { PageRef } from "./pages";
 import { FAMILIES, layOut } from "./type";
@@ -75,6 +76,8 @@ export type TextItem = Base & {
   /** From one row to the next, in letter heights. */
   leading?: number;
   line?: Line;
+  /** What's under it on the page, and moves down when it gets longer. */
+  flow?: Flow;
 };
 /** A new picture, or one of the PDF, which has no file until another one takes its place. */
 export type ImageItem = Base & Box & { kind: "image"; file?: File; /** How it looks. For one of the PDF, only until the page has been drawn again. */ url?: string; /** Its number on the page, and where it was. */ was?: { n: number; box: Box } };

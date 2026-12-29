@@ -45,7 +45,8 @@ function draw(item: Item, edge: number) {
       ),
     );
   }
-  if (item.kind === "image") return item.url && <image href={item.url} x={item.x} y={item.y} width={item.w} height={item.h} preserveAspectRatio="none" />;
+  // A picture of the PDF is only here until the page is drawn again. If it went away while it's pressed, the browser would drop the click.
+  if (item.kind === "image") return item.url && <image href={item.url} x={item.x} y={item.y} width={item.w} height={item.h} preserveAspectRatio="none" pointerEvents={item.was && "none"} />;
   if (item.kind === "note") {
     return (
       <g transform={`translate(${item.x} ${item.y})`} stroke="#333" strokeLinejoin="round">

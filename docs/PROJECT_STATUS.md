@@ -14,7 +14,27 @@ Last updated: 29 December 2026
 
 71 of 80 tools work. All of them can run in the browser, so none needs a rented server. The other nine can't be made without AI (six), accounts (one) or new server work (two), see "What's left".
 
-## Latest: whole paragraphs, pictures and several things at once in the PDF Editor
+## Latest: the page makes room when a paragraph grows
+
+In the PDF Editor, a paragraph that got longer covered what was under it. Now everything below it on the page moves down, and back up when the paragraph gets shorter again.
+
+- **What moves:** text, pictures, lines, tables, links, form fields, comments, and what was added in the editor. The frame of a table gets longer when text inside it does.
+- **What stays:** what's above or beside the paragraph, another column with running text, page numbers and footers. What stands below both columns moves.
+- **When the page is full,** things stop above the footer, and the editor says that some words may cover others. Nothing goes on to the next page.
+- It's part of the same step, so undo brings everything back. The page on the screen is drawn from what is saved.
+- **Also fixed: wrong letters in some Bangla files.** Some PDFs don't say what all of their letters mean. The editor guessed, so a "হ" could appear for each space that was typed. Letters without a meaning aren't used to write anymore, and they keep their width. An invisible joining mark showed as a "6" while typing. Justified rows with very wide gaps open as one text now, also when the rows next to them are stored in several pieces.
+- **Also fixed: two commands could touch.** In a PDF that leaves out the spaces between its commands, a changed command could stick to the one before it. Our viewer forgives that, but others leave the text out. `swap` in `content.ts` now puts a space between them. Changing text and pictures, Grayscale PDF and OCR PDF all go through it.
+- **Also fixed: a click could get lost.** Right after a picture of the PDF was changed, a click on it did nothing if the page was drawn again before the mouse button was let go.
+- **Files created:** `frontend/lib/flow.ts`.
+- **Files changed, mainly:** `frontend/lib/pdf/page-pictures.ts`, `content.ts`, `read-page.ts`, `paragraphs.ts`, `editing.ts` and `edit.ts`, `frontend/lib/editing-state.ts`, `frontend/components/tools/editor/`, `frontend/lib/live-tools.ts`, `frontend/bangla/`.
+- **New packages:** none. **Database changes:** none. **APIs created or changed:** none.
+- **Tested:** new tests for what moves and how far, for the changed page contents, for a turned and cropped page, for a full page, and for letters without a meaning, at phone and computer sizes. The whole version for the live site: 474 passed, 4 skipped on purpose. The version with our server: 442 passed, 48 skipped, because they are for the browser version or only for one screen size.
+- **Also checked:** one or two paragraphs per page were made longer in the sample PDFs, and all 181 pictures of before and after were looked at. The longest texts of the first page of 119 sample PDFs were moved there and back again: 117 pages look the same as before, and the other two are the same two as last time. 122 files in which a paragraph got longer were drawn by Chrome's PDF viewer and by Poppler too: both show the same as the editor. In one of them Poppler lacks a font, as before the change. With the new rule for justified rows, texts are grouped as before in all sample PDFs but one, where it's better.
+- **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
+- **Not on the live site yet.**
+- **Known limits:** see "Known limitations" below.
+
+## Before that: whole paragraphs, pictures and several things at once in the PDF Editor
 
 The PDF Editor changed one line at a time and couldn't touch pictures that were in the PDF already. Its tool "Edit text" is now "Edit PDF".
 
@@ -28,9 +48,9 @@ The PDF Editor changed one line at a time and couldn't touch pictures that were 
 - **Also checked:** in 118 sample PDFs, the longest texts of the first page were moved there and back and saved. 116 pages look the same as before. On the other two, words that were hidden under something came to the front. 150 pictures from the sample PDFs, each left alone, deleted, moved, made smaller, replaced and copied: left alone, the page is the same to the pixel, and nothing outside the picture's own box ever changed. 16,000 random steps of choosing, moving, deleting and undoing lost or doubled nothing. Finger gestures were tried with a phone's touch events in Chrome.
 - **Not checked:** a real phone, Safari and Firefox, and the new files in Adobe Acrobat.
 - **On the live site since 29 December 2026.** There, all 168 addresses in the sitemap open. On the English page at computer size and the Bangla page at phone size, a paragraph was changed, two lines were deleted together and the logo was moved, and the saved files were right. All tests for the browser version were run there too: 460 passed, 4 skipped on purpose.
-- **Known limits:** see "Known limitations" below. The main one: a paragraph that grows can cover what's under it, because the rest of the page doesn't move.
+- **Known limits:** see "Known limitations" below.
 
-## Before that: Bijoy to Unicode
+## Earlier: Bijoy to Unicode
 
 A new tool, and the first that isn't in the brief's list. Many offices, schools and courts in Bangladesh have Word files typed with Bijoy, in a font such as SutonnyMJ. Without that font, such text looks like "evsjv‡`k". The tool turns it into normal Bangla, in the browser, with no upload.
 
@@ -625,7 +645,7 @@ Checked separately, on a cloud machine:
 - Words inside drawings and charts stay part of a picture. Formulas (mathematical ones too), form fields, comments and bookmarks aren't carried over.
 - In PDF to Word, Excel and PowerPoint, scans stay pictures. Scanned PDF to Word and Scanned PDF to Excel are made for them. For PowerPoint, OCR PDF first and then PDF to PowerPoint works, with more to repair.
 - PDF to Word, Excel and PowerPoint refuse Bangla PDFs that hold only shapes, and point to Bangla OCR. Text in Bijoy fonts keeps its font there, and Bijoy to Unicode can change the Word file afterwards. None of this was tried with a real Bijoy document, because we have none.
-- **In the editor, a paragraph that grows can cover what's under it.** The rest of the page doesn't move. A row in the middle of a paragraph that starts with something like "1." splits it in two, and Arabic and Hebrew stay line by line.
+- **In the editor, text never moves on to the next page.** When a page is full, a paragraph that grows covers what's under it, and the editor says so. What moves is worked out from where things stand, so two lists side by side without lines between them can come apart. On pages with more than 4,000 drawn parts, such as maps, nothing moves. A row in the middle of a paragraph that starts with something like "1." splits it in two, and Arabic and Hebrew stay line by line.
 - **Changed words are drawn on top of the page.** Words that were partly or fully hidden under something else become visible when they're changed.
 - **Only real pictures can be chosen in the editor.** Logos and borders that are drawn with lines can't. Pictures inside an embedded drawing move only as a whole, and a few pictures sit in a tight frame that cuts them off when they're moved out of it.
 - When Bangla changes in the middle of a word, the whole line switches to our nearest Bangla font. Text on its side, with see-through color, or inside embedded drawings can't be changed.

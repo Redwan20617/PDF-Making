@@ -1,10 +1,12 @@
 import { PDFDict, PDFDocument, PDFName } from "@cantoo/pdf-lib";
 import { changeItem, chosenIn, commit, gather, redo, removedIn, removeSelected, settle, start, undo, type State } from "@/lib/editing-state";
-import { aligned, type ImageItem, type Letter, type Line, type Look, type ShapeItem, type TextItem } from "@/lib/editor";
+import { aligned, fromLine, type ImageItem, type Letter, type Line, type Look, type ShapeItem, type TextItem } from "@/lib/editor";
 import { find } from "@/lib/find";
+import { flowing, pushesOn, under, type Flow } from "@/lib/flow";
 import { makesSense, spoken } from "@/lib/pdf/bangla";
 import { findShows, readContents, withoutShows, writeContents } from "@/lib/pdf/content";
-import { changeContents, picturesOf } from "@/lib/pdf/page-pictures";
+import { changeContents, partsOf, picturesOf } from "@/lib/pdf/page-pictures";
+import { paragraphsOf } from "@/lib/pdf/paragraphs";
 import { cursorAt, layOut, nearestTo, retyped } from "@/lib/type";
 import { expect, test } from "./fixtures";
 
@@ -146,6 +148,16 @@ test("a changed paragraph flows, and rows that don't have to change stay as they
   expect(ends[2]).toBeCloseTo(20);
 });
 
+test("a row that's stretched far stays whole, and the cells of a table stay apart", () => {
+  const texts = (rows: [string, number][][]) => {
+    const lines = rows.flatMap((row, y) => row.map(([text, x]) => ({ ...wordsOf([text]).line!, x, y: y * 12, width: text.length * 5 })));
+    return paragraphsOf({ lines: lines.map((line, i) => ({ ...line, shows: [i] })), cells: [], shows: [], rules: [] } as unknown as Parameters<typeof paragraphsOf>[0]).map(({ text }) => text);
+  };
+  const stretched: [string, number][] = [["cccc", 0], ["dddd", 32], ["eeeeeee", 65]];
+  expect(texts([[["aaaaaa", 0], ["bbbbbbbbbbbbb", 35]], stretched])).toEqual(["aaaaaa bbbbbbbbbbbbb cccc dddd eeeeeee"]); // the row above is in two pieces, close together
+  expect(texts([[["aaaa", 0], ["bbbb", 32], ["fffffff", 65]], stretched])).toHaveLength(6);
+});
+
 test("the cursor stands where the letters are, and goes where it's put", () => {
   const paragraph = wordsOf(["aaaa bbbb ", "cccc ddd ", "eeee"]);
   const layout = layOut(paragraph, 500);
@@ -181,6 +193,89 @@ test("undo knows what counts as a step", () => {
   expect(undo(gone).present.removed).toEqual({});
   // A new change ends what could be redone.
   expect(commit(undo(gone), { items: [] }).future).toEqual([]);
+});
+
+test("finds what's under a paragraph, and how far it moves when the paragraph gets longer", () => {
+  let shows = 0;
+  const at = (x: number, y: number, rows: string[], width = 200): Line => {
+    const { line } = wordsOf(rows);
+    return { ...line!, x, y, width, shows: [shows++], rows: line!.rows };
+  };
+  const paragraph = at(50, 100, ["aaaa bbbb ", "cccc ddd ", "eeee"]); // to 124
+  const lines = [
+    paragraph,
+    at(50, 150, ["below"]), // 1
+    at(50, 170, ["a ", "b ", "c ", "d "]), // 2: to 206
+    at(320, 100, ["a ", "b ", "c "]), // 3: the other column
+    at(320, 150, ["a ", "b ", "c "]), // 4
+    at(50, 300, ["under both columns"], 470), // 5
+    at(320, 340, ["and what follows"]), // 6
+    at(280, 700, ["Page 1"], 30), // 7: 0.875 of the height
+    at(50, 780, ["Made by us"]), // 8
+  ];
+  const page = { lines, cells: [], shows: lines.map((_, i) => i), gaps: lines.map(() => 0), pictured: 0, rules: [] } as unknown as Parameters<typeof under>[1];
+  const parts: Parameters<typeof under>[2]["parts"] = [
+    { kind: "path", box: { x: 0, y: 0, w: 600, h: 800 } }, // 0: the color of the page
+    { kind: "clip", box: { x: 40, y: 220, w: 220, h: 60 } }, // 1
+    { kind: "picture", picture: 0, box: { x: 50, y: 230, w: 100, h: 40 }, within: 1 }, // 2
+    { kind: "picture", picture: 1, box: { x: 320, y: 230, w: 100, h: 40 } }, // 3
+  ];
+  const flow = under(paragraph, page, { parts, clips: [] }, [600, 800])!;
+  expect([[...flow.shows], [...flow.parts], [...flow.pictures], [...flow.tall]]).toEqual([[1, 2, 5, 6], [2, 1], [0], []]);
+  // In the frame of a table, the frame gets longer, and the row beside it goes along.
+  const framed = under(paragraph, page, { parts: [{ kind: "path", straight: true, box: { x: 45, y: 88, w: 210, h: 45 } }, { kind: "path", straight: true, box: { x: 255, y: 88, w: 60, h: 45 } }], clips: [] }, [600, 800])!;
+  expect([...framed.tall]).toEqual([0, 1]);
+
+  const open: TextItem = { ...fromLine(paragraph, { id: 1, sheet: 1, turn: 0 }), flow };
+  expect(pushesOn([open])).toEqual([]);
+  const longer = retyped(open, `${open.text}\na\nb`);
+  const [push] = pushesOn([longer]);
+  expect([push.by, push.short]).toEqual([expect.closeTo(24), false]);
+  expect(pushesOn([{ ...longer, x: 90 }])).toEqual([]); // moved away
+  const [most] = pushesOn([retyped(open, open.text + "\na".repeat(60))]);
+  expect([most.by, most.short]).toEqual([expect.closeTo(flow.room), true]);
+
+  // What was added goes along, but what someone puts somewhere in the same step stays there.
+  const sheets = [{ id: 1, page: 0, turn: 0, size: [600, 800] }] as State["present"]["sheets"];
+  const mark = (id: number, x: number, y: number): ShapeItem => ({ id, sheet: 1, turn: 0, kind: "shape", shape: "rectangle", x, y, w: 10, h: 10, color: "#000000", thick: 1 });
+  const [low, high, beside] = [mark(2, 60, 160), mark(3, 60, 60), mark(4, 330, 160)];
+  const ys = (items: ReturnType<typeof flowing>) => (items as ShapeItem[]).map(({ y }) => Math.round(y));
+  const grown = flowing([open, low, high, beside], [longer, low, high, beside], sheets);
+  expect(ys(grown).slice(1)).toEqual([184, 60, 160]);
+  expect(ys(flowing(grown, [open, ...grown.slice(1)], sheets)).slice(1)).toEqual([160, 60, 160]);
+  expect(ys(flowing([open, low], [longer, { ...low, y: 170 }], sheets)).slice(1)).toEqual([170]);
+});
+
+test("moves what's under a paragraph in the contents of the page", async () => {
+  const doc = await PDFDocument.create();
+  const page = doc.addPage([600, 800]);
+  const link = doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [50, 390, 90, 410], QuadPoints: [50, 410, 90, 410, 50, 390, 90, 390] }));
+  page.node.set(PDFName.of("Annots"), doc.context.obj([link]));
+  const commands = [
+    String.raw`BT /F 10 Tf 1 0 0 1 50 600 Tm (first) Tj 1 0 0 1 50 400 Tm (dash \226 `, // then a byte that isn't ASCII
+    ") Tj 0 -20 Td 3 Ts(raised)Tj 0 Ts 1 0.2 0 1 50 360 Tm [(slanted)] TJ (next) ' ET",
+    "40 380 m 40 620 l S", // beside both
+    "q 50 300 40 20 re W n 0 0 1 rg 50 300 40 20 re f Q",
+  ];
+  const bytes = [...ascii(commands[0]), 0x92, ...ascii(commands.slice(1).join("\n"))];
+  writeContents(page, Uint8Array.from(bytes));
+  const { parts } = partsOf(page);
+  expect(parts.map(({ kind }) => kind)).toEqual(["path", "clip", "path"]);
+  const flow: Flow = { high: 0, edge: 600, cut: 210, left: -Infinity, right: Infinity, across: Infinity, until: Infinity, room: 100, shows: new Set([1, 2, 3, 4]), parts: new Set([1, 2]), pictures: new Set(), tall: new Set([0]) };
+  await changeContents(page, { pushes: [{ by: 30, flow }] });
+
+  const after = partsOf(page).parts.map(({ box }) => box);
+  expect(after[0]).toMatchObject({ y: 180, h: 270 });
+  expect(after.slice(1).map(({ y, h }) => [y, h])).toEqual([[510, 20], [510, 20]]);
+  const now = readContents(page);
+  expect(findShows(now, doc.context).map(({ codes }) => codes.length)).toEqual([5, 7, 6, 7, 4].map((length, i) => (i === 1 ? length + 1 : length)));
+  expect([...now]).toEqual(expect.arrayContaining([0x92]));
+  const said = new TextDecoder("latin1").decode(now);
+  expect(said).toMatch(/\(first\) Tj/);
+  expect(said).toMatch(/-30(\.0+)? Ts \(dash/);
+  expect(said).toMatch(/3 Ts -27(\.0+)? Ts \(raised\)Tj 3(\.0+)? Ts 0 Ts/); // "3 Ts-27 Ts" would be one word to most readers
+  const annotation = doc.context.lookup(link, PDFDict);
+  expect([annotation.get(PDFName.of("Rect"))!.toString(), annotation.get(PDFName.of("QuadPoints"))!.toString()]).toEqual(["[ 50 360 90 380 ]", "[ 50 380 90 380 50 360 90 360 ]"]);
 });
 
 test("several things are chosen, changed and deleted in one step", () => {

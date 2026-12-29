@@ -4,9 +4,9 @@ import { around, times, type Box, type Letter, type Line, type Look, type Matrix
 import { isBijoy } from "@/lib/office";
 import { ROW } from "@/lib/type";
 import { makesSense, spoken } from "./bangla";
-import { findShows, readContents, type Show } from "./content";
+import { findShows, readContents, unpacked, type Show } from "./content";
 
-type Drawn = Letter & { /** In letter heights. */ x: number; text: string; /** Where its text starts and ends in the text of its piece. */ from: number; to: number };
+type Drawn = Letter & { /** In letter heights. */ x: number; /** What the font has for it, also where that should be a space. */ shape: string; text: string; /** Where its text starts and ends in the text of its piece. */ from: number; to: number };
 /** Letters written by one command. */
 type Piece = {
   /** Its place among the page's commands that write text. Missing inside an embedded form. */
@@ -149,7 +149,8 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
       if (rules.length < 20_000) rules.push(...linesIn(args[1][0], now.matrix, !stroked)); // a map can have millions
     } else if (command === OPS.showText) {
       const { size } = now;
-      const unit = (page.commonObjs.has(now.font) && page.commonObjs.get(now.font)?.fontMatrix?.[0]) || 0.001; // some fonts count in units of their own
+      const font = page.commonObjs.has(now.font) ? page.commonObjs.get(now.font) : undefined;
+      const unit = font?.fontMatrix?.[0] || 0.001; // some fonts count in units of their own
       const show = forms ? undefined : shows++;
       let x = 0;
       const letters: Drawn[] = [];
@@ -157,7 +158,8 @@ async function readPieces(page: PDFPageProxy, also?: Also) {
         if (typeof part === "number") x -= (part * size) / 1000;
         else {
           const space = /^[^\S\0-\x1f]+$/.test(part.unicode); // `isSpace` only tells that its code is 32, which can be any letter
-          letters.push({ char: space ? " " : part.fontChar, code: 0, x: x / size, width: part.width * unit, text: part.unicode, space, from: 0, to: 0 }); // a font can show its space as a box
+          const shape = part.isInFont || font?.missingFile ? part.fontChar : ""; // a mark that joins letters can have none
+          letters.push({ char: space ? " " : shape, shape, code: 0, x: x / size, width: part.width * unit, text: part.unicode, space, from: 0, to: 0 }); // a font can show its space as a box
           x += part.width * unit * size + now.letter + (part.isSpace ? now.word : 0);
         }
       }
@@ -239,6 +241,21 @@ export function styleOf(font: PDFDict): Style {
   };
 }
 
+/** The letters whose meaning a font's own list tells. PDF.js guesses the others, and a font with only some letters of Bangla can have any of them where a space should be. Nothing for a font without a list that can be read. */
+function meantIn(font?: PDFObject) {
+  const list = font instanceof PDFDict ? font.lookup(PDFName.of("ToUnicode")) : undefined;
+  let text;
+  try {
+    text = new TextDecoder("latin1").decode(unpacked(list as PDFStream));
+  } catch {
+    return undefined;
+  }
+  const ranges = [...text.matchAll(/beginbf(char|range)([^]*?)endbf/g)].flatMap(([, kind, rows]) =>
+    [...rows.matchAll(kind === "char" ? /<([\da-f\s]+)>\s*<[^>]*>/gi : /<([\da-f\s]+)>\s*<([\da-f\s]+)>\s*(?:<[^>]*>|\[[^[\]]*\])/gi)].map(([, first, last = first]) => [first, last].map((code) => parseInt(code.replace(/\s/g, ""), 16))),
+  );
+  return ranges.length ? (code: number) => ranges.some(([first, last]) => code >= first && code <= last) : undefined;
+}
+
 /** Everything written on a page: each letter's place, and the lines whose words can be changed. */
 export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: number, fonts: Fonts, also?: Also): Promise<PageText> {
   const { pieces, gaps, shows: count, pictured, rules, pictures, faces } = await readPieces(page, also);
@@ -272,6 +289,7 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
 
   // The two readings of a page must agree on every letter before any of its text can be changed.
   const bytesPer = new Map<string, number>();
+  const meant = new Map<string, ReturnType<typeof meantIn>>();
   const known = pieces.map(({ show, letters, font }) => {
     const codes = show === undefined ? undefined : shows[show]?.codes;
     const bytes = codes && codes.length / letters.length;
@@ -279,9 +297,11 @@ export async function readPage(page: PDFPageProxy, doc: PDFDocument, index: numb
     bytesPer.set(font, bytes);
     const chars = fonts.get(font) ?? new Map<string, Letter>();
     fonts.set(font, chars);
+    if (!meant.has(font)) meant.set(font, meantIn(list?.lookup(PDFName.of(shows[show!].font ?? ""))));
     letters.forEach((letter, i) => {
       letter.code = bytes === 1 ? codes[i] : (codes[i * 2] << 8) | codes[i * 2 + 1];
-      if (letter.text.replace(NOTHING, "") === letter.text && !chars.has(letter.text)) chars.set(letter.text, letter);
+      if (letter.space && /^\S+$/.test(shows[show!].actual?.text ?? "")) [letter.char, letter.space] = [letter.shape, false]; // a letter after all
+      if (letter.text.replace(NOTHING, "") === letter.text && !chars.has(letter.text) && (meant.get(font)?.(letter.code) ?? true)) chars.set(letter.text, letter);
     });
     return true;
   });

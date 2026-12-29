@@ -1,5 +1,6 @@
 import { PDFHexString, PDFName, PDFOperator, PDFString, type PDFDocument, type PDFOperatorNames, type PDFPage } from "@cantoo/pdf-lib";
 import { apply, arrowHead, isComment, isOwn, isStraight, markLine, NOTE_LINES, NOTE_SHAPE, picturesIn, smooth, type Draft, type InkItem, type Item, type Point, type ShapeItem, type TextItem } from "@/lib/editor";
+import { pushesOn } from "@/lib/flow";
 import { isSimple, layOut, loadFonts } from "@/lib/type";
 import { arrange } from "./arrange";
 import { dropUnused, openPdf, savePdf, type WorkOptions } from "./document";
@@ -170,7 +171,7 @@ export async function editPdf(file: File, { sheets, items, removed, pictures = {
   const source = await openPdf(file);
   const itemsOn = (id: number) => items.filter((item) => item.sheet === id);
   for (const { id, page } of used) {
-    if (page !== null && (removed[page]?.length || pictures[page]?.length)) await changeContents(source.getPage(page), { removed: removed[page], pictures: picturesIn(pictures[page], itemsOn(id)) });
+    if (page !== null && (removed[page]?.length || pictures[page]?.length)) await changeContents(source.getPage(page), { removed: removed[page], pictures: picturesIn(pictures[page], itemsOn(id)), pushes: pushesOn(itemsOn(id)) });
   }
   const onPage = () => report(`Writing changes ${Math.min(step, used.length)} of ${used.length}`);
   const written = used.filter(({ page }) => page !== null);

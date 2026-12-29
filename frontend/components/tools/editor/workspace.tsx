@@ -9,6 +9,7 @@ import { toast } from "@/components/ui/toast";
 import { LOCALE } from "@/lib/bangla";
 import { aligned, boundsOf, isComment, turned, type Item, type Sheet } from "@/lib/editor";
 import { changeItem, commit, redo, removedIn, selectedIn, settle, undo } from "@/lib/editing-state";
+import { pushesOn } from "@/lib/flow";
 import { baseName, plural } from "@/lib/format";
 import { keepsEveryPage } from "@/lib/pages";
 import { editPdf } from "@/lib/pdf/edit";
@@ -130,7 +131,8 @@ function Editor({ pdf, annotating, signing = false, onStartOver, reader }: Props
   useEffect(() => registerFonts(() => setFonts((now) => now + 1)), []);
 
   const warning =
-    selected?.kind === "text" && selected.line && selected.text && layOut(selected, Infinity).replaced ? "The PDF's own font doesn't have all these letters, so those words use a similar one."
+    selected?.kind === "text" && pushesOn(present.items.filter((item) => item.sheet === selected.sheet)).some(({ item, short }) => item === selected && short) ? "This page has no more room, so the text below can't move further down. Some words may cover others."
+    : selected?.kind === "text" && selected.line && selected.text && layOut(selected, Infinity).replaced ? "The PDF's own font doesn't have all these letters, so those words use a similar one."
     : selected?.kind === "shape" && selected.fill && !annotating ? "A shape covers what's under it, but doesn't remove it from the file."
     : selected ? undefined : unchangeable;
 

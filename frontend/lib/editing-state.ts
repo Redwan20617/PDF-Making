@@ -1,3 +1,4 @@
+import { flowing } from "./flow";
 import { isOwn, type Draft, type ImageItem, type Item, type TextItem } from "./editor";
 
 type Shows = Draft["removed"][number];
@@ -46,13 +47,13 @@ export function commit(state: State, change: Partial<Draft>, key?: string): Stat
   return { ...state, past: joins ? state.past : [...state.past, state.present], present: { ...state.present, ...change }, future: [], key };
 }
 
-/** Changes one thing or several in one step. */
+/** Changes one thing or several in one step. When a paragraph gets longer, that also moves what's below it. */
 export function changeItem(state: State, item: Item | Item[], key?: string): State {
   const changed = new Map([item].flat().map((one) => [one.id, one]));
   const isChanged = ({ item }: Opened) => changed.has(item.id);
   const opened = state.pending?.filter(isChanged) ?? [];
   const items = [...state.present.items.map((one) => changed.get(one.id) ?? one), ...opened.map(({ item }) => changed.get(item.id)!)];
-  return { ...commit(state, { items, ...takenBy(opened, state.present) }, key), pending: state.pending?.filter((one) => !isChanged(one)) };
+  return { ...commit(state, { items: flowing(state.present.items, items, state.present.sheets), ...takenBy(opened, state.present) }, key), pending: state.pending?.filter((one) => !isChanged(one)) };
 }
 
 /** Selects nothing, and drops what was opened but not used. */

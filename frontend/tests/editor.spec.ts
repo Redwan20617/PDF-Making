@@ -1,4 +1,4 @@
-import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, StandardFonts } from "@cantoo/pdf-lib";
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFHexString, PDFName, PDFRawStream, rgb, StandardFonts } from "@cantoo/pdf-lib";
 import type { Page } from "@playwright/test";
 import { act, choose, contains, download, expect, makeImage, makePdf, on, pageTexts, pick, settle, sheet, test, wholePage, withOrientation } from "./fixtures";
 
@@ -83,8 +83,8 @@ test("changes words that are already in the PDF, and takes the old ones out", as
   await page.getByRole("button", { name: `Change: ${LINES[2]}` }).click();
   await page.keyboard.press("Escape");
   await page.keyboard.press("Delete");
-  // The old picture of the page stays until the new one is ready, so wait until the third line is gone from it.
-  const empty = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, canvas.height * 0.32, canvas.width, canvas.height * 0.06).data.every((part) => part === 255);
+  // The old picture of the page stays until the new one is ready, so wait until the third line is gone from it. The first is on two rows now, so the second is lower.
+  const empty = (canvas: HTMLCanvasElement) => canvas.getContext("2d")!.getImageData(0, canvas.height * 0.345, canvas.width, canvas.height * 0.08).data.every((part) => part === 255);
   await expect.poll(() => page.locator("[data-scroller] canvas").evaluate(empty)).toBe(true);
   const seen = await sheet(page).screenshot();
 
@@ -110,6 +110,37 @@ test("says when the PDF's own font lacks a letter, and uses a similar one", asyn
   expect(await copied(bytes)).toContain("Second line stays, নতুন লেখা");
 });
 
+test("letters whose meaning the file doesn't tell aren't used to write", async ({ page }) => {
+  // The font's list leaves out "!" and what stands where a space should be. The second is a "হ", as the text next to it says.
+  const doc = await PDFDocument.create();
+  const { context } = doc;
+  const one = doc.addPage([400, 500]);
+  const list = context.register(context.flateStream("1 begincodespacerange <00> <FF> endcodespacerange 1 beginbfrange <41> <5A> <0041> endbfrange endcmap"));
+  one.node.set(PDFName.of("Resources"), context.obj({ Font: { F: context.register(context.obj({ Type: "Font", Subtype: "Type1", BaseFont: "Helvetica", ToUnicode: list })) } }));
+  one.node.set(PDFName.of("Contents"), context.register(context.flateStream("BT /F 20 Tf 60 400 Td (AB!) Tj 0 -100 Td /Span <</ActualText <FEFF09B9>>> BDC ( ) Tj EMC (CD) Tj ET")));
+  await open(page, { name: "partly.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await pick(page, "Edit PDF");
+  const similar = page.getByText("The PDF's own font doesn't have all these letters");
+  await page.getByRole("button", { name: "Change: AB!" }).click();
+  await field(page).fill("AB! A");
+  await expect(field(page)).toHaveValue("AB! A");
+  await expect(similar).toBeHidden();
+  await field(page).fill("AB! !");
+  await expect(similar).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Change: হCD" }).click();
+  await field(page).fill("হCD D");
+  // The letter keeps its width: 0.278 of its height.
+  await expect.poll(() => sheet(page).locator("text tspan").evaluateAll((letters) => letters.slice(-5).map((letter) => Math.round(Number(letter.getAttribute("x")))))).toContain(6);
+  expect(contains((await save(page)).doc, "/ActualText <feff09b900430044>")).toBe(true);
+  // A broken list doesn't keep the words from being read.
+  one.node.Resources()!.lookup(PDFName.of("Font"), PDFDict).lookup(PDFName.of("F"), PDFDict).set(PDFName.of("ToUnicode"), context.register(context.stream("broken", { Filter: "FlateDecode" })));
+  await open(page, { name: "broken.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await pick(page, "Edit PDF");
+  await expect(page.getByRole("button", { name: "Change: AB!" })).toBeVisible();
+});
+
 const PARAGRAPH = ["Rice prices rose again in the northern", "districts last week. Farmers say that the", "early rain washed away a third of what they", "had sown, and that seed is hard to find."];
 
 /** A paragraph with a bold word in it, and a line below it. */
@@ -128,6 +159,92 @@ async function report() {
   page.drawText("Page 1", { x: 180, y: 40, size: 15, font });
   return { name: "report.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) };
 }
+
+test("what's below a paragraph moves down when it gets longer, and back when it doesn't", async ({ page }) => {
+  const doc = await PDFDocument.load((await report()).buffer);
+  const [first, font] = [doc.getPage(0), await doc.embedFont(StandardFonts.TimesRoman)];
+  first.drawText("Signed by the chairman", { x: 50, y: 300, size: 15, font });
+  first.drawRectangle({ x: 50, y: 230, width: 100, height: 40, color: rgb(0, 0, 1) });
+  first.node.set(PDFName.of("Annots"), doc.context.obj([doc.context.register(doc.context.obj({ Type: "Annot", Subtype: "Link", Rect: [50, 296, 200, 312], Border: [0, 0, 0], A: { S: "URI", URI: PDFHexString.fromText("https://example.com") } }))]));
+  await open(page, { name: "notice.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await wholePage(page);
+  await pick(page, "Edit PDF");
+  const top = (text: string) => async () => Math.round(Number(await page.getByRole("button", { name: `Change: ${text}` }).getAttribute("y")));
+  const [signed, foot] = [top("Signed by the chairman"), top("Page 1")];
+  const [high, low] = [await signed(), await foot()];
+  /** How far down the page the blue drawing begins. */
+  const drawing = () =>
+    page.locator("[data-scroller] canvas").evaluate((canvas: HTMLCanvasElement) => {
+      const { data } = canvas.getContext("2d")!.getImageData(canvas.width / 4, 0, 1, canvas.height);
+      for (let y = 0; y < canvas.height; y++) if (data[y * 4] < 50 && data[y * 4 + 2] > 200) return Math.round((y / canvas.height) * 500);
+    });
+  await expect.poll(drawing).toBe(230);
+
+  await page.getByRole("button", { name: /^Change: Rice/ }).click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.type(" They ask for help before the winter comes, and so do most people in the towns.");
+  await expect.poll(signed).toBe(high + 36); // two rows
+  expect(await foot()).toBe(low);
+  await expect.poll(drawing).toBe(266);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(signed).toBe(high);
+  await expect.poll(drawing).toBe(230);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await expect.poll(signed).toBe(high + 36);
+
+  // What moved can be changed itself, and stays where it is then.
+  await page.getByRole("button", { name: "Change: Signed by the chairman" }).click();
+  await field(page).press("ControlOrMeta+End");
+  await page.keyboard.type(" and me");
+  await page.keyboard.press("Escape");
+  const { bytes, doc: saved } = await save(page);
+  const { getDocument } = await import("pdfjs-dist/legacy/build/pdf.mjs");
+  const { items } = await (await (await getDocument({ data: new Uint8Array(bytes), verbosity: 0 }).promise).getPage(1)).getTextContent();
+  const heightOf = (text: string) => items.flatMap((item) => ("str" in item && item.str.includes(text) ? [Math.round(item.transform[5])] : []));
+  expect([heightOf("Rice"), heightOf("Signed"), heightOf("Page 1")]).toEqual([[400], [264], [40]]);
+  expect(comments(saved)[0].list("Rect")).toEqual([50, 260, 200, 276]);
+});
+
+test("what moves down on a turned and cropped page is saved as it's shown", async ({ page }) => {
+  // Written from the bottom to the top of the paper, and turned to be read.
+  const doc = await PDFDocument.create();
+  const [sideways, font] = [doc.addPage([500, 400]), await doc.embedFont(StandardFonts.TimesRoman)];
+  LINES.forEach((line, n) => sideways.drawText(line, { x: 100 + n * 40, y: 60, size: 18, font, rotate: degrees(90) }));
+  sideways.setRotation(degrees(90));
+  sideways.setCropBox(30, 20, 440, 360);
+  await open(page, { name: "turned.pdf", mimeType: "application/pdf", buffer: Buffer.from(await doc.save()) });
+  await wholePage(page);
+  await pick(page, "Edit PDF");
+  const second = page.getByRole("button", { name: `Change: ${LINES[1]}` });
+  await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
+  const before = Number(await second.getAttribute("y"));
+  await field(page).fill(LINES[0] + "\nand more\nand more");
+  await expect.poll(async () => Number(await second.getAttribute("y"))).toBeGreaterThan(before + 30);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await pick(page, "Select");
+  await page.mouse.move(1, 1);
+  await page.waitForTimeout(400); // the page is drawn again after it was changed
+  const seen = await sheet(page).screenshot();
+  const { bytes, file } = await save(page);
+  expect((await copied(bytes)).replace(/\s/g, "")).toContain(LINES[1].replace(/\s/g, ""));
+  await open(page, file);
+  await wholePage(page);
+  await expect.poll(() => difference(page, seen)).toBeLessThan(0.002);
+});
+
+test("says when a page has no room left for a longer paragraph", async ({ page }) => {
+  await open(page, await letter());
+  await pick(page, "Edit PDF");
+  await page.getByRole("button", { name: `Change: ${LINES[0]}` }).click();
+  const full = page.getByText("This page has no more room");
+  await field(page).fill(LINES[0] + "\nand more".repeat(5));
+  await expect(page.getByRole("button", { name: `Change: ${LINES[1]}` })).toBeVisible();
+  await expect(full).toBeHidden();
+  await field(page).fill(LINES[0] + "\nand more".repeat(30));
+  await expect(full).toBeVisible();
+});
 
 test("changes a whole paragraph: the words after a change move along", async ({ page }) => {
   const original = await report();
@@ -236,7 +353,12 @@ test("moves, resizes, replaces and deletes pictures that are already in the PDF"
   await expect(picture).toHaveCount(2);
   await act(page, "Delete");
   await expect(picture).toHaveCount(1);
-  await on(page, [[0.2, 0.14]]);
+  // A click counts, even when the page is drawn again before it ends.
+  const { x, y, width, height } = (await sheet(page).boundingBox())!;
+  await page.mouse.move(x + width * 0.2, y + height * 0.14);
+  await page.mouse.down();
+  await expect(sheet(page).locator("image")).toHaveCount(0);
+  await page.mouse.up();
   await page.keyboard.press("Delete");
   await expect(picture).toHaveCount(0);
   for (let i = 0; i < 3; i++) await act(page, "Undo");

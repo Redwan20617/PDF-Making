@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, FilePlus, RotateCw, Trash2 } from "lucide-react";
 import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { SortableArea, useSortableItem } from "@/components/ui/sortable";
 import { isOwn, picturesIn, turned, type Item, type Sheet } from "@/lib/editor";
+import { pushesOn } from "@/lib/flow";
 import type { Editing } from "@/lib/pdf/editing";
 import { ItemView } from "./item-view";
 import { Picture } from "./sheet-view";
@@ -81,7 +82,7 @@ const Thumb = memo(
         >
           <span ref={box} className="grid size-26 place-items-center">
             <span className="pointer-events-none relative block bg-white ring-1 ring-line" style={{ width: width * zoom, height: height * zoom }}>
-              {near && sheet.page !== null && <Picture reader={reader} page={sheet.page} removed={removed} pictures={picturesIn(pictures, items)} zoom={zoom} turn={sheet.turn} width={width} />}
+              {near && sheet.page !== null && <Picture reader={reader} page={sheet.page} removed={removed} pictures={picturesIn(pictures, items)} pushes={pushesOn(items)} zoom={zoom} turn={sheet.turn} width={width} />}
               {near && (
                 <svg viewBox={`0 0 ${width} ${height}`} className="absolute inset-0 size-full" aria-hidden>
                   {items.filter((item) => !isOwn(item)).map((item) => (

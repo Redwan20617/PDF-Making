@@ -1,6 +1,7 @@
 "use client";
 import { memo, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent, type RefObject } from "react";
 import { boundsOf, fromLine, handlesOf, isOwn, moved, movedOn, picturesIn, resized, seenBox, turned, turning, type Box, type Handle, type ImageItem, type InkItem, type Item, type Line, type MarkItem, type NoteItem, type PictureChange, type Point, type ShapeItem, type Sheet, type TextItem } from "@/lib/editor";
+import { cellsNow, downBy, pushesOn, type Push } from "@/lib/flow";
 import { FIELDS, ticks, type FieldItem, type NewField } from "@/lib/form";
 import { readable } from "@/lib/links";
 import { keyOf, type Editing, type PageParts } from "@/lib/pdf/editing";
@@ -124,7 +125,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
   useEffect(() => {
     if (!wantsText) return;
     let current = true;
-    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0, rules: [], pictures: [], looks: [], own: [] }));
+    void reader.read(page!).then((found) => current && setText(found), () => current && setText({ cells: [], lines: [], gaps: [], shows: [], hidden: [], pictured: 0, rules: [], pictures: [], looks: [], own: [], below: () => undefined }));
     return () => void (current = false);
   }, [reader, page, wantsText]);
 
@@ -138,9 +139,10 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
 
   const lines = tool === "edit" && text ? text.lines.filter(({ shows }) => !removed?.some(([show]) => show === shows[0]) && !(selected?.kind === "text" && selected.line?.shows[0] === shows[0])) : [];
   const changes = picturesIn(pictures, items);
+  const pushes = pushesOn(items);
   const look = keyOf({ pictures: changes });
   const [drawn, setDrawn] = useState(look); // which pictures the page shows, and where
-  const untouched = tool === "edit" && text ? text.own.filter(({ n }) => !pictures?.includes(n) && ![selected, ...(group ?? [])].some((one) => isOwn(one) && one.was.n === n)).map(({ n, box }): ImageItem => ({ id: -1 - n, sheet: sheet.id, turn: 0, kind: "image", ...box, was: { n, box } })) : [];
+  const untouched = tool === "edit" && text ? text.own.filter(({ n }) => !pictures?.includes(n) && ![selected, ...(group ?? [])].some((one) => isOwn(one) && one.was.n === n)).map(({ n, box }): ImageItem => ({ id: -1 - n, sheet: sheet.id, turn: 0, kind: "image", ...box, y: box.y + downBy(pushes, "pictures", n), was: { n, box } })) : [];
   // Pictures of the PDF are below everything that was added. Of those, small ones are on top, or a large one would keep people from choosing them.
   const all = [...[...untouched, ...items.filter(isOwn)].sort((a, b) => b.w * b.h - a.w * a.h), ...items.filter((item) => !isOwn(item))];
 
@@ -157,7 +159,8 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     context.drawImage(page, 0, 0, width, height);
     return canvas.toDataURL("image/webp");
   }
-  const openLine = (line: Line) => ({ item: fromLine(line, { ...base(), turn: 0 }), shows: line.shows.map((show): [number, number] => [show, text!.gaps[show]]) });
+  const lineNow = (line: Line) => moved(fromLine(line, { ...base(), turn: 0 }), 0, downBy(pushes, "shows", line.shows[0]));
+  const openLine = (line: Line) => ({ item: { ...lineNow(line), flow: text!.below(line) }, shows: line.shows.map((show): [number, number] => [show, text!.gaps[show]]) });
   const openPicture = (item: ImageItem) => ({ item: { ...item, id: on.nextId() }, shows: [] });
   const targetOf = (target: EventTarget): { item?: Item; handle?: Handle; shows?: [number, number][] } => {
     const find = (name: string) => (target as Element).closest(`[data-${name}]`)?.getAttribute(`data-${name}`);
@@ -237,7 +240,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
       setLive({ ...item, points: [...item.points] });
     } else if (item.kind === "mark") {
       if (page !== null && !text) return; // its words are still being read
-      const cells = text?.cells ?? [];
+      const cells = text ? cellsNow(text.cells, text.shows, pushes) : [];
       now.letter ??= letterAt(cells, now.start, false);
       if (now.letter >= 0) {
         const to = letterAt(cells, [x, y], true);
@@ -267,8 +270,8 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
     if (now.boxes) {
       if (!net) return;
       const inside = ({ x, y, w, h }: Box) => x >= net.x && y >= net.y && x + w <= net.x + net.w && y + h <= net.y + net.h;
-      const found = [...all.filter(reachable).map((one) => (one.id < 0 ? openPicture(one as ImageItem) : { item: one })), ...lines.map(openLine)];
-      return on.gather(found.filter(({ item }) => inside(seenBox(item, sheet))), adds(event));
+      const found = all.filter(reachable).map((one) => (one.id < 0 ? openPicture(one as ImageItem) : { item: one })).filter(({ item }) => inside(seenBox(item, sheet)));
+      return on.gather([...found, ...lines.filter((line) => inside(seenBox(lineNow(line), sheet))).map(openLine)], adds(event));
     }
     const { item, start: [x, y] } = now;
     if (tool === "draw" && live) on.add(live);
@@ -333,7 +336,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
   const shown = selected && live?.id === selected.id ? live : selected;
   return (
     <div ref={box} data-sheet={sheet.id} className="relative mx-auto bg-white shadow-raised" style={{ width: width * zoom, height: height * zoom }}>
-      {near && page !== null && <Picture {...{ reader, page, removed, zoom, turn: sheet.turn, width }} pictures={changes} onDrawn={setDrawn} />}
+      {near && page !== null && <Picture {...{ reader, page, removed, zoom, turn: sheet.turn, width, pushes }} pictures={changes} onDrawn={setDrawn} />}
       {near && (
         <svg
           ref={svg}
@@ -387,7 +390,7 @@ function PlainSheetView({ sheet, place, items, removed, pictures, reader, zoom, 
                   aria-label={`Change: ${line.text}`}
                   onKeyDown={pressed}
                   x={line.x - 1}
-                  y={line.y - line.look.size}
+                  y={line.y - line.look.size + downBy(pushes, "shows", line.shows[0])}
                   width={line.width + 2}
                   height={line.rows.reduce((sum, { step }) => sum + step, line.look.size * 1.25)}
                   vectorEffect="non-scaling-stroke"
@@ -420,18 +423,18 @@ function pressed(event: KeyboardEvent) {
   event.currentTarget.dispatchEvent(new window.MouseEvent("click", { bubbles: true, shiftKey: event.shiftKey }));
 }
 
-type PictureProps = { reader: Editing; page: number; removed?: [number, number][]; pictures?: PictureChange[]; zoom: number; turn: number; width: number; /** Tells which pictures it shows now. */ onDrawn?: (look: string) => void };
+type PictureProps = { reader: Editing; page: number; removed?: [number, number][]; pictures?: PictureChange[]; pushes?: Push[]; zoom: number; turn: number; width: number; /** Tells which pictures it shows now. */ onDrawn?: (look: string) => void };
 /** The page itself. The old picture stays, stretched, until the new one is ready. */
-export function Picture({ reader, page, removed, pictures, zoom, turn, width, onDrawn }: PictureProps) {
+export function Picture({ reader, page, removed, pictures, pushes, zoom, turn, width, onDrawn }: PictureProps) {
   const holder = useRef<HTMLDivElement>(null);
-  const [look, key] = [keyOf({ pictures }), keyOf({ removed, pictures })];
+  const [look, key] = [keyOf({ pictures }), keyOf({ removed, pictures, pushes })];
   const shown = useRef({ zoom, look });
   useEffect(() => {
     let current = true;
     // While someone is zooming, or moves a picture with the keyboard, wait for them to stop.
     const wait = shown.current.zoom !== zoom ? 150 : shown.current.look !== look ? 80 : 0;
     const timer = setTimeout(() => {
-      reader.draw(page, { removed, pictures }, turn, width * zoom * Math.min(devicePixelRatio, 3)).then(
+      reader.draw(page, { removed, pictures, pushes }, turn, width * zoom * Math.min(devicePixelRatio, 3)).then(
         (canvas) => {
           if (!current) return;
           canvas.className = "size-full";
@@ -447,7 +450,7 @@ export function Picture({ reader, page, removed, pictures, zoom, turn, width, on
       current = false;
       clearTimeout(timer);
     };
-    // `key` stands for `removed` and `pictures`.
+    // `key` stands for `removed`, `pictures` and `pushes`.
   }, [reader, page, key, turn, zoom, width]); // eslint-disable-line react-hooks/exhaustive-deps
   return <div ref={holder} className="absolute inset-0" />;
 }

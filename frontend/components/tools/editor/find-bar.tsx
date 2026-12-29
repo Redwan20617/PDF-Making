@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { boundsOf, turned, type Box, type Draft, type Item, type Sheet } from "@/lib/editor";
 import { find } from "@/lib/find";
+import { cellsNow, pushesOn } from "@/lib/flow";
 import type { Editing } from "@/lib/pdf/editing";
 import { namePages } from "@/lib/pages";
 import { boxesOf, type Cell } from "@/lib/pdf/read-page";
@@ -72,7 +73,7 @@ export function FindBar({ reader, sheets, items, removed, found, at, onFound, on
           if (!current) return;
           if (!text || text.unclear) missed.push(index);
           const gone = new Set(removed[page]?.map(([show]) => show));
-          const cells = text?.cells.filter(({ piece }) => piece === undefined || !gone.has(text.shows[piece] ?? -1)) ?? [];
+          const cells = text ? cellsNow(text.cells.filter(({ piece }) => piece === undefined || !gone.has(text.shows[piece] ?? -1)), text.shows, pushesOn(items.filter(({ sheet }) => sheet === id))) : [];
           words ||= cells.length > 0;
           for (const [first, last] of find(cells, query)) all.push({ ...wordsAt(cells.slice(first, last + 1)), sheet: id, turn: 0 });
         }

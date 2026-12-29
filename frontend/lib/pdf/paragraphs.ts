@@ -26,16 +26,21 @@ const follow = (letters: Placed[], after: number, x: number, drop: number) => le
 /** Joins what stands side by side in different fonts or colors, such as a bold word in a sentence. */
 function joinRows(lines: Line[]) {
   const sorted = lines.toSorted((a, b) => a.x - b.x);
-  /** Whether a row has wide gaps between its words because it's stretched, like a row above or below it that's in one piece. */
-  const isStretched = (row: Joined, line: Line) => {
+  /** From where to where a row goes, with what stands no further than `most` letter heights apart. */
+  const spanOf = (line: Line, most: number) => {
     const { size } = line.look;
     const level = sorted.filter((one) => near(one.y, line.y, size * 0.1) && near(one.look.size, size, size * 0.03));
     let [first, last] = [level.indexOf(line), level.indexOf(line)];
-    const close = (n: number) => level[n + 1] && level[n + 1].x - level[n].x - level[n].width < size * 1.8;
+    const close = (n: number) => level[n + 1] && level[n + 1].x - level[n].x - level[n].width < size * most;
     while (first && close(first - 1)) first--;
     while (close(last)) last++;
-    const [left, right] = [level[first].x, level[last].x + level[last].width];
-    return near(row.x, left, 0.1) && sorted.some((one) => near(one.x, left, size * 0.35) && near(one.x + one.width, right, size * 0.35) && Math.abs(one.y - line.y) > size * 0.5 && Math.abs(one.y - line.y) < size * LOOSE);
+    return [level[first].x, level[last].x + level[last].width];
+  };
+  /** Whether a row has wide gaps between its words because it's stretched, like a row above or below it that has none. */
+  const isStretched = (row: Joined, line: Line) => {
+    const { size } = line.look;
+    const [left, right] = spanOf(line, 1.8);
+    return near(row.x, left, 0.1) && sorted.some((one) => near(one.x, left, size * 0.35) && Math.abs(one.y - line.y) > size * 0.5 && Math.abs(one.y - line.y) < size * LOOSE && near(spanOf(one, 0.9)[1], right, size * 0.35));
   };
 
   const rows: Joined[] = [];
